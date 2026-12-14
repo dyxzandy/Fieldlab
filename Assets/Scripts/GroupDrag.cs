@@ -13,7 +13,8 @@ namespace Fieldlab
         readonly Dictionary<int,Vector2> origin = new Dictionary<int,Vector2>();
         readonly List<Part> initial = new List<Part>();
         readonly Vector2 handle;
-        float left = -100, right = 100, back = -100, front = 100;
+        float left = float.NegativeInfinity, right = float.PositiveInfinity;
+        float back = float.NegativeInfinity, front = float.PositiveInfinity;
         Vector2 accepted;
 
         public GroupDrag(Experiment e, Part primary, List<Part> others)
@@ -32,6 +33,8 @@ namespace Fieldlab
             {
                 initial.Add(p.Copy());
                 if (!moving.Contains(p.id) || p.Link) continue;
+                Limit(p.x,p.z,Experiment.CanvasLimit,Experiment.CanvasLimit);
+                if (!e.rails || p.free) continue;
                 var box = new Part.Shape(p);
                 Limit(box.center.x,box.center.z,.798f-box.Radius(Vector3.right),.428f-box.Radius(Vector3.forward));
             }
@@ -47,7 +50,7 @@ namespace Fieldlab
             {
                 if (!moving.Contains(d.id)) continue;
                 origin.Add(d.id,new Vector2(d.x,d.z));
-                Limit(d.x,d.z,.795f-d.HalfX,.425f-d.HalfZ);
+                Limit(d.x,d.z,Circuit.CanvasLimit,Circuit.CanvasLimit);
             }
         }
 
@@ -79,8 +82,7 @@ namespace Fieldlab
                     if (!origin.TryGetValue(d.id,out var start)) continue;
                     var target = start+delta;
                     foreach (var q in circuit.parts)
-                        if (!moving.Contains(q.id) && Mathf.Abs(q.x-target.x)<d.HalfX+q.HalfX-.0001f &&
-                            Mathf.Abs(q.z-target.y)<d.HalfZ+q.HalfZ-.0001f) return false;
+                        if (!moving.Contains(q.id) && q.Overlaps(target.x,target.y,d.yaw)) return false;
                 }
                 foreach (var d in circuit.parts)
                 {
@@ -97,8 +99,8 @@ namespace Fieldlab
                 {
                     var p = design.parts[i];
                     if (p.Link || !moving.Contains(p.id)) continue;
-                    if (Mathf.Abs(p.x-initial[i].x-delta.x)>.0001f ||
-                        Mathf.Abs(p.z-initial[i].z-delta.y)>.0001f) return false;
+                    if (Mathf.Abs(p.x-(initial[i].x+delta.x))>.0001f ||
+                        Mathf.Abs(p.z-(initial[i].z+delta.y))>.0001f) return false;
                 }
             }
             accepted = delta;

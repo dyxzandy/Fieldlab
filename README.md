@@ -1,6 +1,6 @@
 # Fieldlab | AR physics classroom
 
-Build mechanical experiments and DC circuits on a shared tabletop. Export diagrams and reopen the designs behind them. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
+Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Export diagrams and reopen the designs behind them. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
 
 ## First run
 
@@ -10,11 +10,32 @@ Build mechanical experiments and DC circuits on a shared tabletop. Export diagra
 4. Choose **Circuits** in the upper left. Select the 100 Ω resistor in **Ohm’s law**. Try 200 Ω and check the current. Use **Diagram** for the circuit schematic, or switch to **Mechanics** to inspect forces on a body.
 5. For the browser companion, open **Fieldlab.html** in a WebGL 2 browser. It opens directly to **Circuits**. The 3D simulator works offline. Camera tracking and real surface placement are available in the Unity mobile build.
 
+## Navigate the canvas
+
+Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New equipment appears near the current view. In the browser the wheel zooms around the pointer, and holding a piece or the end of a wire at the canvas edge pans the view. Use **Fit all** if you lose your place. The camera menu also offers top, front and side views.
+
+| Action in a virtual workspace | Desktop shortcut |
+| --- | --- |
+| Select, pan or orbit | V, H or O |
+| Pan over a piece | Hold Space and drag |
+| Frame the selection | F |
+| Fit the whole experiment | 0 or Home |
+| Hide or restore the panels | Z |
+| Toggle alignment guides or 1 cm snap | G or B |
+| Nudge in 1 cm or 10 cm increments | Arrows or Shift + arrows |
+| Rotate in 15° or 1° steps | [ and ] or Shift with [ and ] |
+| Rotate by a quarter turn in design mode | R |
+| Duplicate the selection | Ctrl/Cmd + D |
+
+In the browser, open **… → Canvas shortcuts** for a reminder. The menu also contains **Notebook**, **Lab guide** and the Unity project download on the hosted preview. The expand button hides panels. The cube button changes the camera. Unity places the camera controls at the bottom of the screen.
+
+The grid and virtual floor continue as you pan. The former 1.60 m × 0.86 m bench is optional in **Mechanics → Environment**. Enabling rails restricts the trial to this bench. Select a clear area before adding equipment and switch off the rails for longer paths. Existing designs keep their saved rail setting. Design files accept X and Z positions up to 10,000 m either side of the origin, with reduced precision near the limit. Use 0–20 m for lift, 0.25×–3× for mechanical scale and whole degrees for circuit rotation. Each circuit allows up to 40 components and 240 leads.
+
 ## Select and arrange equipment
 
 - **Shift-click** any piece to add it to the selection. Shift-click again to remove it. In the browser, Shift-drag from empty space to draw a selection rectangle. On touchscreens turn on **Multi-select** in Unity or the dotted selection icon in the browser camera controls. Turn it off again to wire circuits.
-- Drag any selected solid to move the group. Delete removes the selection and any attached links or wires. Undo restores the edit. The inspector controls the primary item. Tap an empty area to clear the selection.
-- **Guides** appear while moving pieces. Blue lines follow the piece and turn green near an aligned center or table axis. The vertical line shows lift. Toggle them with **Guides on/off** in Unity or the crosshair button in the browser. The 1 cm grid rounds positions independently.
+- Drag any selected solid to move the group. Delete removes the selection and any attached links or wires. Undo restores the edit. Rotate or copy a group to keep its arrangement. A duplicate includes the wires or mechanical links between selected endpoints and attached loads. The inspector controls the primary item. Tap an empty area to clear the selection.
+- **Guides** appear while moving pieces. Blue lines follow the piece and turn green near an aligned center or table axis. The vertical line shows lift. Toggle them with **View → Guides** on the Unity virtual canvas or the crosshair button in the browser. The 1 cm grid rounds positions independently.
 - Mechanics and Circuits keep separate designs, undo histories and save slots. Save a setup to retain it when closing the app. Export motion samples before switching labs. Unity resets the trial on switching. The browser pauses it.
 
 ## Build a circuit
@@ -69,7 +90,7 @@ Select a friction mat and open **Surface** for ice, mat and sand presets. The co
 - In Unity, **Pose → Options** has controls for scale, a 1 cm grid and switching **Snap** to **Free**. In the browser, use the snap button under Pose and the grid button by the camera. Snap seats objects on supports and uses Y as extra lift. Free uses the object's base position directly. Use it for stacks, hanging pieces and unsupported starts. Check that rotated pieces clear the table.
 - **Motion** sets the initial velocity, sustained force and initial spin. X and Z components of velocity and force follow the piece's orientation. Y is vertical relative to the table. Spin starts in the piece's local axes in degrees per second. The arrow shows the initial direction of travel.
 - **Body → Material** controls restitution, gravity scale and air resistance. **Body → Locks** can pin a whole piece or lock any combination of the three translations and three rotations. For a slider, lock movement in Y and Z and all rotations. Leave X free.
-- **Surface** changes friction and bounce on supports. The environment settings control the gravity vector, default restitution, table friction and edge rails. Open the edges to let bodies leave the table.
+- **Surface** changes friction and bounce on supports. The environment settings control the gravity vector, default restitution, table friction and edge rails. Choose the infinite floor for a trial without edge stops.
 - Place a silver mass on a cart or block in snap mode to attach it. One load fits each host. Drag it away to unload. The combined body has the total mass and shares a motion record.
 
 ### Connect two pieces
@@ -87,9 +108,9 @@ For a spring, rope or rod, **Match distance** sets the length to the current cen
 
 ### Inspect a trial
 
-Drag empty space to orbit, then pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. A run needs at least one unpinned body.
+Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. A run needs at least one unpinned body.
 
-Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
+Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets an active trial, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
 
 ## Record and compare
 
@@ -111,7 +132,7 @@ See [Sixteen investigations](Classroom-guide.md) for activities and prediction p
 
 ## Put the classroom in your room
 
-The Unity Editor and desktop builds use the virtual table. Camera AR needs an ARCore-compatible Android device or an ARKit-compatible iPhone or iPad. The app uses Unity's built-in render pipeline with AR Foundation 5.1.6. Keep the built-in pipeline selected for the camera background.
+The Unity Editor and desktop builds use the virtual canvas. Camera AR needs an ARCore-compatible Android device or an ARKit-compatible iPhone or iPad. The app uses Unity's built-in render pipeline with AR Foundation 5.1.6. Keep the built-in pipeline selected for the camera background.
 
 ### Build a mobile player
 
@@ -123,7 +144,7 @@ The Unity Editor and desktop builds use the virtual table. Camera AR needs an AR
 
 ### Place and check the lab
 
-Allow camera access and move the device slowly across a well-lit, textured table or floor. Point the center of the screen at the intended center of the lab. The outline shows the full 1.60 m × 0.86 m footprint. Check that the outline fits the real surface before placing the lab. The scanner tests only the center point against a detected upward-facing plane. A single AR anchor keeps the lab registered as you move around it. Tracking corrections move the camera coordinate system so they do not disturb the experiment.
+Allow camera access and move the device slowly across a well-lit, textured table or floor. Point the center of the screen at the intended center of the lab. The outline shows a 1.60 m × 0.86 m reference area around the chosen view center. In AR the grid is replaced by a local tabletop. With rails off, the simulation floor extends beyond it. The app does not detect real obstacles or the edges of your furniture. Keep experiments in reach and use the virtual view for large layouts. Check that the outline fits the real surface before placing the lab. The scanner tests only the center point against a detected upward-facing plane. A single AR anchor keeps the lab registered as you move around it. Tracking corrections move the camera coordinate system so they do not disturb the experiment.
 
 Try walking a short distance sideways while keeping the lab in view. Check that its feet stay on the selected surface, drag a block to the ramp, then run and reset a trial. If tracking is lost, point back toward the same area or place the table again. AR placement lasts for the current session. The virtual view remains available if AR services or camera access are unavailable.
 
@@ -142,7 +163,7 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Scripts/Experiment.cs | Equipment, layout rules, presets and validation |
 | Assets/Scripts/Bench.cs and MotionLaws.cs | PhysX, contacts, constraints, sensors and telemetry |
 | Assets/Scripts/LabArt*.cs, LabObjects.cs, LabFixtures.cs, LabShapes.cs and LabLinks.cs | Procedural models and animations |
-| Assets/Resources/FieldlabSurface.shader | Surface rendering |
+| Assets/Resources/FieldlabSurface.shader and FieldlabCanvas.shader | Surface rendering and continuous grid |
 | Assets/Scripts/LabHud.cs, EquipmentHud.cs and SpeedPlot.cs | Touch controls, equipment, inspector, readings and graph |
 | Assets/Scripts/Circuit.cs, CircuitController.cs, CircuitHud.cs and CircuitArt.cs | DC model, interaction, controls and 3D equipment |
 | Assets/Scripts/AlignGuides.cs, GroupSelection.cs, GroupDrag.cs and GroupMarkers.cs | Alignment and multi-selection |

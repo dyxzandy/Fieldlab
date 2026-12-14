@@ -29,10 +29,16 @@ namespace Fieldlab
         LabHud hud;
         Vector2 down, previous;
         Vector3 offset;
-        float azimuth, elevation, zoom, remainder;
+        float azimuth, elevation, distance=2, remainder;
+        bool spacePressed, hand, spaceDrag;
+        public int NavigationTool { get; private set; }
+        public void SetNavigation(int tool) { NavigationTool=tool; dirty=true; }
+        float Span => 2 * distance * Mathf.Tan(desktop.fieldOfView * Mathf.Deg2Rad * .5f);
+        public string CanvasReading => "Center   X "+pan.x.ToString("0.00")+" m     Z "+pan.z.ToString("0.00")+" m     •     View height "+Span.ToString("0.00")+" m";
+        bool FixedTable => !circuits && experiment.rails;
         bool pressed, dragging, lifting;
         public bool grid;
-        float startLift;
+        float startLift, grabHeight;
         Vector3 pan;
         readonly List<EditState> mechanicsHistory = new List<EditState>();
         readonly List<EditState> mechanicsFuture = new List<EditState>();
@@ -118,30 +124,130 @@ namespace Fieldlab
             Home();
         }
 
-        public void Home() { azimuth = circuits ? 0 : -14; elevation = circuits ? 66 : 36; zoom = 1; pan = Vector3.zero; }
+        public void Home() => ViewFrom(0);
+
         public void ViewFrom(int axis)
         {
-            Home();
-            if (axis>0) { elevation=axis==1?89.9f:6; azimuth=axis==3?-90:0; }
+            azimuth = axis==3 ? -90 : axis>0 || circuits ? 0 : -14;
+            elevation = axis==1 ? 89.9f : axis>1 ? 8 : circuits ? 66 : 36;
+            Frame(false);
         }
-        public void Zoom(float scale) { zoom = Mathf.Clamp(zoom * scale,.38f,5f); }
+
+        public void Focus() => Frame(GroupCount>0);
+
+        // Frame the actual rotated geometry, including loaded bodies and the
+        // current simulation poses. A pan or zoom stays put until requested.
+        void Frame(bool selectionOnly)
+        {
+            bool found=false;
+            var bounds=new Bounds();
+            void Include(Vector3 center,Vector3 extents)
+            {
+                if (!found) bounds=new Bounds(center,extents*2);
+                else { bounds.Encapsulate(center-extents); bounds.Encapsulate(center+extents); }
+                found=true;
+            }
+            if (circuits)
+            {
+                foreach (var d in circuit.parts)
+                    if (!selectionOnly || IsGrouped(d.id))
+                        Include(new Vector3(d.x,.046f,d.z),new Vector3(d.HalfX,.046f,d.HalfZ));
+            }
+            else
+            {
+                if (FixedTable && !selectionOnly) Include(Vector3.zero,new Vector3(.82f,.07f,.45f));
+                foreach (var p in experiment.parts)
+                {
+                    if (p.Link) continue;
+                    if (selectionOnly && !IsGrouped(p.id) && !experiment.parts.Exists(
+                        q=>q.Link && IsGrouped(q.id) && (q.a==p.id || q.b==p.id))) continue;
+                    var box=new Part.Shape(p);
+                    var extents=new Vector3(box.Radius(Vector3.right),box.Radius(Vector3.up),box.Radius(Vector3.forward));
+                    if (!Editing && p.Moving) extents=Vector3.one*extents.magnitude;
+                    Include(Editing ? box.center : bench.VisibleCenter(p),extents);
+                }
+            }
+            if (!found) Include(Vector3.up*.05f,new Vector3(.7f,.05f,.37f));
+            pan=bounds.center;
+            if (!selectionOnly && !FixedTable) bounds.Encapsulate(new Vector3(pan.x,0,pan.z));
+            pan=bounds.center;
+            var facing=Quaternion.Euler(elevation,azimuth,0);
+            var extent=bounds.extents;
+            float Radius(Vector3 axis)
+            {
+                Vector3 v=facing*axis;
+                return Mathf.Abs(v.x)*extent.x+Mathf.Abs(v.y)*extent.y+Mathf.Abs(v.z)*extent.z;
+            }
+            float space=hud==null ? .58f : Mathf.Max(.25f,1-(hud.Left+hud.Right)/Screen.width);
+            float tan=Mathf.Tan(desktop.fieldOfView*Mathf.Deg2Rad*.5f);
+            float size=Mathf.Max(Radius(Vector3.up)/.68f, Radius(Vector3.right)/(.90f*desktop.aspect*space));
+            distance=Mathf.Clamp(size/tan+Radius(Vector3.forward),selectionOnly?.35f:1.1f,100000f);
+            if (ar!=null && ar.IsAR) ar.WorkspaceCenter=FixedTable ? Vector3.zero : pan;
+        }
+
+        public void Zoom(float scale) { distance=Mathf.Clamp(distance/scale,.08f,100000f); }
 
         void PositionCamera()
         {
-            // Keep the full bench between the palette and inspector, including on tablets.
-            float space = Mathf.Max(.36f, 1 - (hud.Left + hud.Right) / Screen.width);
-            float top=.18f;
-            if (!circuits)
-                foreach (var part in experiment.parts)
-                    if (!part.Link) top=Mathf.Max(top,part.y+part.Height*part.scale);
-            float rise=Mathf.Clamp(top-.24f,0,2);
-            float fit = Mathf.Max(1.16f+rise, 1.97f / (desktop.aspect * space));
-            float distance = fit / (2 * Mathf.Tan(desktop.fieldOfView * Mathf.Deg2Rad * .5f)) / zoom + .31f;
-            var facing = Quaternion.Euler(elevation,azimuth,0);
-            var target = new Vector3(0,.05f+rise*.48f,0)+pan;
-            target += facing * Vector3.right * ((hud.Right - hud.Left) * desktop.aspect * distance *
-                Mathf.Tan(desktop.fieldOfView * Mathf.Deg2Rad * .5f) / Screen.width);
-            desktop.transform.SetPositionAndRotation(target - facing * Vector3.forward * distance, facing);
+            var facing=Quaternion.Euler(elevation,azimuth,0);
+            desktop.transform.SetPositionAndRotation(pan-facing*Vector3.forward*distance,facing);
+            desktop.nearClipPlane=Mathf.Max(.001f,distance*.001f);
+            desktop.farClipPlane=Mathf.Max(10,distance*8);
+            // Place the optical center between the panels even for tall inclines.
+            var projection=Matrix4x4.Perspective(desktop.fieldOfView,desktop.aspect,desktop.nearClipPlane,desktop.farClipPlane);
+            projection.m02=(hud.Right-hud.Left)/Screen.width;
+            desktop.projectionMatrix=projection;
+        }
+
+        // The grab point remains under the cursor during wheel zoom, touch
+        // pinch and pan. Elevation views use a vertical plane near the horizon.
+        void Navigate(Vector2 from,Vector2 to,float factor=1)
+        {
+            var plane=new Plane(elevation<20 ? desktop.transform.forward : Vector3.up,pan);
+            var a=desktop.ScreenPointToRay(from);
+            Zoom(factor);
+            PositionCamera();
+            var b=desktop.ScreenPointToRay(to);
+            if (plane.Raycast(a,out float t) && plane.Raycast(b,out float u))
+            {
+                pan+=a.GetPoint(t)-b.GetPoint(u);
+                pan.x=Mathf.Clamp(pan.x,-Experiment.CanvasLimit,Experiment.CanvasLimit);
+                pan.z=Mathf.Clamp(pan.z,-Experiment.CanvasLimit,Experiment.CanvasLimit);
+                pan.y=Mathf.Clamp(pan.y,0,100);
+                PositionCamera();
+            }
+        }
+
+        void Orbit(Vector2 delta)
+        {
+            azimuth=Mathf.Repeat(azimuth+delta.x*155/Screen.height,360);
+            elevation=Mathf.Clamp(elevation-delta.y*155/Screen.height,5,89.9f);
+        }
+
+        Vector3 SpawnCenter => FixedTable ? Vector3.zero : ar.IsAR ? ar.WorkspaceCenter : pan;
+
+        public void SetRails(bool rails)
+        {
+            if (rails==experiment.rails) return;
+            if (rails)
+            {
+                foreach (var p in experiment.parts)
+                {
+                    if (p.Link) continue;
+                    var box=new Part.Shape(p);
+                    if (Mathf.Abs(box.center.x)+box.Radius(Vector3.right)>.8005f ||
+                        Mathf.Abs(box.center.z)+box.Radius(Vector3.forward)>.4305f)
+                    {
+                        Notify("Move all pieces inside the 1.6 × 0.86 m table first.");
+                        return;
+                    }
+                }
+            }
+            Checkpoint();
+            experiment.rails=rails;
+            bench.Arrange();
+            Home();
+            dirty=true;
         }
 
         public void Notify(string text)
@@ -153,10 +259,10 @@ namespace Fieldlab
         {
             if (experiment!=null && Editing) Checkpoint();
             experiment = design;
-            Home();
             extraParts.Clear();
             selected = design.parts.Count == 0 ? null : design.parts[0];
             ResetTrial();
+            Home();
         }
         public void ResetTrial()
         {
@@ -182,25 +288,18 @@ namespace Fieldlab
             }
         }
 
-        public void Add(Kind kind, Part copy = null)
+        public void Add(Kind kind)
         {
             if (!Editing) return;
             if (experiment.parts.Count >= Experiment.Limit) { Notify("This design holds up to 80 pieces."); return; }
             Checkpoint();
             var q = experiment.Add(kind,0,0);
-            if (copy != null)
-            {
-                int id = q.id;
-                q = copy.Copy();
-                q.id=id;
-                q.mount=q.support=0; q.pitch=q.tilt;
-                q.payload=0;
-                experiment.parts[experiment.parts.Count-1]=q;
-            }
             // Use a nearby open location. Tall or crowded designs can also be
             // assembled by lifting a piece in free placement mode.
             float best = float.MaxValue;
-            float ox = copy?.x ?? 0, oz = copy?.z ?? -.15f;
+            var center=SpawnCenter;
+            float ox=center.x, oz=center.z;
+            if (grid) { ox=Mathf.Round(ox*100)*.01f; oz=Mathf.Round(oz*100)*.01f; }
             float sx=q.SizeX/2, sz=q.SizeZ/2;
             var occupied=new List<Rect>();
             foreach(var item in experiment.parts)
@@ -209,11 +308,22 @@ namespace Fieldlab
                 float dx=sx+item.SizeX/2+.005f, dz=sz+item.SizeZ/2+.005f;
                 occupied.Add(new Rect(item.x-dx,item.z-dz,dx*2,dz*2));
             }
-            for (int i=-39;i<=39;i++)
-            for (int j=-21;j<=21;j++)
+            // Candidate coordinates are the view center and the outer edges
+            // of existing equipment. A large piece never exhausts a local grid.
+            var xs=new List<float>{ox};
+            var zs=new List<float>{oz};
+            foreach(var rectangle in occupied)
             {
-                float a=i*.02f, b=j*.02f;
-                if (Mathf.Abs(a)+sx>.8f || Mathf.Abs(b)+sz>.43f) continue;
+                xs.Add(rectangle.xMin-.005f); xs.Add(rectangle.xMax+.005f);
+                zs.Add(rectangle.yMin-.005f); zs.Add(rectangle.yMax+.005f);
+            }
+            foreach(float xa in xs)
+            foreach(float zb in zs)
+            {
+                float a=grid ? Mathf.Round(xa*100)*.01f : xa;
+                float b=grid ? Mathf.Round(zb*100)*.01f : zb;
+                if (FixedTable && (Mathf.Abs(a)+sx>.8f || Mathf.Abs(b)+sz>.43f)) continue;
+                if (Mathf.Abs(a)>Experiment.CanvasLimit || Mathf.Abs(b)>Experiment.CanvasLimit) continue;
                 float score=(a-ox)*(a-ox)+(b-oz)*(b-oz);
                 if (score>=best) continue;
                 bool busy=false;
@@ -231,6 +341,8 @@ namespace Fieldlab
             extraParts.Clear();
             selected=q;
             ResetTrial();
+            if (!ar.IsAR && (Mathf.Abs(q.x-pan.x)+Mathf.Abs(q.z-pan.z)>.42f*Span ||
+                q.SizeX>Span || q.SizeZ>Span)) Focus();
         }
 
         public bool Connect(Kind kind, int a, int b)
@@ -269,15 +381,7 @@ namespace Fieldlab
             ShowGroup();
         }
 
-        public void Turn()
-        {
-            if (selected==null || selected.Link || !Editing) return;
-            Checkpoint();
-            int amount=experiment.Find(selected.support)?.kind==Kind.Ramp ? 180:90;
-            selected.yaw=(selected.yaw+amount)%360;
-            Changed(selected,false);
-            dirty = true;
-        }
+        public void Turn() => RotateSelection(90);
 
         public void Toggle()
         {
@@ -369,7 +473,12 @@ namespace Fieldlab
                 if(bench.OutOfBounds) { mode=Mode.Paused; dirty=true; Notify("A body left the lab. Reset to try again."); }
                 else if (bench.time >= Limit) { mode = Mode.Paused; dirty = true; Notify("30 seconds recorded. Reset for another trial."); }
             }
-            if (!ar.IsAR) PositionCamera();
+            if (!ar.IsAR)
+            {
+                PositionCamera();
+                ar.WorkspaceCenter=FixedTable ? Vector3.zero : pan;
+            }
+            bench.UpdateFloor(ar.IsAR ? ar.WorkspaceCenter : pan,Span,ar.IsAR);
             if (!ar.IsPlacing && !ar.TrackingLost && !hud.Modal)
                 HandlePointer();
             else if (pressed) StopPointer();
@@ -379,13 +488,17 @@ namespace Fieldlab
 
         Vector3 TablePoint(Vector2 pixel)
         {
-            var ray = ar.View.ScreenPointToRay(pixel);
-            var plane = new Plane(bench.table.up,bench.table.position);
-            return plane.Raycast(ray,out float t) ? bench.table.InverseTransformPoint(ray.GetPoint(t)) : Vector3.zero;
+            var ray=ar.View.ScreenPointToRay(pixel);
+            // Grab at body height to support precise horizontal translations
+            // even with a large initial lift.
+            float height=held==null ? .02f : grabHeight;
+            var plane=new Plane(bench.table.up,bench.table.position+height*bench.table.up);
+            if (plane.Raycast(ray,out float t)) return bench.table.InverseTransformPoint(ray.GetPoint(t));
+            return (held!=null ? held.Position : heldDevice!=null ? new Vector3(heldDevice.x,0,heldDevice.z) : SpawnCenter)-offset;
         }
         void StopPointer()
         {
-            pressed = dragging = lifting = false;
+            pressed = dragging = lifting = hand = false;
             held = null;
             heldDevice = null;
             touchedTerminal = touchedWire = -1;
@@ -400,23 +513,54 @@ namespace Fieldlab
             bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
             if (Editing && ctrl && Input.GetKeyDown(KeyCode.Z)) Undo(shift);
             if (Editing && ctrl && Input.GetKeyDown(KeyCode.Y)) Undo(true);
-            if (Input.GetKeyDown(KeyCode.Escape)) { ClearGroup(); return; }
-            if (circuits) CircuitShortcuts();
-            else
+            if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (Input.GetKeyDown(KeyCode.Space)) Toggle();
-                if (Input.GetKeyDown(KeyCode.R)) ResetTrial();
-                if (Editing && Input.GetKeyDown(KeyCode.Delete)) Remove();
-                if (Editing && ctrl && selected!=null && !selected.Link && Input.GetKeyDown(KeyCode.D)) Add(selected.kind,selected);
+                if (NavigationTool!=0) SetNavigation(0);
+                else ClearGroup();
+                return;
             }
-            if (!ar.IsAR && Input.GetMouseButton(1))
+            if (!ctrl && !ar.IsAR)
+            {
+                if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.Alpha0)) Home();
+                if (Input.GetKeyDown(KeyCode.H)) SetNavigation(1);
+                if (Input.GetKeyDown(KeyCode.V)) SetNavigation(0);
+                if (Input.GetKeyDown(KeyCode.O)) SetNavigation(2);
+            }
+            if (Input.GetKeyDown(KeyCode.F)) Focus();
+            if (Input.GetKeyDown(KeyCode.G)) ToggleGuides();
+            if (Input.GetKeyDown(KeyCode.Space)) {spacePressed=true;spaceDrag=false;}
+            if (spacePressed && Input.GetKeyUp(KeyCode.Space))
+            {
+                if (!spaceDrag) { if (circuits) FlipSwitch(); else Toggle(); }
+                spacePressed=false;
+            }
+            if (!ctrl && Input.GetKeyDown(KeyCode.Z)) hud.TogglePanels();
+            if (!ctrl && Input.GetKeyDown(KeyCode.B)) { grid=!grid; dirty=true; }
+            if (Editing)
+            {
+                if (ctrl && Input.GetKeyDown(KeyCode.D)) Duplicate();
+                if (Input.GetKeyDown(KeyCode.R)) Turn();
+                if (Input.GetKeyDown(KeyCode.LeftBracket)) RotateSelection(shift ? -1 : -15);
+                if (Input.GetKeyDown(KeyCode.RightBracket)) RotateSelection(shift ? 1 : 15);
+                float step=shift ? .1f : .01f;
+                if (Input.GetKeyDown(KeyCode.RightArrow)) Nudge(step,0);
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) Nudge(-step,0);
+                if (Input.GetKeyDown(KeyCode.UpArrow)) Nudge(0,step);
+                if (Input.GetKeyDown(KeyCode.DownArrow)) Nudge(0,-step);
+                if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace))
+                {
+                    if(circuits) DeleteDevice(); else Remove();
+                }
+            }
+            else if (Input.GetKeyDown(KeyCode.R)) ResetTrial();
+            if (!ar.IsAR && Input.touchCount==0 && (Input.GetMouseButton(1)||Input.GetMouseButton(2)))
             {
                 if (pressed) StopPointer();
                 Vector2 current=Input.mousePosition;
-                if(!Input.GetMouseButtonDown(1))
+                if(!Input.GetMouseButtonDown(1) && !Input.GetMouseButtonDown(2))
                 {
-                    Vector2 diff=(previous-current)*(1.8f/Screen.height/zoom);
-                    pan+=desktop.transform.right*diff.x+desktop.transform.up*diff.y;
+                    if(Input.GetMouseButton(1)) Orbit(current-previous);
+                    else Navigate(previous,current);
                 }
                 previous=current;
                 return;
@@ -428,7 +572,9 @@ namespace Fieldlab
                 {
                     var a=Input.GetTouch(0); var b=Input.GetTouch(1);
                     var d=a.position-b.position;
-                    if (d.magnitude > 15) Zoom(d.magnitude/Mathf.Max(1,(d-a.deltaPosition+b.deltaPosition).magnitude));
+                    Vector2 center=(a.position+b.position)*.5f;
+                    if (d.magnitude > 15) Navigate(center-(a.deltaPosition+b.deltaPosition)*.5f,center,
+                        d.magnitude/Mathf.Max(1,(d-a.deltaPosition+b.deltaPosition).magnitude));
                 }
                 return;
             }
@@ -437,7 +583,8 @@ namespace Fieldlab
             Vector2 pixel = touch ? finger.position : (Vector2)Input.mousePosition;
             bool over = EventSystem.current && (touch ? EventSystem.current.IsPointerOverGameObject(finger.fingerId) :
                 EventSystem.current.IsPointerOverGameObject());
-            if (!ar.IsAR && !over && !touch) Zoom(Mathf.Pow(1.12f,Input.mouseScrollDelta.y));
+            if (!ar.IsAR && !over && !touch && Input.mouseScrollDelta.y!=0)
+                Navigate(pixel,pixel,Mathf.Pow(1.12f,Input.mouseScrollDelta.y));
             bool start = touch ? finger.phase == TouchPhase.Began : Input.GetMouseButtonDown(0);
             if (touch && finger.phase==TouchPhase.Canceled) { StopPointer(); return; }
             bool stop = touch ? finger.phase == TouchPhase.Ended : Input.GetMouseButtonUp(0);
@@ -450,11 +597,18 @@ namespace Fieldlab
                 additivePress = Multi;
                 lifting = !circuits && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
                 var ray = ar.View.ScreenPointToRay(pixel);
-                if (circuits) StartDeviceDrag(ray,pixel);
-                else held = bench.Hit(ray);
+                hand=!ar.IsAR && (Input.GetKey(KeyCode.Space) || NavigationTool!=0);
+                spaceDrag|=hand;
+                offset=Vector3.zero;
+                if (!hand)
+                {
+                    if (circuits) StartDeviceDrag(ray,pixel);
+                    else held = bench.Hit(ray);
+                }
                 if (held != null)
                 {
                     startLift=held.lift;
+                    grabHeight=held.Center.y;
                     offset = held.Position - TablePoint(pixel);
                 }
             }
@@ -475,7 +629,7 @@ namespace Fieldlab
             {
                 if (lifting)
                 {
-                    held.lift=Mathf.Clamp(startLift+(pixel.y-down.y)*1.6f/Screen.height/zoom,0,1.5f);
+                    held.lift=Mathf.Clamp(startLift+(pixel.y-down.y)*(ar.IsAR ? 1.6f : Span)/Screen.height,0,Experiment.MaxLift);
                     Changed(held,false);
                 }
                 else
@@ -493,15 +647,14 @@ namespace Fieldlab
             }
             else if (dragging && !ar.IsAR)
             {
-                Vector2 delta = (pixel - previous) * (155f/Screen.height);
-                azimuth += delta.x;
-                elevation = Mathf.Clamp(elevation - delta.y,5,89.9f);
+                if (NavigationTool==2 && !Input.GetKey(KeyCode.Space)) Orbit(pixel-previous);
+                else Navigate(previous,pixel);
             }
             previous = pixel;
             if (stop || (!touch && !Input.GetMouseButton(0)))
             {
-                if (circuits) EndDeviceDrag(pixel);
-                else if (!dragging) SelectPart(held,additivePress);
+                if (!hand && circuits) EndDeviceDrag(pixel);
+                else if (!hand && !dragging) SelectPart(held,additivePress);
                 if (held != null && Editing) dirty = true;
                 StopPointer();
             }

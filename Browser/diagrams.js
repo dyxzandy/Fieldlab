@@ -2,7 +2,7 @@
 // SVG is downloaded and opened in a viewer without the Fieldlab stylesheet.
 import {Vec3} from 'cannon-es';
 import {center,rotation,launch,DEG,moving} from './catalog.js';
-import {names,solve} from './circuit.js';
+import {names,solve,overlap} from './circuit.js';
 
 const ink='#142942',muted='#536984',blue='#205ee5',red='#d53643',teal='#05836d',wire='#244773';
 const esc=x=>String(x).replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[t]));
@@ -118,17 +118,35 @@ function route(from,to,net,blocked,owner,mask){
   }
   return null;
 }
+function sheetLayout(parts){
+  if(!parts.length)return [];
+  // Map an arbitrarily large scene onto the routing grid. Snap only the
+  // symbols to cardinal axes. Pin identities and design poses never change.
+  const project=(axis,radius)=>{
+    const values=parts.map(p=>p[axis]);
+    const min=Math.min(...values),max=Math.max(...values),mid=(min+max)/2;
+    const scale=Math.min(1,2*radius/Math.max(.01,max-min));
+    return v=>(v-mid)*scale;
+  };
+  const x=project('x',.71), z=project('z',.34);
+  const layout=parts.map(p=>({...p,x:x(p.x),z:z(p.z),yaw:Math.round(p.yaw/90)*90%360}));
+  if(!layout.some((p,i)=>layout.slice(i+1).some(q=>overlap(p,q))))return layout;
+  // If compressing space brought terminals together, reflow in reading
+  // order with a spare routing channel between neighbouring symbols.
+  const nx=Math.min(7,Math.ceil(Math.sqrt(parts.length*1.5))),ny=Math.ceil(parts.length/nx);
+  layout.sort((a,b)=>b.z-a.z||a.x-b.x);
+  const result=[];
+  for(let row=0;row<ny;row++){
+    const group=layout.slice(row*nx,(row+1)*nx).sort((a,b)=>a.x-b.x);
+    group.forEach((p,i)=>result.push({...p,yaw:p.yaw===180?180:0,
+      x:1.60*((i+.5)/nx-.5),z:.9*(.5-(row+.5)/ny)}));
+  }
+  return result;
+}
 function drawing(c){
   const blocked=new Uint8Array(N),owner=new Int32Array(N),mask=new Uint8Array(N);
   const posts=new Map(),nodes=[],nets=new Map();
-  // Imported designs can place two instruments on top of each other.
-  // In that case use an evenly spaced sheet but preserve every terminal.
-  const overlap=c.parts.some((p,i)=>c.parts.slice(i+1).some(q=>
-    Math.abs(p.x-q.x)<(p.yaw%180?.075:.135)+(q.yaw%180?.075:.135)-1e-6&&
-    Math.abs(p.z-q.z)<(p.yaw%180?.135:.075)+(q.yaw%180?.135:.075)-1e-6));
-  const count=c.parts.length,nx=Math.min(7,Math.ceil(Math.sqrt(count*1.5))),ny=Math.ceil(count/nx);
-  const layout=overlap?c.parts.map((p,i)=>({...p,yaw:p.yaw===180?180:0,
-    x:1.60*((i%nx+.5)/nx-.5),z:.9*(.5-(Math.floor(i/nx)+.5)/ny)})):c.parts;
+  const layout=sheetLayout(c.parts);
   for(const p of layout){
     const x=84+Math.round(100*p.x),y=47-Math.round(100*p.z),rot=((p.yaw/90)%4+4)%4;
     const i=x+cols*y,hx=rot%2?6:9,hy=rot%2?9:6;
@@ -216,7 +234,8 @@ function contactPlane(parts,p,settings){
   // stale during a trial, especially after a cart clears the ramp.
   const c=center(p),q=rotation(p),surfaces=['Ramp','Platform','Conveyor','Ice','Sand','Mat','Trampoline'];
   const candidates=parts.filter(s=>surfaces.includes(s.kind));
-  candidates.push({kind:'Table',x:0,y:0,z:0,yaw:0,pitch:0,roll:0,length:1.6,width:.86,height:0,scale:1,mu:settings.friction});
+  candidates.push({kind:settings.rails?'Table':'Floor',x:0,y:0,z:0,yaw:0,pitch:0,roll:0,
+    length:settings.rails?1.6:Infinity,width:settings.rails?.86:Infinity,height:0,scale:1,mu:settings.friction});
   for(const s of candidates){
     const face=rotation(s),angle=s.kind==='Ramp'?s.angle*DEG:0;
     const n=face.vmult(vec(Math.sin(angle),Math.cos(angle),0));
@@ -274,7 +293,7 @@ function forces(parts,p,g,editing){
     }
   }else if(contact){
     const {s,n,r,belt,mu}=contact;
-    base=(s.id?id(s):'Table')+'   ·   μ = '+rounded(mu);
+    base=(s.id?id(s):s.kind)+'   ·   μ = '+rounded(mu);
     const tangent=f=>f.vsub(n.scale(f.dot(n)));
     const N=Math.max(0,-total.dot(n));
     if(Math.abs(v.dot(n))<.07&&N>0){

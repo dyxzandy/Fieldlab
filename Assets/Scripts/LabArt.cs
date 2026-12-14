@@ -70,6 +70,29 @@ namespace Fieldlab
             if (stops != null) stops.gameObject.SetActive(enabled);
         }
 
+        // This grid is a single shadow receiver with no moving physics shapes.
+        // Its procedural lines remain fixed to the experiment's metre coordinates.
+        internal static Transform CanvasFloor(Transform parent)
+        {
+            var surface = new GameObject("Canvas floor");
+            surface.transform.SetParent(parent,false);
+            var owner = surface.AddComponent<LabArtMesh>();
+            owner.generated = new Mesh {
+                name = "Canvas plane",
+                vertices = new[] { V(-.5f,0,-.5f), V(-.5f,0,.5f), V(.5f,0,.5f), V(.5f,0,-.5f) },
+                normals = new[] { Y, Y, Y, Y },
+                triangles = new[] { 0,1,2, 0,2,3 }
+            };
+            owner.generated.UploadMeshData(true);
+            surface.AddComponent<MeshFilter>().sharedMesh = owner.generated;
+            owner.generatedMaterial = new Material(Resources.Load<Shader>("FieldlabCanvas")) { name = "Metric grid" };
+            var receiver = surface.AddComponent<MeshRenderer>();
+            receiver.sharedMaterial = owner.generatedMaterial;
+            receiver.shadowCastingMode = ShadowCastingMode.Off;
+            receiver.receiveShadows = true;
+            return surface.transform;
+        }
+
         public static void Item(Transform parent, Part part)
         {
             var b = new Builder();

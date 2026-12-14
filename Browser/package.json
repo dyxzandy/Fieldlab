@@ -1,11 +1,11 @@
 {
   "name": "fieldlab-companion",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test test.mjs circuit.test.mjs design.test.mjs diagrams.test.mjs"
+    "test": "node --test *.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2"

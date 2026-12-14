@@ -67,16 +67,20 @@ namespace Fieldlab.Editor
             Require(c2.fault, "Second supply is shorted");
 
             var bank = Circuit.Preset(4);
-            for (int i = 0; i < 30; ++i)
+            var angled = bank.Add(DeviceKind.Resistor,33,-47);
+            Require(angled.x==33 && angled.z==-47, "Add components at the view center");
+            angled.yaw=45;
+            Require(angled.Overlaps(33.1f,-46.9f,45) && !angled.Overlaps(33.12f,-46.88f,45),
+                "Rotated bases can sit closely without overlapping");
+            for (int i = 1; i < Circuit.Limit; ++i)
             {
-                var p = bank.Add(DeviceKind.Resistor);
+                var p = bank.Add(DeviceKind.Resistor,33,-47);
                 if (p == null) break;
-                Require(Math.Abs(p.x) + p.HalfX < .80 && Math.Abs(p.z) + p.HalfZ < .43, "Fit the board");
                 foreach (var q in bank.parts)
                     Require(p == q || Math.Abs(p.x-q.x) >= p.HalfX + q.HalfX ||
                         Math.Abs(p.z-q.z) >= p.HalfZ + q.HalfZ, "Automatic placement must avoid overlap");
             }
-            Require(bank.parts.Count >= 10, "Usable component capacity");
+            Require(bank.parts.Count == Circuit.Limit && bank.Add(DeviceKind.Lamp)==null, "Respect component capacity");
 #if UNITY_EDITOR
             UnityEngine.Debug.Log("Fieldlab DC circuit checks passed.");
 #endif

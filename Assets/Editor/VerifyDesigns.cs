@@ -34,6 +34,16 @@ namespace Fieldlab.Editor
             Check(blank.parts.Count == 0 && blank.Check() != null, "An empty table needs a moving object.");
             var block = blank.Add(Kind.Block, 8, -7);
             blank.Layout();
+            Check(!blank.rails && Near(block.x,8) && Near(block.z,-7) && blank.Check()==null,
+                "An open canvas supports pieces beyond the original board.");
+            block.scale=3;
+            block.lift=20;
+            blank.Move(block,456,-789);
+            Check(Near(block.x,456) && Near(block.z,-789) && Near(block.scale,3) && Near(block.y,20),
+                "Long-distance movement, lift and scaling must survive layout.");
+            block.scale=1; block.lift=0;
+            blank.rails=true;
+            blank.Layout();
             Check(block.x + block.SizeX / 2 <= .8f && block.z - block.SizeZ / 2 >= -.43f,
                 "Dragging off the table must clamp the whole footprint.");
             blank.Add(Kind.Block, block.x, block.z);

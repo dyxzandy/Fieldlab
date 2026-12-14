@@ -10,7 +10,7 @@ namespace Fieldlab
 
         public AlignGuides(Transform table) { this.table = table; }
 
-        public void Show(float x, float y, float z, bool alignedX, bool alignedZ)
+        public void Show(float x, float y, float z, bool alignedX, bool alignedZ, float span=0)
         {
             if (!root)
             {
@@ -25,8 +25,9 @@ namespace Fieldlab
                 foot = root.Find("Projection");
             }
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
-            Guide(this.x,xAligned,alignedX || Mathf.Abs(x) < .01f,new Vector3(x,.0017f,0));
-            Guide(this.z,zAligned,alignedZ || Mathf.Abs(z) < .01f,new Vector3(0,.0019f,z));
+            float reach=span>0 ? Mathf.Max(.1f,span*1.5f) : 1;
+            Guide(this.x,xAligned,alignedX || Mathf.Abs(x) < .01f,new Vector3(x,.0017f,span>0?z:0),new Vector3(1,1,reach));
+            Guide(this.z,zAligned,alignedZ || Mathf.Abs(z) < .01f,new Vector3(span>0?x:0,.0019f,z),new Vector3(reach,1,1));
             bool lifted = y > .006f;
             if (height.gameObject.activeSelf != lifted) height.gameObject.SetActive(lifted);
             height.localPosition = new Vector3(x,0,z);
@@ -34,11 +35,13 @@ namespace Fieldlab
             foot.localPosition = new Vector3(x,.0024f,z);
         }
 
-        static void Guide(Transform track, Transform aligned, bool near, Vector3 position)
+        static void Guide(Transform track, Transform aligned, bool near, Vector3 position, Vector3 scale)
         {
             if (aligned.gameObject.activeSelf != near) aligned.gameObject.SetActive(near);
             if (track.gameObject.activeSelf == near) track.gameObject.SetActive(!near);
-            (near ? aligned : track).localPosition = position;
+            var line=near ? aligned : track;
+            line.localPosition=position;
+            line.localScale=scale;
         }
 
         public void Hide()

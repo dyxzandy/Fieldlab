@@ -115,7 +115,7 @@ namespace Fieldlab
                 bounce = Moving ? -1 : 0;
             }
             yaw = (yaw % 360 + 360) % 360;
-            scale = Link ? 1 : Mathf.Clamp(scale, .5f, 1.6f);
+            scale = Link ? 1 : Mathf.Clamp(scale, .25f, 3f);
             gravityScale = Mathf.Clamp(gravityScale, 0, 2);
             if (Moving) mass = Mathf.Max(.001f, mass);
             if (Stretch) length = Mathf.Clamp(length, .15f, 1.5f);
@@ -123,9 +123,13 @@ namespace Fieldlab
             if (kind == Kind.Ramp) angle = Mathf.Clamp(angle, 0, 80);
         }
 
-        public void ClampToTable()
+        internal void ClampToCanvas(bool rails)
         {
-            if (Link || free) return;
+            if (Link) return;
+            x = Mathf.Clamp(x,-Experiment.CanvasLimit,Experiment.CanvasLimit);
+            z = Mathf.Clamp(z,-Experiment.CanvasLimit,Experiment.CanvasLimit);
+            lift = Mathf.Clamp(lift,0,Experiment.MaxLift);
+            if (!rails || free) return;
             var box = new Shape(this);
             float rx = Mathf.Max(0, .798f - box.Radius(Vector3.right));
             float rz = Mathf.Max(0, .428f - box.Radius(Vector3.forward));
@@ -250,7 +254,10 @@ namespace Fieldlab
         public const int Limit = 80;
         public List<Part> parts = new List<Part>();
         public float gravity = 9.81f, gravityX, gravityZ, friction = .18f, bounce = .35f;
-        public bool rails = true;
+        // Original saved tables with rails keep their fixed footprint.
+        public bool rails;
+        public const float CanvasLimit = 10000f;
+        public const float MaxLift = 20f;
         public int lesson, schemaVersion = 2;
 
         public static readonly string[] Names = {
@@ -431,7 +438,7 @@ namespace Fieldlab
                 p.pitch = p.tilt;
                 p.y = 0;
                 if (p.Link || p.Moving) continue;
-                p.ClampToTable();
+                p.ClampToCanvas(rails);
                 p.y = p.free ? p.lift : Ground(p) + p.lift;
             }
             foreach (var p in parts)
@@ -449,7 +456,7 @@ namespace Fieldlab
                     }
                 }
                 p.support = 0;
-                p.ClampToTable();
+                p.ClampToCanvas(rails);
                 if (p.free) { p.y = p.lift; p.mount = 0; continue; }
                 Seat(p);
             }
@@ -519,7 +526,7 @@ namespace Fieldlab
                     var seated = s.Position + Quaternion.Euler(0,s.yaw,0) * new Vector3(
                         Mathf.Clamp(local.x,-end,end),0,Mathf.Clamp(local.z,-side,side));
                     p.x = seated.x; p.z = seated.z;
-                    p.ClampToTable();
+                    p.ClampToCanvas(rails);
                 }
                 // Solve for the height at which the closed shape just touches
                 // the plane. This accounts for independent tilt, roll and scale.

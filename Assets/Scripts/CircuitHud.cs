@@ -70,6 +70,7 @@ namespace Fieldlab
             Button(w-115,15,45,43,"","Save",()=>Open("My circuit"),Bg,Ink);
             Button(w-62,15,45,43,"","CircleHelp",()=>Open("Circuit guide"),Bg,Ink);
 
+            if(clearView) { ViewControls(true); return; }
             Panel(16,91,176,455);
             Label("ADD COMPONENT",29,98,150,34,13,Sub,true,TextAnchor.MiddleCenter);
             for(int i=0;i<Instruments.Length;i++)
@@ -108,16 +109,17 @@ namespace Fieldlab
                 Area(x+16,151,254,1,Line);
                 DeviceSettings(x+18,161,d);
                 Area(x+16,267,254,1,Line);
-                Label(lab.terminal<0?"Tap a terminal to start a wire":"Choose the other terminal",x+17,272,252,32,14,Sub,true);
+                Slider(x+18,273,"Rotation","°",0,359,1,()=>d.yaw,v=>lab.RotateSelection((int)v-d.yaw,true));
                 for(int i=0;i<2;i++)
                 {
                     int key=2*d.id+i;
                     bool activePost=key==lab.terminal;
-                    Button(x+17+130*i,306,122,43,activePost?"Cancel":i==0?"+   Red":"−   Black","",
+                    Button(x+17+130*i,329,122,36,activePost?"Cancel":i==0?"+   Red":"−   Black","",
                         ()=>SelectTerminal(activePost?-1:key),i==0?RedPost:BlackPost,White,16);
                 }
-                Button(x+17,361,122,42,"Rotate","RotateCw",lab.RotateDevice,Bg,Ink);
-                Button(x+147,361,122,42,lab.GroupCount>1?"Delete "+lab.GroupCount:"Delete","Trash2",lab.DeleteDevice,Blush,Danger,14);
+                Button(x+17,371,76,36,"+90°","",lab.Turn,Bg,Ink);
+                Button(x+100,371,72,36,"Copy","",lab.Duplicate,Bg,Ink);
+                Button(x+179,371,90,36,lab.GroupCount>1?"Delete "+lab.GroupCount:"Delete","",lab.DeleteDevice,Blush,Danger,14);
             }
 
             Panel(x,432,286,h-449);
@@ -230,7 +232,7 @@ namespace Fieldlab
             else
             {
                 string[] tips={
-                    "Tap a component to add it. Shift+click selects multiple items. On touchscreens, turn on Multi-select and tap each item.",
+                    "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Turn off Multi-select to wire on the table. Tap two terminals or drag between them. Tap a wire to remove it.",
                     "Connect an ammeter in series and a voltmeter in parallel. Tap the switch to open or close it.",
                     "Change a resistance or source voltage for live readings. Choose Diagram to see the circuit schematic.",
@@ -322,7 +324,7 @@ namespace Fieldlab
                     Button(x+21,top,764,48,"","",()=>{
                         bool keepOpen=AddToSelection;
                         lab.PickDevice(d.id); fold=false;
-                        if(!keepOpen) Open("");
+                        if(!keepOpen) { lab.Focus(); Open(""); }
                         else lab.dirty=true;
                     },chosen?Pale:Bg,Ink);
                     Icon(d.kind.ToString(),x+27,top+7,49,34,White);

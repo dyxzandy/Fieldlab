@@ -1,5 +1,7 @@
 // Steady-state DC. Leads share a node, meters are ideal and lamps are
 // modelled at constant resistance. Positive battery current is delivered.
+import {DEG, WORLD_LIMIT} from './catalog.js';
+export const MAX_COMPONENTS=40, MAX_WIRES=240;
 export const names=['Ohm’s law','Series circuit','Parallel circuit','Lamp dimmer','Blank circuit'];
 export const title=p=>p.kind+' '+String(p.id).padStart(2,'0');
 const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0};
@@ -38,13 +40,28 @@ export function preset(i){
   return c;
 }
 
-function span(p){
-  return p.yaw%180 ? [.075,.135] : [.135,.075];
+// Each device is a 27 x 15 cm rectangle. Its local X axis points along
+// (cos yaw, -sin yaw) on the circuit plane.
+const halfX=.135,halfZ=.075;
+export function span(p){
+  const c=Math.abs(Math.cos(p.yaw*DEG)),s=Math.abs(Math.sin(p.yaw*DEG));
+  return [halfX*c+halfZ*s,halfX*s+halfZ*c];
 }
-// Try the centres and edges of unused rectangles without moving a design.
+export function overlap(a,b,gap=0){
+  // A separation on either axis of either device is sufficient.
+  const dx=b.x-a.x,dz=b.z-a.z;
+  const [hx,hz]=span({yaw:b.yaw-a.yaw});
+  for(const p of [a,b]){
+    const c=Math.cos(p.yaw*DEG),s=Math.sin(p.yaw*DEG);
+    if(Math.abs(dx*c-dz*s)>=halfX+hx+gap-1e-6 ||
+       Math.abs(dx*s+dz*c)>=halfZ+hz+gap-1e-6)return false;
+  }
+  return true;
+}
+// Search around the visible point, even after panning away from the origin.
 function place(c,p,gap){
-  const [hx,hz]=span(p),X=.785-hx,Z=.415-hz;
-  const xs=[0,-X,X],zs=[0,-Z,Z],blocked=[];
+  const [hx,hz]=span(p), cx=p.x,cz=p.z;
+  const xs=[cx],zs=[cz],blocked=[];
   for(const q of c.parts){
     const [w,d]=span(q),dx=w+hx+gap,dz=d+hz+gap;
     xs.push(q.x-dx,q.x+dx);zs.push(q.z-dz,q.z+dz);
@@ -52,22 +69,28 @@ function place(c,p,gap){
   }
   let best=Infinity;
   for(const x of xs)for(const z of zs){
-    const score=x*x+z*z;
-    if(Math.abs(x)>X+1e-6||Math.abs(z)>Z+1e-6||score>=best)continue;
+    const score=(x-cx)**2+(z-cz)**2;
+    if(Math.abs(x)>WORLD_LIMIT||Math.abs(z)>WORLD_LIMIT||score>=best)continue;
     if(blocked.some(q=>Math.abs(x-q.x)<q.dx-1e-6&&Math.abs(z-q.z)<q.dz-1e-6))continue;
     best=score;p.x=x;p.z=z;
   }
   return best<Infinity;
 }
 
-export function add(c,kind){
-  if(!Object.hasOwn(defaults,kind))return null;
-  const p=device(1+Math.max(0,...c.parts.map(q=>q.id)),kind);
-  for(const gap of [.035,.004])for(const yaw of [0,90]){
-    p.yaw=yaw;
-    if(place(c,p,gap)){c.parts.push(p);solve(c);return p;}
-  }
-  return null;
+export function nextId(c){
+  const ids=new Set(c.parts.map(q=>q.id));
+  const next=1+Math.max(0,...ids);
+  if(next<=1e6)return next;
+  let spare=1;
+  while(ids.has(spare))spare++;
+  return spare;
+}
+export function add(c,kind,{x=0,z=0}={}){
+  if(c.parts.length>=MAX_COMPONENTS||!Object.hasOwn(defaults,kind))return null;
+  const clip=v=>Math.max(-WORLD_LIMIT,Math.min(v,WORLD_LIMIT));
+  const p=device(nextId(c),kind,clip(x),clip(z));
+  if(!place(c,p,.035))return null;
+  c.parts.push(p);solve(c);return p;
 }
 export function remove(c,id){
   c.parts=c.parts.filter(p=>p.id!==id);
@@ -75,6 +98,7 @@ export function remove(c,id){
   solve(c);
 }
 export function connect(c,a,b){
+  if(c.wires.length>=MAX_WIRES)return false;
   const valid=t=>Number.isInteger(t)&&c.parts.some(p=>p.id===Math.floor(t/2));
   if(a===b||!valid(a)||!valid(b)||c.wires.some(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a)))return false;
   c.wires.push({a,b});solve(c);return true;

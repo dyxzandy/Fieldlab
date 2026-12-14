@@ -8,6 +8,8 @@ const colours=['#255ee7','#e48720','#06a69e','#9154cd'];
 const clamp=THREE.MathUtils.clamp;
 const vector=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const tidy=x=>String(+Number(x).toFixed(2));
+// Keep legends on the device and flip them when they would read upside down.
+const legendAngle=yaw=>yaw>90&&yaw<=270?Math.PI:0;
 function meterValue(v,amps) {
   if(!Number.isFinite(v))return '—';
   if(Math.abs(v)<1e-10)return amps?'0.000':'0.00';
@@ -85,7 +87,7 @@ function buildDevice(root,d,k){
     title(current?'AMMETER':'VOLTMETER',current?'#4e3012':'#ffffff');
     bake(panel);
     update=(p,fault)=>{
-      panel.rotation.y=p.yaw*RAD;
+      panel.rotation.y=legendAngle(p.yaw);
       const value=fault||p.floating?'—':meterValue(current?p.current:p.voltage,current);
       digits(value+(current?' A':' V'),fault?'#ff8086':current?'#ffca72':'#80e6ff');
     };
@@ -118,7 +120,7 @@ function buildDevice(root,d,k){
       const n=String(Math.round(p.value/10**exp)).padStart(3,'0');
       for(let i=0;i<3;i++)bars[i].color.set(stripeColors[+n[i]]);
       bars[3].color.set(exp<0?(exp===-1?'#dfaa29':steel):stripeColors[exp]);
-      digits(tidy(p.value)+' Ω',ink,Math.cos(p.yaw*RAD)<-.5?Math.PI:0);
+      digits(tidy(p.value)+' Ω',ink,legendAngle(p.yaw));
     };
   }else if(d.kind==='Rheostat'){
     disk(root,'#965729',0,.050,0,.0215,.136,36).rotation.z=HALF;
@@ -133,7 +135,7 @@ function buildDevice(root,d,k){
     const digits=display(read,.106,.029,0,k);
     update=p=>{
       slider.position.x=.118*((p.value-1)/499-.5);
-      digits(tidy(p.value)+' Ω',ink,Math.cos(p.yaw*RAD)<-.5?Math.PI:0);
+      digits(tidy(p.value)+' Ω',ink,legendAngle(p.yaw));
     };
   }else if(d.kind==='Switch'){
     for(const s of [-1,1]){
@@ -148,7 +150,7 @@ function buildDevice(root,d,k){
     const digits=display(caption,.092,.027,0,k);
     update=p=>{
       pivot.rotation.z=p.closed?0:.74;
-      digits(p.closed?'ON':'OFF',p.closed?'#0c756a':'#c83735',Math.cos(p.yaw*RAD)<-.5?Math.PI:0);
+      digits(p.closed?'ON':'OFF',p.closed?'#0c756a':'#c83735',legendAngle(p.yaw));
     };
   }else if(d.kind==='Lamp'){
     const ivory='#f5f2e8';
@@ -181,11 +183,15 @@ function buildDevice(root,d,k){
 // Route leads outside instrument faces. Each end can leave through the side
 // or over either long edge of the base. Prefer a short, unobstructed route.
 function intersects(a,b,rect){
+  // Test the segment against a device's local axes at any angle.
+  const ax=a.x-rect.x,az=a.z-rect.z,dx=b.x-a.x,dz=b.z-a.z;
+  const {co,si}=rect;
   let lo=0,hi=1;
-  for(const axis of ['x','z']){
-    const min=rect[axis]-rect['half'+axis],max=rect[axis]+rect['half'+axis],diff=b[axis]-a[axis];
-    if(Math.abs(diff)<1e-7){if(a[axis]<=min||a[axis]>=max)return false;continue;}
-    const t=(min-a[axis])/diff,u=(max-a[axis])/diff;
+  for(let axis=0;axis<2;axis++){
+    const size=axis?.084:.144, pos=axis?az*co-ax*si:ax*co+az*si;
+    const diff=axis?dz*co-dx*si:dx*co+dz*si;
+    if(Math.abs(diff)<1e-7){if(Math.abs(pos)>=size)return false;continue;}
+    const t=(-size-pos)/diff,u=(size-pos)/diff;
     lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));
     if(lo>=hi)return false;
   }
@@ -232,7 +238,17 @@ function route(a,b,rects) {
     const pt=a.point.clone().lerp(b.point,.5);pt.y=.060;
     return [a.point.clone(),pt,b.point.clone()];
   }
-  return path;
+  // Keep bends near their sockets, even for leads spanning several metres.
+  const result=[path[0]];
+  for(let i=1;i<path.length;i++){
+    const from=path[i-1],to=path[i],length=from.distanceTo(to);
+    if(length>.75){
+      result.push(from.clone().lerp(to,.11/length).setY(.011));
+      result.push(to.clone().lerp(from,.11/length).setY(.011));
+    }
+    result.push(to);
+  }
+  return result;
 }
 function lead(parent,k) {
   const n=40,sides=8;
@@ -250,12 +266,16 @@ function lead(parent,k) {
     wire.userData.color=color;
     mat.color.set(color);
     path.points=route(a,b,rects);
+    // Geometry is local so a small lead keeps its shape far from (0, 0).
+    // Picking samples remain in the world frame.
+    wire.position.copy(a.point);
     for(let i=0;i<=n;i++){
       path.getPoint(i/n,pt);path.getTangent(i/n,dir);
       u.crossVectors(dir,up).normalize();
       v.crossVectors(dir,u).normalize();
-      pt.y=Math.max(.008,pt.y);
+      pt.y=clamp(pt.y,.008,.064);
       samples[i].copy(pt);
+      pt.sub(wire.position);
       for(let j=0;j<=sides;j++){
         const c=Math.cos(j*TAU/sides),s=Math.sin(j*TAU/sides),index=i*(sides+1)+j;
         const x=u.x*c+v.x*s,y=u.y*c+v.y*s,z=u.z*c+v.z*s;
@@ -302,8 +322,7 @@ export class CircuitArt {
       if(g.position.x!==d.x || g.position.z!==-d.z || g.rotation.y!==-d.yaw*RAD)reroute=true;
       g.position.set(d.x,0,-d.z);g.rotation.y=-d.yaw*RAD;
       g.updateMatrix();
-      const sideways=d.yaw%180!==0;
-      rects.push({x:d.x,z:-d.z,halfx:sideways ? .084 : .144,halfz:sideways ? .144 : .084});
+      rects.push({x:d.x,z:-d.z,co:Math.cos(d.yaw*RAD),si:Math.sin(d.yaw*RAD)});
       for(let i=0;i<2;i++){
         const key=2*d.id+i,t=m.posts[i],sign=i?1:-1;
         t.point.set(sign*.108,.041,0).applyMatrix4(g.matrix);
@@ -354,29 +373,43 @@ export class CircuitArt {
   // Screen-space tolerance makes even thin leads tappable at low zoom.
   // The displayed sockets retain priority over wires near their endpoints.
   leadAt(camera,bounds,x,y,touch,body){
-    const a=vector(),b=vector();
+    const a=vector(),b=vector(),start=vector(),end=vector(),cameraHit=vector();
     let best=null;
     const focal=bounds.height/(2*Math.tan(camera.fov*RAD*.5));
     for(let wire=0;wire<this.leads.length;wire++){
       const line=this.leads[wire];
       if(!line.visible)continue;
       const samples=line.userData.samples;
-      for(let i=0;i<samples.length;i++){
-        b.copy(samples[i]).project(camera);
+      end.copy(samples[0]).applyMatrix4(camera.matrixWorldInverse);
+      for(let i=1;i<samples.length;i++){
+        start.copy(end);
+        end.copy(samples[i]).applyMatrix4(camera.matrixWorldInverse);
+        // A long segment may cross the viewport while its endpoints are
+        // behind the eye or beyond the far plane. Clip it before projection.
+        const d0=-start.z,d1=-end.z,dd=d1-d0;
+        if(Math.max(d0,d1)<camera.near||Math.min(d0,d1)>camera.far)continue;
+        const low=dd?clamp(((dd>0?camera.near:camera.far)-d0)/dd,0,1):0;
+        const high=dd?clamp(((dd>0?camera.far:camera.near)-d0)/dd,0,1):1;
+        a.lerpVectors(start,end,low).applyMatrix4(camera.projectionMatrix);
+        b.lerpVectors(start,end,high).applyMatrix4(camera.projectionMatrix);
+        a.x=(1+a.x)*.5*bounds.width+bounds.left;
+        a.y=(1-a.y)*.5*bounds.height+bounds.top;
         b.x=(1+b.x)*.5*bounds.width+bounds.left;
         b.y=(1-b.y)*.5*bounds.height+bounds.top;
-        if(i>0 && a.z>-1 && a.z<1 && b.z>-1 && b.z<1){
-          const dx=b.x-a.x,dy=b.y-a.y;
-          const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
-          const u=a.x+dx*t,v=a.y+dy*t,d=Math.hypot(u-x,v-y);
-          const distance=samples[i].distanceTo(camera.position);
-          const tolerance=Math.max(touch?10:6,.006*focal/distance);
-          if(d<tolerance && (!body||body.distance>distance-.011) &&
-             (!best||d<best.d)){
-            best={wire,d,x:u,y:v};
-          }
+        const dx=b.x-a.x,dy=b.y-a.y;
+        const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+        const u=a.x+dx*t,v=a.y+dy*t,d=Math.hypot(u-x,v-y);
+        if(best&&d>=best.d)continue;
+        const left=d0+dd*low,right=d0+dd*high;
+        const fraction=t*left/((1-t)*right+t*left);
+        const distance=cameraHit.lerpVectors(start,end,low+(high-low)*fraction).length();
+        // Keep thin wires easy to tap on the canvas, but require a hit on
+        // their visible stroke when they pass over a draggable instrument.
+        const stroke=.006*focal/distance;
+        const tolerance=body?stroke:Math.max(touch?10:6,stroke);
+        if(d<tolerance && (!body||body.distance>distance-.011)){
+          best={wire,d,x:u,y:v};
         }
-        a.copy(b);
       }
     }
     return best;
@@ -394,7 +427,13 @@ export class CircuitArt {
       const dx=(w.x+1)*.5*bounds.width+bounds.left-x;
       const dy=(1-w.y)*.5*bounds.height+bounds.top-y;
       const d=Math.hypot(dx,dy);
-      const radius=Math.max(touch?13:8,.026*bounds.height/(2*dist*Math.tan(camera.fov*RAD*.5)));
+      const physical=.026*bounds.height/(2*dist*Math.tan(camera.fov*RAD*.5));
+      let radius=Math.max(touch?13:8,physical);
+      if(d<=radius&&body&&physical<radius){
+        // At low zoom keep a draggable area between the two terminals.
+        const mate=this.socket(key^1,camera,bounds);
+        if(mate)radius=Math.min(radius,Math.max(physical,.34*Math.hypot(mate.x-x-dx,mate.y-y-dy)))
+      }
       if(d<=radius && (!target || d<target.d))target={d,id:key>>1,terminal:key};
     }
     if(target)return target;

@@ -7,6 +7,11 @@ namespace Fieldlab
     public sealed class LabArtMesh : MonoBehaviour
     {
         [System.NonSerialized] public Mesh generated;
-        void OnDestroy() { if (generated != null) Destroy(generated); }
+        [System.NonSerialized] public Material generatedMaterial;
+        void OnDestroy()
+        {
+            if (generated != null) Destroy(generated);
+            if (generatedMaterial != null) Destroy(generatedMaterial);
+        }
     }
 }

@@ -36,8 +36,8 @@ namespace Fieldlab
                 foreach(var p in c.parts)
                 {
                     Require(p!=null && ids.Add(p.id) && p.id>0 && p.id<=1000000 &&
-                        Enum.IsDefined(typeof(DeviceKind),p.kind) && p.yaw%90==0 && p.yaw>=0 && p.yaw<360 &&
-                        Mathf.Abs(p.x)+p.HalfX<=.801f && Mathf.Abs(p.z)+p.HalfZ<=.431f);
+                        Enum.IsDefined(typeof(DeviceKind),p.kind) && p.yaw>=0 && p.yaw<360 &&
+                        Mathf.Abs(p.x)<=Circuit.CanvasLimit && Mathf.Abs(p.z)<=Circuit.CanvasLimit);
                     if(p.kind==DeviceKind.Battery) Require(Within(p.value,1,12));
                     if(p.Load) Require(Within(p.value,1,p.kind==DeviceKind.Rheostat?500:1000));
                 }
@@ -57,10 +57,10 @@ namespace Fieldlab
             foreach(var p in e.parts)
             {
                 Require(p!=null && ids.Add(p.id) && p.id>0 && p.id<=1000000 &&
-                    Enum.IsDefined(typeof(Kind),p.kind) && Within(p.x,-3,3) && Within(p.z,-3,3) &&
-                    Within(p.scale,.5f,1.6f) && Within(p.tilt,-180,180) && Within(p.roll,-180,180) &&
-                    Within(p.lift,0,1.501f) && Within(p.drag,0,5) && Within(p.gravityScale,0,2) &&
-                    Within(p.length,0,6) && Within(p.angle,0,80) && Within(p.mu,0,1) &&
+                    Enum.IsDefined(typeof(Kind),p.kind) && Mathf.Abs(p.x)<=Experiment.CanvasLimit && Mathf.Abs(p.z)<=Experiment.CanvasLimit &&
+                    Within(p.scale,.25f,3f) && Within(p.tilt,-180,180) && Within(p.roll,-180,180) &&
+                    Within(p.lift,0,Experiment.MaxLift) && Within(p.drag,0,5) && Within(p.gravityScale,0,2) &&
+                    Within(p.length,0,p.Link ? 30000 : 6) && Within(p.angle,0,80) && Within(p.mu,0,1) &&
                     Within(p.bounce,-1,1) && Within(p.mass,0,10) && p.locks>=0 && p.locks<=63 &&
                     Within(p.force,-10,10) && Within(p.upForce,-10,10) && Within(p.sideForce,-10,10) &&
                     Within(p.speed,-4,4) && Within(p.upSpeed,-4,4) && Within(p.sideSpeed,-4,4) &&

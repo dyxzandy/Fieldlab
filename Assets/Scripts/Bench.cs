@@ -26,11 +26,15 @@ namespace Fieldlab
         readonly List<Piece> belts = new List<Piece>();
         readonly List<Piece> tracked = new List<Piece>();
         readonly Dictionary<int, BeltContact> beltContacts = new Dictionary<int, BeltContact>();
-        readonly Transform board;
+        readonly Transform board, canvas;
+        readonly BoxCollider floor;
+        // Leave room for bodies to travel beyond the outermost editable position.
+        // A single static collider avoids seams or impulses when the view moves.
+        const float FloorRadius = Experiment.CanvasLimit + 2000f;
         Transform marker;
         Experiment design;
         Part selected;
-        bool subscribed, rails;
+        bool subscribed, rails, augmented;
 
         sealed class Piece
         {
@@ -105,7 +109,9 @@ namespace Fieldlab
             board = Child(table, "Workbench");
             rails = true;
             LabArt.Table(board, rails);
-            Box(table, new Vector3(0,-.025f,0), new Vector3(1.60f,.05f,.86f), floorMaterial);
+            floor = Box(table, new Vector3(0,-.025f,0), new Vector3(1.60f,.05f,.86f), floorMaterial);
+            canvas = LabArt.CanvasFloor(table);
+            canvas.gameObject.SetActive(false);
             foreach (int sign in new[]{-1,1})
             {
                 stops.Add(Box(table, new Vector3(sign*.81f,.32f,0), new Vector3(.02f,.74f,.90f), railMaterial));
@@ -117,8 +123,39 @@ namespace Fieldlab
         {
             if (rails == design.rails) return;
             rails = design.rails;
+            floor.size = rails ? new Vector3(1.60f,.05f,.86f) : new Vector3(2*FloorRadius,1,2*FloorRadius);
+            floor.center = Vector3.down * (floor.size.y * .5f);
             foreach (var stop in stops) stop.enabled = rails;
             LabArt.Rails(board, rails);
+            RefreshFloorArt();
+        }
+
+        void RefreshFloorArt()
+        {
+            // Never cover the camera feed in AR. The virtual contact surface
+            // stays at the same height even outside the visible tabletop.
+            board.gameObject.SetActive(rails || augmented);
+            canvas.gameObject.SetActive(!rails && !augmented);
+        }
+
+        public void UpdateFloor(Vector3 target, float span, bool isAR)
+        {
+            if (augmented != isAR)
+            {
+                augmented = isAR;
+                RefreshFloorArt();
+            }
+            // The AR placement outline frames the chosen region of an open
+            // experiment. Fixed edge stops always belong at the lab origin.
+            board.localPosition = augmented && !rails ? new Vector3(target.x,0,target.z) : Vector3.zero;
+            if (rails || augmented) return;
+            // Move only the artwork. A multiple of 1 m preserves the fine
+            // grid phase. The shader also accounts for coarse grid offsets.
+            canvas.localPosition = new Vector3(Mathf.Round(target.x),0,Mathf.Round(target.z));
+            // span = height at the focus plane. The quad covers the virtual
+            // camera's far clip even with the camera at a grazing angle.
+            float side = Mathf.Max(24, 36*span);
+            canvas.localScale = new Vector3(side,1,side);
         }
 
         // Both the incline and the symmetric fulcrum are triangular prisms.
@@ -351,9 +388,12 @@ namespace Fieldlab
             Arrow();
         }
 
+        internal Vector3 VisibleCenter(Part p) =>
+            !p.Link && objects.TryGetValue(p.id,out var obj) ? table.InverseTransformPoint(obj.Center) : p.Center;
+
         public Part Hit(Ray ray)
         {
-            float nearest=30;
+            float nearest=float.PositiveInfinity;
             Part result=null;
             if(Physics.Raycast(ray,out var hit,nearest,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide)
                 && hitMap.TryGetValue(hit.collider,out var item))
@@ -668,7 +708,11 @@ namespace Fieldlab
                     obj.roll+=Vector3.Dot(ds,obj.root.right)/(.0235f*obj.part.scale)*Mathf.Rad2Deg;
                 if(gates.Count!=0) Sense(obj);
                 var local=table.InverseTransformPoint(center);
-                if(local.y< -2 || local.y>4 || local.x*local.x+local.z*local.z>16) OutOfBounds=true;
+                // Pause on a fall or a runaway numerical state, never for an
+                // ordinary throw or a body placed beyond the old board.
+                float extent = rails ? 4 : FloorRadius;
+                if (!(local.y >= -2 && local.y <= FloorRadius &&
+                      Mathf.Abs(local.x) <= extent && Mathf.Abs(local.z) <= extent)) OutOfBounds=true;
             }
             if(steps%3==0 || OutOfBounds)
                 foreach(var obj in tracked) obj.samples.Add(Read(obj.part));

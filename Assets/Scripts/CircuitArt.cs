@@ -98,8 +98,8 @@ namespace Fieldlab
                 unit.center = unit.root.localPosition = new Vector3(d.x,0,d.z);
                 unit.root.localRotation = Quaternion.AngleAxis(d.yaw, Vector3.up);
                 unit.right = unit.root.localRotation * Vector3.right;
-                unit.clearanceX = d.yaw % 180 == 0 ? .087f : .071f;
-                unit.clearanceZ = d.yaw % 180 == 0 ? .071f : .087f;
+                unit.clearanceX = Mathf.Abs(unit.right.x)*.087f + Mathf.Abs(unit.right.z)*.071f;
+                unit.clearanceZ = Mathf.Abs(unit.right.z)*.087f + Mathf.Abs(unit.right.x)*.071f;
                 double value = Display(d);
                 if (!unit.panel || !value.Equals(unit.display) || unit.fault != c.fault ||
                     unit.floating != d.floating)
@@ -206,7 +206,6 @@ namespace Fieldlab
                 {
                     float t = i/(float)Segments;
                     Vector3 p = straight[i] + side*(16*t*t*(1-t)*(1-t)*offset);
-                    if (Mathf.Abs(p.x) > .79f || Mathf.Abs(p.z) > .42f) cost += .75f;
                     foreach (var u in units.Values)
                     {
                         if (Mathf.Abs(p.x-u.center.x) < u.clearanceX &&
@@ -317,8 +316,8 @@ namespace Fieldlab
             }
             destination.gameObject.SetActive(false);
             preview.startColor = preview.endColor = new Color32(62,113,219,64);
-            cursor.x = Mathf.Clamp(cursor.x,-.82f,.82f);
-            cursor.z = Mathf.Clamp(cursor.z,-.45f,.45f);
+            cursor.x = Mathf.Clamp(cursor.x,-Circuit.CanvasLimit,Circuit.CanvasLimit);
+            cursor.z = Mathf.Clamp(cursor.z,-Circuit.CanvasLimit,Circuit.CanvasLimit);
             var a = Port(from,start);
             float reach = Mathf.Min(.15f,.45f*(cursor-a).magnitude);
             var handle = a+Outward(from,start)*reach;

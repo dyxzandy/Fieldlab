@@ -16,8 +16,25 @@ namespace Fieldlab
         [NonSerialized] public bool floating;
         public string Title => kind.ToString() + " " + id.ToString("00");
         public bool Load => kind == DeviceKind.Resistor || kind == DeviceKind.Rheostat || kind == DeviceKind.Lamp;
-        public float HalfX => yaw % 180 == 0 ? .135f : .075f;
-        public float HalfZ => yaw % 180 == 0 ? .075f : .135f;
+        const double Deg = Math.PI / 180;
+        static float Extent(int degrees) => (float)(.135 * Math.Abs(Math.Cos(degrees * Deg)) +
+            .075 * Math.Abs(Math.Sin(degrees * Deg)));
+        public float HalfX => Extent(yaw);
+        public float HalfZ => Extent(yaw + 90);
+
+        // Compare the two 27 x 15 cm bases along all four local axes.
+        // Angled devices can sit flush together without their boxes snagging.
+        public bool Overlaps(float otherX,float otherZ,int otherYaw)
+        {
+            double dx = otherX - x, dz = otherZ - z;
+            if (Math.Abs(dx) > .31 || Math.Abs(dz) > .31) return false;
+            double c = Math.Cos(yaw * Deg), s = Math.Sin(yaw * Deg);
+            double u = Math.Cos(otherYaw * Deg), v = Math.Sin(otherYaw * Deg);
+            double across = Extent(yaw - otherYaw) + .135 - .0001;
+            double depth = Extent(yaw - otherYaw + 90) + .075 - .0001;
+            return Math.Abs(c*dx-s*dz)<across && Math.Abs(s*dx+c*dz)<depth &&
+                Math.Abs(u*dx-v*dz)<across && Math.Abs(v*dx+u*dz)<depth;
+        }
 
         public Device() { }
         public Device(int id, DeviceKind kind, float x = 0, float z = 0, int yaw = 0)
@@ -96,8 +113,11 @@ namespace Fieldlab
 
         public Device Find(int id) => parts.Find(p => p.id == id);
 
-        public Device Add(DeviceKind kind)
+        public const int Limit = 40;
+        public const float CanvasLimit = 10000f;
+        public Device Add(DeviceKind kind,float centerX=0,float centerZ=0)
         {
+            if (parts.Count >= Limit) return null;
             int id = 1;
             foreach (var other in parts) id = Math.Max(id, other.id + 1);
             var p = new Device(id, kind);
@@ -105,7 +125,7 @@ namespace Fieldlab
             foreach (int yaw in new[] { 0, 90 })
             {
                 p.yaw = yaw;
-                if (!Place(p, gap)) continue;
+                if (!Place(p, gap, centerX, centerZ)) continue;
                 parts.Add(p);
                 Solve();
                 return p;
@@ -114,11 +134,10 @@ namespace Fieldlab
         }
 
         // Look for an empty area at the centre or beside any existing piece.
-        bool Place(Device p, float gap)
+        bool Place(Device p, float gap, float centerX, float centerZ)
         {
-            float mx = .785f - p.HalfX, mz = .415f - p.HalfZ;
-            var xs = new List<float> { 0, -mx, mx };
-            var zs = new List<float> { 0, -mz, mz };
+            var xs = new List<float> { centerX };
+            var zs = new List<float> { centerZ };
             foreach (var q in parts)
             {
                 float dx = p.HalfX + q.HalfX + gap, dz = p.HalfZ + q.HalfZ + gap;
@@ -129,13 +148,13 @@ namespace Fieldlab
             foreach (float x in xs)
             foreach (float z in zs)
             {
-                float score = x*x + z*z;
-                if (Math.Abs(x) > mx + 1e-6 || Math.Abs(z) > mz + 1e-6 || score >= best) continue;
+                float score = (x-centerX)*(x-centerX) + (z-centerZ)*(z-centerZ);
+                if (Math.Abs(x) > CanvasLimit || Math.Abs(z) > CanvasLimit || score >= best) continue;
                 bool clear = true;
                 foreach (var q in parts)
                 {
-                    if (Math.Abs(x - q.x) >= p.HalfX + q.HalfX + gap - 1e-6 ||
-                        Math.Abs(z - q.z) >= p.HalfZ + q.HalfZ + gap - 1e-6) continue;
+                    if (Math.Abs(x - q.x) >= p.HalfX + q.HalfX + gap - .001 ||
+                        Math.Abs(z - q.z) >= p.HalfZ + q.HalfZ + gap - .001) continue;
                     clear = false;
                     break;
                 }
@@ -155,7 +174,7 @@ namespace Fieldlab
 
         public bool Connect(int a, int b)
         {
-            if (a == b || a < 2 || b < 2 || Find(a / 2) == null || Find(b / 2) == null ||
+            if (wires.Count >= 240 || a == b || a < 2 || b < 2 || Find(a / 2) == null || Find(b / 2) == null ||
                 wires.Exists(w => w.a == a && w.b == b || w.a == b && w.b == a)) return false;
             wires.Add(new Lead { a = a, b = b });
             Solve();

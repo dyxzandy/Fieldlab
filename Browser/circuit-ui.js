@@ -1,4 +1,5 @@
 import * as dc from './circuit.js';
+import {DEG, WORLD_LIMIT} from './catalog.js';
 
 const shelf=['Battery','Switch','Resistor','Rheostat','Ammeter','Voltmeter','Lamp','Wire'];
 const prompts=[
@@ -19,16 +20,19 @@ const tips={
 };
 const isMeter=p=>p.kind==='Ammeter'||p.kind==='Voltmeter';
 const ranges={Battery:['Supply voltage','V',12,.1],Resistor:['Resistance','Ω',1000,1],Rheostat:['Resistance','Ω',500,1],Lamp:['Lamp resistance','Ω',1000,1]};
-const constrain=(v,b)=>Math.min(b,Math.max(-b,v));
+const wrap=v=>(Math.round(v)%360+360)%360;
 const keyName=k=>k%2?'−':'+';
 const fixed=(v,n=3)=>!Number.isFinite(v)?'—':(+v.toFixed(n)).toFixed(n);
 const name=p=>dc.title(p);
 const find=(c,id)=>c.parts.find(p=>p.id===id);
 
 export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
-  let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, memory;
+  let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, memory, pose=false;
   const past=[],future=[],records=[],selection=new Set();
   const picked=()=>find(c,id);
+  const ids=()=>[...selection];
+  const focus=()=>view?.focus(ids());
+  const reveal=()=>view?.ensureVisible(ids());
   const snap=()=>copy({c,id,group:[...selection]});
   const jack=k=>name(find(c,Math.floor(k/2)))+' '+keyName(k);
   const describe=p=>p.kind==='Switch'?(p.closed?'Closed':'Open'):ranges[p.kind]?p.value+' '+ranges[p.kind][1]:p.kind==='Ammeter'?'Current in series':'Voltage across two points';
@@ -46,12 +50,13 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
   function undo(forward=false){
     const [from,to]=forward?[future,past]:[past,future];
     if(!from.length)return;
-    to.push(snap());restore(from.pop())
+    to.push(snap());restore(from.pop());reveal()
   }
   function commit(fn){
     remember();fn();pending=-1;dc.solve(c);render()
   }
   function pick(next,add=false,drag=false){
+    if(next!==id&&!drag)pose=false;
     id=membership(selection,id,next,add,drag);
     if(!id||add)pending=-1;previous=null;render();
   }
@@ -64,55 +69,72 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     commit(()=>dc.disconnect(c,index));notify('Wire removed. Undo to restore it.')
   }
   function join(a,b){pending=a;terminal(b)}
-  function moveGroup(p,x,z){
-    const origin=find(previous.c,p.id),members=previous.c.parts.filter(q=>selection.has(q.id));
-    let dx=x-origin.x,dz=z-origin.z;
-    for(const q of members){
-      const w=q.yaw%180?.715:.655,h=q.yaw%180?.285:.345;
-      dx=constrain(q.x+dx,w)-q.x;dz=constrain(q.z+dz,h)-q.z;
-    }
-    for(const q of members)if(!placement(q,q.x+dx,q.z+dz,q.yaw,true))return;
-    for(const q of members){const t=find(c,q.id);t.x=q.x+dx;t.z=q.z+dz}
+  // Validate a rigid transform before changing any component. Internal
+  // spacing and terminal identities stay fixed throughout group gestures.
+  const members=(source=c)=>source.parts.filter(p=>selection.has(p.id));
+  const inRange=p=>Math.abs(p.x)<=WORLD_LIMIT&&Math.abs(p.z)<=WORLD_LIMIT;
+  function fits(parts,duplicate=false){
+    return parts.every(p=>inRange(p)&&
+      !c.parts.some(q=>(duplicate||!selection.has(q.id))&&dc.overlap(p,q,duplicate ? .025 : 0)))
   }
-  function placement(p,x,z,yaw,group=false){
-    const hx=yaw%180?.075:.135, hz=yaw%180?.135:.075;
-    x=constrain(x,.79-hx);z=constrain(z,.42-hz);
-    for(const q of c.parts){
-      if(q===p||group&&selection.has(q.id))continue;
-      if(Math.abs(q.x-x)<hx+(q.yaw%180?.075:.135)-1e-6 &&
-         Math.abs(q.z-z)<hz+(q.yaw%180?.135:.075)-1e-6)return null;
-    }
-    return {x,z,yaw}
+  function applyPose(parts){
+    for(const {id,x,z,yaw} of parts)Object.assign(find(c,id),{x,z,yaw})
+  }
+  function moved(parts,dx,dz){
+    return parts.map(p=>({...p,x:p.x+dx,z:p.z+dz}))
+  }
+  function turned(parts,delta){
+    const cx=parts.reduce((a,p)=>a+p.x,0)/parts.length;
+    const cz=parts.reduce((a,p)=>a+p.z,0)/parts.length;
+    const co=Math.cos(delta*DEG),si=Math.sin(delta*DEG);
+    return parts.map(p=>({...p,yaw:wrap(p.yaw+delta),
+      x:cx+(p.x-cx)*co+(p.z-cz)*si,z:cz-(p.x-cx)*si+(p.z-cz)*co}))
+  }
+  function changePose(next){
+    if(!next.every(inRange))return notify('Keep positions within ±'+WORLD_LIMIT+' m.');
+    if(!fits(next))return notify('Leave space between components.');
+    // Keep the fields mounted so that tabbing from X to Z preserves focus.
+    if(pose&&pending<0){
+      remember();applyPose(next);view?.circuit(c,id,pending);mark(selection);
+      $('#s-yaw').value=picked().yaw;syncPose(picked())
+    }else commit(()=>applyPose(next));
+    reveal()
+  }
+  function nudge(dx,dz){
+    if(picked()&&(dx||dz))changePose(moved(members(),dx,dz))
   }
   function drag(i,x,z){
     const p=find(c,i);if(!p)return;
     if(!previous)previous=snap();
-    if(selection.size>1)moveGroup(p,x,z);
-    else {
-    const next=placement(p,x,z,p.yaw)||placement(p,x,p.z,p.yaw)||placement(p,p.x,z,p.yaw);
-    if(next)Object.assign(p,next);
+    const base=members(previous.c),origin=find(previous.c,i);
+    for(const [u,v] of [[x,z],[x,p.z],[p.x,z]]){
+      const next=moved(base,u-origin.x,v-origin.z);
+      if(fits(next)){applyPose(next);break}
     }
     view?.circuit(c,id,pending);view?.multi([...selection]);guide(p,c.parts.filter(q=>!selection.has(q.id)),true)
   }
   function end(){
-    if(previous){remember(previous);previous=null}
+    if(previous){
+      if(members(previous.c).some(q=>q.x!==find(c,q.id)?.x||q.z!==find(c,q.id)?.z))remember(previous);
+      previous=null
+    }
     guide();render()
   }
   function terminal(k){
     if(k<0||pending===k){pending=-1;render();return}
-    id=Math.floor(k/2);selection.clear();
+    id=Math.floor(k/2);selection.clear();pose=false;
     if(pending<0){pending=k;render();return}
     const before=snap();
     if(!dc.connect(c,pending,k)){
-      pending=-1;render();notify('Those terminals are already connected.');return
+      pending=-1;render();notify(c.wires.length>=dc.MAX_WIRES?'Wire limit reached.':'Those terminals are already connected.');return
     }
     remember(before);pending=-1;dc.solve(c);render()
   }
   function add(kind){
     if(kind==='Wire')return wires();
-    const before=snap(),p=dc.add(c,kind);
-    if(!p)return notify('Make some room on the board first.');
-    remember(before);id=p.id;pending=-1;dc.solve(c);panel();render()
+    const before=snap(),p=dc.add(c,kind,view?.center());
+    if(!p)return notify('Each circuit holds up to '+dc.MAX_COMPONENTS+' components.');
+    remember(before);id=p.id;pending=-1;pose=false;panel();render();reveal()
   }
   function remove(){
     if(!picked())return;
@@ -121,11 +143,36 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
       selection.clear();id=c.parts[0]?.id??null
     });panel()
   }
-  function rotate(){
-    const p=picked();if(!p)return;
-    const next=placement(p,p.x,p.z,(p.yaw+90)%360);
-    if(!next)return notify('Move the component to give it room to rotate.');
-    commit(()=>Object.assign(p,next))
+  function rotate(delta=90){
+    if(!picked()||!wrap(delta))return;
+    changePose(turned(members(),delta))
+  }
+  function duplicate(){
+    if(!picked())return;
+    const group=members(),inside=c.wires.filter(w=>selection.has(w.a>>1)&&selection.has(w.b>>1));
+    if(group.length+c.parts.length>dc.MAX_COMPONENTS)return notify('Each circuit holds up to '+dc.MAX_COMPONENTS+' components.');
+    if(inside.length+c.wires.length>dc.MAX_WIRES)return notify('There is no room for all the copied wires.');
+    // Try nearby slots first. A long branch can usually be copied alongside
+    // itself without displacing it by the full width of its bounding box.
+    let next;
+    search: for(let cm=18;cm<=1300;cm+=4){
+      for(const [dx,dz] of [[1,0],[0,-1],[0,1],[-1,0],[1,-1],[1,1],[-1,-1],[-1,1]]){
+        const parts=moved(group,dx*cm/100,dz*cm/100);
+        if(fits(parts,true)){next=parts;break search}
+      }
+    }
+    if(!next)return notify('Move this selection inward to make room for a copy.');
+    commit(()=>{
+      const map=new Map();
+      for(const p of next){
+        const key=dc.nextId(c);
+        map.set(p.id,key);c.parts.push({...p,id:key})
+      }
+      const terminal=t=>2*map.get(t>>1)+(t&1);
+      for(const w of inside)c.wires.push({a:terminal(w.a),b:terminal(w.b)});
+      id=map.get(id);selection.clear();for(const key of map.values())selection.add(key)
+    });
+    reveal()
   }
   function flip(p){if(p)commit(()=>{p.closed=!p.closed})}
   function library(){
@@ -135,13 +182,13 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
   }
   function picker(){
     dialog('Choose a component',c.parts.length?'<div class="presets">'+c.parts.map(p=>option(pic(p.kind),name(p),describe(p))).join('')+'</div>':'<p>Add a component to start building.</p>',c.parts.length>6?'wide':'');
-    $$('#contents .option').forEach((b,i)=>b.onclick=e=>{close();pick(c.parts[i].id,e.shiftKey||additive());panel('inspect')})
+    $$('#contents .option').forEach((b,i)=>b.onclick=e=>{close();pick(c.parts[i].id,e.shiftKey||additive());panel('inspect');reveal()})
   }
   function lessons(){
     const subjects=['Resistor','Ammeter','Voltmeter','Lamp'];
     dialog('Choose a circuit','<div class="presets">'+dc.names.map((t,i)=>option(subjects[i]?pic(subjects[i]):icon('Plus'),t,prompts[i])).join('')+'</div>');
     $$('#contents .option').forEach((b,i)=>b.onclick=()=>{
-      close();remember();selection.clear();c=dc.preset(i);pending=-1;
+      close();remember();selection.clear();c=dc.preset(i);pending=-1;pose=false;
       id=(c.parts.find(p=>p.kind===(i===3?'Rheostat':'Resistor'))||c.parts[0])?.id??null;
       panel();render();view?.home()
     })
@@ -151,7 +198,7 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     const keys=c.parts.flatMap(p=>[p.id*2,p.id*2+1]);
     const options=keys.map(k=>'<option value="'+k+'">'+jack(k)+'</option>').join('');
     const entries=c.wires.map((l,i)=>'<div class="row wireRow"><span>'+jack(l.a)+'</span>'+icon('Cable')+'<span>'+jack(l.b)+'</span><button class="small" data-cut="'+i+'" title="Remove wire '+(i+1)+'">'+icon('Trash2')+'</button></div>').join('');
-    dialog('Wires · '+c.wires.length,'<p>Tap two terminals on the board or choose the endpoints below. A terminal can hold several wires.</p>'+
+    dialog('Wires · '+c.wires.length,'<p>Tap two terminals on the canvas or choose the endpoints below. A terminal can hold several wires.</p>'+
       (keys.length>2?'<label class="choice">First terminal<select id="fromJack">'+options+'</select></label><label class="choice">Second terminal<select id="toJack">'+options+'</select></label><button id="joinWire" class="primary">'+icon('Plus')+'Add wire</button><div id="wireNote" role="status" hidden></div>':'<p>Add at least two components to connect a wire.</p>')+
       (entries?'<div class="leads">'+entries+'</div>':''));
     if($('#fromJack')){
@@ -161,7 +208,7 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
       $('#joinWire').onclick=()=>{
         const before=snap();
         if(!dc.connect(c,+from.value,+to.value)){
-          $('#wireNote').hidden=false;$('#wireNote').textContent='Choose two different terminals without an existing wire between them.';return
+          $('#wireNote').hidden=false;$('#wireNote').textContent=c.wires.length>=dc.MAX_WIRES?'Wire limit reached.':'Choose two different terminals without an existing wire between them.';return
         }
         remember(before);pending=-1;dc.solve(c);render();close()
       }
@@ -178,23 +225,74 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     $('#list').onclick=picker;$('#browse').onclick=()=>{remember();c=dc.preset(4);id=null;pending=-1;render();view?.home()};
     $$('#tools [data-dc]').forEach(b=>b.onclick=()=>add(b.dataset.dc));
   }
+  function poseFields(p){
+    const field=axis=>'<div class="field"><div class="row"><label for="dc-'+axis+'">Position '+axis.toUpperCase()+'</label>'+
+      '<div class="quantity"><input type="number" id="dc-'+axis+'" aria-label="Exact Position '+axis.toUpperCase()+'" data-number="'+axis+'" min="-'+WORLD_LIMIT+'" max="'+WORLD_LIMIT+'" step=".001" value="'+fixed(p[axis])+'">m</div></div></div>';
+    return '<div id="circuitPose" '+(pose?'':'hidden')+'><div class="fields">'+field('x')+field('z')+
+      controls(p,[['yaw','Angle','°',0,359,1]])+'</div>'+
+      (selection.size>1?'<p class="info">Move the group by its selected component or rotate it around its center.</p>':'')+'</div>'
+  }
+  function syncPose(p){
+    const angle=$('#s-yaw');
+    $('[data-number="yaw"]').value=p.yaw;
+    angle.style.setProperty('--value',100*angle.value/359+'%');
+    for(const axis of ['x','z'])$('#dc-'+axis).value=fixed(p[axis])
+  }
+  function bindPose(p){
+    const angle=$('#s-yaw'),exact=$('[data-number="yaw"]');
+    const number=(input,change)=>{
+      input.onfocus=()=>input.select();
+      input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+      input.onchange=()=>{
+        if(input.value!==''&&Number.isFinite(input.valueAsNumber))change(input.valueAsNumber);
+        if(input.isConnected)syncPose(p)
+      }
+    };
+    number(exact,n=>rotate(wrap(n)-p.yaw));
+    for(const axis of ['x','z'])number($('#dc-'+axis),v=>{
+      nudge(axis==='x'?v-p.x:0,axis==='z'?v-p.z:0)
+    });
+    // Always transform the initial group instead of integrating increments.
+    // This preserves spacing and uses one undo entry for a whole scrub.
+    let base,edited;
+    angle.oninput=()=>{
+      if(!base){base=snap();edited=false}
+      const next=turned(members(base.c),+angle.value-find(base.c,id).yaw);
+      if(fits(next)){
+        if(!edited){remember(base);edited=true}
+        applyPose(next);view?.circuit(c,id,pending);mark(selection)
+      }
+      syncPose(p)
+    };
+    angle.onchange=()=>{
+      if(+angle.value!==p.yaw)notify('Move the selection to give it room to rotate.');
+      base=null;angle.value=p.yaw;syncPose(p);reveal()
+    };
+    syncPose(p)
+  }
   function inspector(){
     const p=picked();
     const head='<div class="row head"><h2>'+icon('SlidersHorizontal')+'Properties</h2><button class="small" id="selectDC" title="Choose component">'+icon('Layers3')+'Parts</button></div>';
-    let body='<p class="info">Choose a component on the board or add one from the library.</p>';
+    let body='<p class="info">Select a component or add one from the library.</p>';
     if(p){
       const range=ranges[p.kind];
       body='<div class="product">'+pic(p.kind)+'<div><b>'+name(p)+'</b><span>'+({Lamp:'Resistive load',Battery:'DC source',Resistor:'Fixed resistor',Rheostat:'Variable resistor',Switch:'Single-pole switch',Ammeter:'Ideal ammeter',Voltmeter:'Ideal voltmeter'})[p.kind]+'</span></div></div>';
+      body+='<div class="sections"><button id="setupDC" class="'+(pose?'':'active')+'">Setup</button><button id="poseDC" class="'+(pose?'active':'')+'">Pose</button></div>'+
+        '<div id="circuitSetup" '+(pose?'hidden':'')+'>';
       if(range)body+=controls(p,[['value',range[0],range[1],1,range[2],range[3]]]);
       if(p.kind==='Switch')body+='<button class="alt" id="flip">'+icon(p.closed?'ToggleRight':'ToggleLeft')+(p.closed?'Closed · tap to open':'Open · tap to close')+'</button>';
       body+='<div class="branch" id="branch"></div><p class="info">'+tips[p.kind]+'</p>';
-      body+='<div class="row terminals">'+[0,1].map(a=>'<button class="jack '+(pending===p.id*2+a?'pending':'')+'" data-terminal="'+(p.id*2+a)+'"><i>'+keyName(a)+'</i>'+(a?'Black':'Red')+'</button>').join('')+'</div>'+
-        '<div class="row actions"><button id="rotate" class="soft">'+icon('RotateCw')+'Rotate</button><button id="connectDC" class="soft">'+icon('Cable')+'Wires · '+c.wires.length+'</button><button class="delete" id="del" title="Remove component">'+icon('Trash2')+'</button></div>';
+      body+='<div class="row terminals">'+[0,1].map(a=>'<button class="jack '+(pending===p.id*2+a?'pending':'')+'" data-terminal="'+(p.id*2+a)+'"><i>'+keyName(a)+'</i>'+(a?'Black':'Red')+'</button>').join('')+
+        '<button id="connectDC" class="small" title="Manage '+c.wires.length+' wires">'+icon('Cable')+'Wires</button></div></div>'+poseFields(p)+
+        '<div class="row actions"><button id="rotate" class="soft" title="Rotate 90° (R)">'+icon('RotateCw')+'Rotate</button><button id="copyDC" class="soft" title="Duplicate selection and internal wires">'+icon('Copy')+'Copy</button><button class="delete" id="del" title="Remove selection">'+icon('Trash2')+'</button></div>';
     }
     $('#inspect').innerHTML=head+body;
     $('#selectDC').onclick=picker;
     if(!p)return;
-    $('#rotate').onclick=rotate;$('#connectDC').onclick=wires;$('#del').onclick=remove;
+    $('#setupDC').onclick=()=>{pose=false;inspector()};
+    $('#poseDC').onclick=()=>{pose=true;inspector()};
+    bindPose(p);
+    $('#rotate').onclick=()=>rotate();$('#copyDC').onclick=duplicate;$('#connectDC').onclick=wires;$('#del').onclick=remove;
     $$('[data-terminal]').forEach(b=>b.onclick=()=>terminal(+b.dataset.terminal));
     if($('#flip'))$('#flip').onclick=()=>flip(p);
     const range=$('#s-value'), exact=$('[data-number="value"]');
@@ -236,7 +334,8 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
   function readings(){
     view?.circuit(c,id,pending);mark(selection);
     const p=picked();
-    $('#aim h1').textContent=pending>=0?'Wiring · choose the other terminal':c.fault?'Check wiring':'DC circuit · Live';
+    $('#aim h1').textContent=pending>=0?'Wiring':c.fault?'Check wiring':'Live';
+    $('#aim').classList.toggle('wiring',pending>=0);
     $('#aim').classList.toggle('fault',!!c.fault);
     $('#aim p').textContent=pending>=0?'Tap a second red or black terminal.':c.fault?c.status:prompts[c.lesson];
     if(p)$('#branch').innerHTML=[['voltage','V'],['current','A'],['power','W']].map(([k,u])=>'<span>'+reading(p,k)+' <small>'+u+'</small></span>').join('');
@@ -257,7 +356,7 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
       '<div class="dcStatus '+(c.fault?'fault':'')+'">'+icon(c.fault?'CircleHelp':'CircuitBoard')+'<span></span></div>'+
       '<div class="row measures"><button id="dcRecord" class="alt" '+(!c.parts.length||c.fault?'disabled':'')+'>'+icon('Plus')+'Record</button><button id="dcCsv" class="soft" '+(!c.parts.length||c.fault?'disabled':'')+'>'+icon('FileDown')+'CSV</button></div>';
     $('#meters .dcStatus span').textContent=c.status;
-    $$('[data-meter]').forEach(b=>b.onclick=()=>{pick(+b.dataset.meter);panel('inspect')});
+    $$('[data-meter]').forEach(b=>b.onclick=()=>{pick(+b.dataset.meter);panel('inspect');reveal()});
     $('#dcRecord').onclick=record;$('#dcCsv').onclick=()=>download([columns,...rows(1)],'Fieldlab-circuit.csv')
   }
   function render(){
@@ -293,7 +392,7 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
       try{localStorage.setItem(key,JSON.stringify(memory));notify('Circuit saved in this browser.')}
       catch{notify('Local storage unavailable. Saved for this session.')}
     };
-    $('#load').onclick=()=>{close();remember();restore(data);panel()};
+    $('#load').onclick=()=>{close();remember();pose=false;restore(data);panel();view?.home()};
     $('#undoChanges').onclick=()=>{close();undo();panel()}
   }
   function help(){
@@ -301,13 +400,22 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
       '<p><b>Start with Ohm’s law.</b> Select the resistor and increase it from 100 Ω to 200 Ω. Watch the ammeter change. Values update immediately.</p>'+
       '<p><b>Wire a circuit.</b> Drag between terminals or tap them in turn. Click or tap a wire to remove it. Wires can share a terminal. Choose Wires to add or remove a connection by name.</p>'+
       '<p><b>Measure.</b> Put the ammeter in series. Connect the voltmeter across a component. Reverse its leads to reverse the sign. A dash means a reading is undefined.</p>'+
-      '<p><b>Arrange.</b> Shift-click to select several parts or hold Shift and drag a box around them. On touch, use the dotted selection icon. Drag to move the group. The crosshair toggles temporary alignment guides. Tap the grid to snap to 1 cm. Drag empty space to orbit.</p>'+
+      '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
+      '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
+      '<p><b>Position.</b> Open Pose for exact X, Z and angle. Press R to turn 90°, [ or ] for 15°, or Shift with [ or ] for 1°.</p>'+
       '<p><b>Record.</b> Save a reading in the notebook or download a CSV. This model uses ideal meters, wires, switches and DC supplies. Lamp resistance is constant.</p>')
   }
   function key(e){
     if(e.ctrlKey||e.metaKey){
       if(e.code==='KeyZ'||e.code==='KeyY'){e.preventDefault();undo(e.shiftKey||e.code==='KeyY')}
+      if(e.code==='KeyD'){e.preventDefault();if(!e.repeat)duplicate()}
       return
+    }
+    const step=e.shiftKey ? .1 : .01;
+    const arrow={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[e.code];
+    if(arrow&&picked()){e.preventDefault();nudge(...arrow);return}
+    if(e.code==='BracketLeft'||e.code==='BracketRight'){
+      e.preventDefault();rotate((e.shiftKey?1:15)*(e.code==='BracketRight'?1:-1));return
     }
     if(e.repeat)return;
     if(e.key==='Escape'){if(pending>=0)terminal(-1);else pick(null);panel()}
@@ -315,7 +423,10 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     if(e.code==='KeyR')rotate();
     if(e.code==='KeyE')library();
     if(e.code==='KeyW')wires();
-    if(e.code==='Space'){e.preventDefault();$('#toggleDC')?.click()}
   }
-  return {boxSelect, cut, join, remove, flip, design:()=>c, load(data){remember();restore({c:data,id:data.parts[0]?.id??null});view?.home()}, enter(){dc.solve(c);render()},leave(){pending=-1;previous=null;$('#aim').classList.remove('fault')},pick,drag,terminal,end,undo,key,setup,library,lessons,notebook,help}
+  return {boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, design:()=>c,
+    load(data){remember();pose=false;restore({c:data,id:data.parts[0]?.id??null});view?.home()},
+    enter(){dc.solve(c);render()},
+    leave(){pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},
+    pick,drag,terminal,end,undo,key,setup,library,lessons,notebook,help}
 }

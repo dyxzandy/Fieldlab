@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
-import {preset} from './model.js';
+import {preset,make,layout,attach} from './model.js';
 import * as dc from './circuit.js';
 const design=lesson=>({lesson,settings:{gravity:9.81,gravityX:0,gravityZ:1,friction:.25,bounce:.35,rails:true},parts:preset(lesson)});
 test('Editable designs round trip all 13 mechanics and 5 DC layouts',()=>{
@@ -37,3 +37,47 @@ test('Read only the embedded Fieldlab data in an exported SVG',()=>{
   assert.deepEqual(decodeDesign(svg),decodeDesign(data));
   assert.throws(()=>decodeDesign('<svg></svg>'))
 })
+
+test('Wide scenes, long connections and lifted objects round trip',()=>{
+  const model=design(4);
+  model.settings.rails=false;
+  model.parts=layout([
+    {...make('Block',1,8642.25,-901.375),scale:.25,lift:20},
+    {...make('Anchor',2,-873.25,9532),scale:3}
+  ]);
+  const link=attach(model.parts,'Rope',3,1,2);
+  model.parts.push(link);
+  const file=encodeDesign(model,false);
+  const {data}=decodeDesign(file);
+  assert.equal(data.parts[0].x,8642.25);assert.equal(data.parts[0].z,-901.375);
+  assert.equal(data.parts[0].scale,.25);assert.equal(data.parts[0].y,20);
+  assert.equal(data.parts[1].scale,3);
+  assert.equal(data.parts[2].length,link.length);assert.ok(link.length>10000);
+  assert.equal(data.settings.rails,false);
+  for(const patch of [{x:10001},{z:-10001},{lift:22},{scale:3.1},{scale:.24},{length:700}]){
+    const invalid=JSON.parse(file);
+    Object.assign(invalid.mechanics.parts[0],patch);
+    assert.throws(()=>decodeDesign(JSON.stringify(invalid)));
+  }
+});
+test('Off-axis circuits outside the old table preserve exact yaw, wiring and polarity',()=>{
+  const c=dc.preset(0);
+  for(const p of c.parts){p.x+=150;p.z-=8400;p.yaw=p.id===1?359:p.id*13}
+  const file=encodeDesign(c,true);
+  assert.deepEqual(decodeDesign(file).data,c);
+  for(const patch of [{x:-10001},{yaw:360},{yaw:123.45}]){
+    const invalid=JSON.parse(file);
+    Object.assign(invalid.circuit.parts[0],patch);
+    assert.throws(()=>decodeDesign(JSON.stringify(invalid)));
+  }
+});
+test('A load stays attached to its tilted host when a saved design is reopened',()=>{
+  const model=design(4);model.settings.rails=false;
+  const block=make('Block',1,-12,34),load=make('Mass',2,-12,34);
+  model.parts=layout([block,load]);block.tilt=70;layout(model.parts,1);
+  assert.ok(Math.abs(block.x-load.x)>block.length/2);
+  const restored=decodeDesign(encodeDesign(model,false)).data.parts;
+  assert.equal(restored[1].mount,1);
+  assert.equal(restored[0].payload,load.mass);
+  assert.equal(restored[1].pitch,70);
+});

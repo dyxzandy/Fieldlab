@@ -1,3 +1,5 @@
+import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
+import {WORLD_LIMIT} from './catalog.js';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
 import {schematic,freeBody} from './diagrams.js';
 import {circuitLab} from './circuit-ui.js';
@@ -21,7 +23,7 @@ const title=p=>name(p.kind)+' '+String(p.id).padStart(2,'0');
 const fmt=n=>(+n).toFixed(2);
 const lessons=['Ramp run','Friction race','Cart collision','Force & mass','Blank table','Domino wave','Bounce test','Spring oscillator','Pendulum','Seesaw','Conveyor line','Rolling race','Chain reaction'];
 const questions=['How does ramp angle affect the speed at impact?','Which block travels farther from the same starting speed?','How does mass affect the speed after a collision?','Which cart accelerates faster under the same force?','Choose equipment and design your own experiment.','How far apart can the dominoes stand before the wave stops?','How does restitution affect rebound height?','What changes when you double the spring stiffness?','Where does the ball reach its highest speed?','How does the position of the load affect the beam?','Does the crate reach belt speed before the photogate?','Does the wheel or the ball reach the bottom first?','How does the ramp angle affect speed at the photogate?'];
-const defaults=()=>({gravity:9.81,gravityX:0,gravityZ:0,friction:.18,bounce:.35,rails:true});
+const defaults=()=>({gravity:9.81,gravityX:0,gravityZ:0,friction:.18,bounce:.35,rails:false});
 let lesson=12, settings=defaults(), parts=preset(lesson), selected=1, sensor=1, mode='design', history=[], future=[], stored=null;
 let view, timer, last=0, carry=0, rate=1, frame=0, samples=[], peaks={}, records=[], metric=0, runId=0;
 let tab=0, sub=0, grid=false, ended=false;
@@ -47,7 +49,7 @@ function editButtons(){
 function undo(forward=false){
   let from=forward?future:history,to=forward?history:future;
   if(!edit()||!from.length)return;
-  to.push(snapshot());restore(from.pop())
+  to.push(snapshot());restore(from.pop());view?.ensureVisible([...selection])
 }
 $('#undo').onclick=()=>electrical?dc.undo():undo();$('#redo').onclick=()=>electrical?dc.undo(true):undo(true);
 function notify(s){
@@ -55,9 +57,18 @@ function notify(s){
   timer=setTimeout(()=>$('#toast').hidden=true,3100)
 }
 function panel(id=''){
+  if(id&&$('main').classList.contains('narrow')&&innerWidth>900)$('#right').click();
   $('main').dataset.panel=id;
   $$('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
 }
+// Keep the apparatus visible above a phone's open data or property sheet.
+const sheetHeight=new ResizeObserver(()=>{
+  const sheet=$('main').dataset.panel;
+  if(!sheet||innerWidth>760)return;
+  const visible=sheet==='sensor'&&electrical?$('#meters'):$('#'+sheet);
+  if(visible?.offsetHeight)$('main').style.setProperty('--sheet',visible.offsetHeight+'px');
+});
+for(const sheet of $$('#side > *'))sheetHeight.observe(sheet);
 function select(id,add=false,drag=false){
   id=membership(selection,selected,id,edit()&&add,edit()&&drag);
   if(selected!==id)tab=sub=0;
@@ -89,7 +100,7 @@ function membership(ids,primary,id,add,drag){
   return [...ids].at(-1)??null;
 }
 $('#multi').onclick=()=>{
-  additive=!additive;
+  additive=!additive;if(additive)view?.setMode('select');
   $('#multi').classList.toggle('alt',additive);$('#multi').setAttribute('aria-pressed',additive);
   if(additive&&electrical)dc.terminal(-1);
   notify(additive?'Tap pieces to add or remove them. Drag to move the group.':'Single selection. Hold Shift to select more.')
@@ -102,20 +113,7 @@ function groupMove(id,x,z) {
     p.x=x;p.z=z;p.mount=0;layout(parts,id);return
   }
   const origin=preDrag.parts.find(q=>q.id===id);
-  const members=preDrag.parts.filter(q=>!link(q)&&(selection.has(q.id)||selection.has(q.support))&&!selection.has(q.mount));
-  const shift=(axis,delta,edge)=>members.reduce((v,q)=>{
-    const angle=q.yaw*Math.PI/180;
-    const extents=[Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle))];
-    if(axis==='z')extents.reverse();
-    const size=(extents[0]*q.length+extents[1]*q.width)*q.scale/2;
-    const room=Math.max(0,edge-size);
-    return Math.min(Math.max(0,room-q[axis]),Math.max(Math.min(0,-room-q[axis]),v))
-  },delta);
-  const dx=shift('x',x-origin.x,.798),dz=shift('z',z-origin.z,.428);
-  for(const member of members){
-    const q=get(member.id);q.x=member.x+dx;q.z=member.z+dz;q.mount=0;
-  }
-  layout(parts)
+  moveSelection(parts,preDrag.parts,selection,x-origin.x,z-origin.z)
 }
 function guide(p,items,isDevice=false){
   const box=$('#coordinates');
@@ -137,6 +135,12 @@ $('#guides').onclick=()=>{
 try{
   view=new View($('#world'),{
     editable:()=>electrical||edit(),
+    toggle:()=>{if(!electrical)toggle()},
+    camera({zoom,x,z,mode}){
+      $('#percent').textContent=zoom+'%';
+      $('#percent').title='Fit all (0) · X '+x.toFixed(2)+' m, Z '+z.toFixed(2)+' m';
+      for(const el of $$('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode);
+    },
     additive:()=>additive&&(electrical||edit()),
     device(id,add,drag){dc.pick(id,add,drag)},
     boxSelect(ids){
@@ -156,7 +160,7 @@ try{
     },
     lift(id,y){
       const p=get(id);if(!p||link(p))return;
-      p.lift=Math.min(1.5,Math.max(0,snap(y)));layout(parts,id);view.frame(parts,settings);guide(p,parts)
+      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);view.frame(parts,settings);guide(p,parts)
     },
     end(){
       guide();
@@ -171,7 +175,45 @@ for(const b of $$('#tabs button'))b.onclick=()=>{
   if(b.dataset.tab==='tools')return electrical?dc.library():edit()?library():picker(true);
   panel($('main').dataset.panel===b.dataset.tab?'':b.dataset.tab)
 };
-$('#home').onclick=()=>view?.home();$('#in').onclick=()=>view?.zoom(1.2);$('#out').onclick=()=>view?.zoom(1/1.2);
+$('#home').onclick=$('#percent').onclick=()=>view?.home();
+$('#focus').onclick=()=>view?.focus(electrical?dc.ids():[...selection]);
+$('#duplicateGroup').onclick=()=>electrical?dc.duplicate():duplicate();
+$('#rotateGroup').onclick=()=>electrical?dc.rotate(90):rotate();
+for(const b of $$('[data-mode]'))b.onclick=()=>{
+  if(additive)$('#multi').click();
+  view?.setMode(b.dataset.mode)
+};
+$('#zen').onclick=()=>{
+  panel();
+  const on=$('main').classList.toggle('zen');$('#zen').setAttribute('aria-pressed',on);
+  $('#zen').innerHTML=icon(on?'Minimize2':'Maximize2');
+  $('#zen').title=on?'Show panels (Z)':'Hide panels (Z)'
+};
+$('#right').onclick=()=>{
+  const hidden=$('main').classList.toggle('narrow');
+  $('#right').innerHTML=icon(hidden?'PanelRightOpen':'PanelRightClose');
+  $('#right').title=hidden?'Show inspector':'Hide inspector';
+  $('#right').setAttribute('aria-pressed',!hidden)
+};
+const menu=$('#extra');
+$('#more').onclick=()=>{menu.hidden=!menu.hidden;$('#more').setAttribute('aria-expanded',!menu.hidden)};
+document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#more')){menu.hidden=true;$('#more').setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){menu.hidden=true;$('#more').setAttribute('aria-expanded',false);e.stopImmediatePropagation()}});
+function shortcuts(){
+  const list=[
+    ['Pan the canvas','Drag empty space'],['Pan over equipment','Space + drag'],['Orbit the view','Right-drag'],['Select · Pan · Orbit','V · H · O'],
+    ['Frame selection · Fit all','F · 0'],['Show or hide panels','Z'],['Toggle guides · Snap','G · B'],
+    ['Select multiple','Shift + click or drag'],['Move 1 cm · 10 cm','Arrows · Shift + arrows'],
+    ['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
+    ['Undo · Redo','Ctrl / ⌘ + Z · Shift + Z'],
+    ...(electrical?[['Connect terminals','Drag or tap two'],['Remove wire','Click wire']]:[['Lift a piece','Alt + drag'],['Run or pause','Space'],['Reset a trial','R']])
+  ];
+  dialog('Canvas shortcuts','<div class="keys">'+list.map(([t,k])=>'<div><span>'+t+'</span><kbd>'+k+'</kbd></div>').join('')+'</div>')
+}
+$('#shortcuts').onclick=shortcuts;
+$('#home').title='Fit all (0)';
+$('#in').title='Zoom in (+)';
+$('#in').onclick=()=>view?.zoom(1.2);$('#out').onclick=()=>view?.zoom(1/1.2);
 $('#grid').onclick=()=>{
   grid=!grid;$('#grid').classList.toggle('alt',grid);$('#grid').setAttribute('aria-pressed',grid);
   notify(grid?'Snap to 1 cm grid enabled.':'Continuous movement enabled.')
@@ -179,26 +221,23 @@ $('#grid').onclick=()=>{
 $('#world').addEventListener('pointerup',()=>{guide();panel()});
 $('#world').addEventListener('pointercancel',()=>guide());
 $('#view').onclick=()=>{
-  dialog('Camera view',['Orbit','Top','Front','Side'].map(n=>'<button class="soft">'+icon('Box')+n+'</button>').join(''));
-  $$('#contents button').forEach((b,i)=>b.onclick=()=>{view?.preset(['home','top','front','side'][i]);close()})
+  dialog('Camera view',['Perspective','Top','Front','Side','Frame selection','Fit all'].map((n,i)=>'<button class="soft">'+icon(['Box','Square','Axis3D','FlipHorizontal2','ScanSearch','Focus'][i])+n+'</button>').join(''));
+  $$('#contents button').forEach((b,i)=>b.onclick=()=>{close();if(i===4)$('#focus').click();else view?.preset(['home','top','front','side','home','home'][i])})
 };
 
-function add(k,source){
+function add(k){
   if(!edit())return;
   if(parts.length>=80)return notify('This design holds up to 80 pieces.');
   if(groups.Connections.includes(k))return connectDialog(k);
   undoPoint();
-  const id=nextId(), p=make(k,id,0,.235);
-  if(source){
-    for(const key of ['mass','length','angle','mu','speed','force','yaw','roll','tilt','scale','lift','sideSpeed','upSpeed','sideForce','upForce','spinX','spinY','spinZ','gravityScale','drag','free','locked','locks','bounce'])p[key]=source[key];
-    p.x=source.x;p.z=source.z+(source.z>0?-.16:.16)
-  }
+  const id=nextId(), at=settings.rails?{x:0,z:0}:view?.center()||{x:0,z:0};
+  const p=make(k,id,snap(at.x),snap(at.z));
   parts.push(p);layout(parts,id);
   if(p.crowded){
     p.free=true;p.lift=.4;p._laid=true;layout(parts,id);
     if(p.crowded){restore(history.pop());notify('Make room for this piece first.');return}
   }
-  panel();select(id);notify(name(k)+' added. Drag it into position.')
+  panel();select(id);view?.ensureVisible([id]);
 }
 function remove(){
   if(!edit()||!get(selected))return;
@@ -206,9 +245,32 @@ function remove(){
   undoPoint();parts=parts.filter(p=>!drop.has(p.id)&&(!link(p)||(!drop.has(p.a)&&!drop.has(p.b))));
   layout(parts);select(null)
 }
-function rotate(){
-  const p=get(selected);if(!edit()||!p||link(p)||p.mount)return;
-  undoPoint();p.yaw=(p.yaw+(get(p.support)?.kind==='Ramp'?180:90))%360;layout(parts,p.id);render()
+function rotate(delta=90){
+  if(!edit()||!selection.size)return;
+  const primary=get(selected);
+  if(selection.size===1&&get(primary?.support)?.kind==='Ramp'){
+    if(Math.abs(delta)===90)delta=180;
+    else return notify('Choose Free placement in Pose to turn across a ramp.');
+  }
+  const before=snapshot();
+  if(turnSelection(parts,selection,delta)){undoPoint(before);render()}
+}
+function duplicate(){
+  if(!edit()||!selection.size)return;
+  const result=duplicateSelection(parts,selection);
+  if(result.error)return notify(result.error);
+  undoPoint();parts=result.parts;selected=result.map.get(selected)??result.ids[0];
+  selection.clear();for(const id of result.ids)selection.add(id);
+  if(moving(get(selected)))sensor=selected;
+  render();view?.ensureVisible([...selection])
+}
+function nudge(key,step){
+  if(!edit()||!selection.size)return;
+  const dx=(key==='ArrowRight'?1:key==='ArrowLeft'?-1:0)*step;
+  const dz=(key==='ArrowDown'?1:key==='ArrowUp'?-1:0)*step;
+  const before=snapshot();undoPoint(before);
+  moveSelection(parts,before.parts,selection,dx,dz);
+  render();view?.ensureVisible([...selection])
 }
 function library(){
   let category='All';
@@ -262,8 +324,9 @@ function render(){
   mark(selection);
   $('main').classList.toggle('run',running());
   $('#experiments span').textContent=lessons[lesson];
-  $('#aim h1').textContent=edit()?'Design mode':running()?'Running':'Paused';
+  $('#aim h1').textContent=edit()?'Design':running()?'Running':'Paused';
   $('#aim p').textContent=questions[lesson];
+  $('#reset').title=edit()?'Fit all (0)':'Reset trial (R)';
   $('#run').innerHTML=icon(running()?'Pause':'Play')+(edit()?'Run':running()?'Pause':'Resume');
   $('#step').hidden=mode!=='pause';$('#step').disabled=ended;
   $('#rate').textContent=rate+'×';
@@ -292,11 +355,11 @@ function render(){
 }
 const ctrl=(key,label,unit,min,max,step=.01)=>[key,label,unit,min,max,step];
 const common={
-  scale:ctrl('scale','Scale','×',.5,1.6),mass:ctrl('mass','Mass','kg',.01,10),
+  scale:ctrl('scale','Scale','×',.25,3),mass:ctrl('mass','Mass','kg',.01,10),
   mu:ctrl('mu','Friction (μ)','',0,1,.005),bounce:ctrl('bounce','Restitution','',0,1),
   length:ctrl('length','Length','m',.15,1.5),speed:ctrl('speed','Initial speed X','m/s',-4,4),
   force:ctrl('force','Force X','N',-10,10,.05),
-  lift:ctrl('lift','Lift Y','m',0,1.5,.005)
+  lift:ctrl('lift','Lift Y','m',0,20,.005)
 };
 const uni=(key,name,unit,min,max,step=.01)=>['X','Y','Z'].map((a,i)=>ctrl(key[i],name+' '+a,unit,min,max,step));
 function controls(obj,defs){
@@ -308,6 +371,17 @@ function controls(obj,defs){
 function connect(obj,scope){
   for(const input of $$(scope+' input[type=range]')){
     const key=input.dataset.key, num=input.parentElement.querySelector('input[type=number]');
+    // A slider handles nearby edits. Typing a value moves that window anywhere
+    // on the canvas while preserving precise centimetre and millimetre steps.
+    function recenter(v){
+      if(!['x','z','lift'].includes(key)&&!(key==='length'&&+num.max>100))return;
+      const radius=key==='length'?1.5:1;
+      const center=Math.round(v*1000)/1000;
+      input.min=Math.max(+num.min,center-radius);
+      input.max=Math.min(+num.max,center+radius);
+    }
+    recenter(+num.value);
+    input.value=num.value;
     function output(){
       num.value=(+input.value).toFixed(+input.step>=1?0:+input.step<.01?3:2);
       input.style.setProperty('--value',100*(+input.value-input.min)/(input.max-input.min)+'%')
@@ -327,13 +401,18 @@ function connect(obj,scope){
     }
     function done(){
       guide();touched=false;
-      input.value=key==='bounce'&&obj[key]===-1?settings.bounce:obj[key];output();
+      const val=key==='bounce'&&obj[key]===-1?settings.bounce:obj[key];
+      recenter(val);input.value=val;output();
+      if(obj.id&&['x','z','lift','scale','length','angle'].includes(key))view?.ensureVisible([obj.id]);
       if(obj.id&&obj.overlap)notify('Separate overlapping pieces or lift one before running.');
       if(obj.id&&obj.mount)render();
     }
     input.oninput=changed;input.onchange=done;
     num.onchange=()=>{
-      if(num.value!==''){input.value=num.value;changed()}
+      if(num.value!==''&&Number.isFinite(num.valueAsNumber)){
+        const n=Math.min(+num.max,Math.max(+num.min,num.valueAsNumber));
+        recenter(n);input.value=n;changed()
+      }
       done()
     };
     num.onkeydown=e=>{if(e.key==='Enter')num.blur()};
@@ -371,17 +450,17 @@ function inspector(){
        [ctrl('gravity','Gravity ↓','m/s²',0,20),ctrl('friction','Table friction (μ)','',0,1),common.bounce];
     box.innerHTML=head('Environment','<button id="default" class="small">Earth defaults</button>')+
       tabs(['Table','Gravity vector'],sub,'sub')+controls(settings,defs)+
-      row(mini('rails',settings.rails?'Edges closed':'Edges open',settings.rails,'Box'),mini('pick','Pieces',false,'Layers3'));
+      row(mini('rails',settings.rails?'Table rails':'Infinite floor',settings.rails,'Box'),mini('pick','Pieces',false,'Layers3'));
     $$('.sub button').forEach((b,i)=>b.onclick=()=>{sub=i;inspector()});
     connect(settings,'#inspect');
     $('#default').onclick=()=>{undoPoint();settings=defaults();render()};
-    $('#rails').onclick=()=>{undoPoint();settings.rails=!settings.rails;render()};
+    $('#rails').onclick=()=>{undoPoint();settings.rails=!settings.rails;render();view?.home()};
     $('#pick').onclick=()=>picker(false);return
   }
   const actions='<div class="row actions">'+(!link(p)?'<button class="soft" id="rotate" '+(p.mount?'disabled':'')+'>'+icon('RotateCw')+'Rotate</button><button class="soft" id="copy">'+icon('Copy')+'Copy</button>':'<button class="soft" id="pair">'+icon('Link2')+'Another link</button>')+
     '<button class="delete" id="del" title="Remove equipment">'+icon('Trash2')+'</button></div>';
   let content='';
-  const d=common, rest=ctrl('length',p.kind==='Rope'?'Maximum length':'Rest length','m',.01,2.5,.005);
+  const d=common, rest=ctrl('length',p.kind==='Rope'?'Maximum length':'Rest length','m',.01,30000,.001);
   if(link(p)){
     if(p.kind==='Hinge')content='<p class="info">The first piece pivots about its own Z axis. Move it to change the pivot point.</p>';
     else {
@@ -398,7 +477,7 @@ function inspector(){
       case 'Setup':{
         const fields=moving(p)?[d.mass,d.speed,d.force]:[stretch(p)?d.length:d.lift,d.scale];
         if(!moving(p)&&p.kind!=='Gate'){
-          fields.push(p.kind==='Ramp'?ctrl('angle','Ramp angle','°',4,50,1):p.kind==='Conveyor'?ctrl('speed','Belt speed','m/s',-2,2):p.kind==='Bumper'||p.kind==='Trampoline'?d.bounce:d.mu)
+          fields.push(p.kind==='Ramp'?ctrl('angle','Ramp angle','°',1,75,1):p.kind==='Conveyor'?ctrl('speed','Belt speed','m/s',-2,2):p.kind==='Bumper'||p.kind==='Trampoline'?d.bounce:d.mu)
         }
         content+=controls(p,fields);
         if(p.kind==='Gate')content+='<p class="info">Place across a path to measure crossing times and speeds.</p>';
@@ -412,7 +491,7 @@ function inspector(){
         break;
       case 'Pose':
         content+=tabs(['Move','Rotate','Scale'],sub,'sub');
-        if(sub===0)content+=controls(p,[ctrl('x','Position X','m',-.8,.8,.005),p.free?ctrl('lift','Position Y','m',0,1.5,.005):d.lift,ctrl('z','Position Z','m',-.43,.43,.005)]);
+        if(sub===0)content+=controls(p,[ctrl('x','Position X','m',-WORLD_LIMIT,WORLD_LIMIT,.001),p.free?ctrl('lift','Position Y','m',0,20,.005):d.lift,ctrl('z','Position Z','m',-WORLD_LIMIT,WORLD_LIMIT,.001)]);
         if(sub===1)content+=controls(p,[ctrl('roll','Roll X','°',-180,180,1),ctrl('yaw','Yaw Y','°',0,360,1),ctrl('tilt','Tilt Z','°',-180,180,1)]);
         if(sub===2)content+=controls(p,[d.scale])+'<p class="info">Scaling changes the dimensions and leaves mass unchanged.</p>';
         content+=row(mini('free',p.free?'Free placement':'Snap to supports',!p.free,p.free?'Move3d':'Magnet'),mini('zeroPose','Level',false,'RotateCcw'));
@@ -446,10 +525,10 @@ function inspector(){
     const material=make(kind,p.id);
     Object.assign(p,{kind,mu:material.mu,height:material.height});
   }));
-  binding('rotate',rotate);binding('copy',()=>add(p.kind,p));binding('del',remove);
+  binding('rotate',()=>rotate());binding('copy',duplicate);binding('del',remove);
   binding('match',()=>change(()=>p.length=Math.max(.01,center(get(p.a)).distanceTo(center(get(p.b))))));
   binding('pair',()=>connectDialog(p.kind));
-  binding('free',()=>change(()=>{p.free=!p.free;p.lift=p.free?Math.max(0,p.y):0}));
+  binding('free',()=>change(()=>{p.free=!p.free;p.lift=p.free?Math.min(20,Math.max(0,p.y)):0}));
   binding('zeroPose',()=>change(()=>{p.tilt=p.roll=p.yaw=0}));
   binding('zeroMotion',()=>change(()=>{p.speed=p.upSpeed=p.sideSpeed=p.force=p.upForce=p.sideForce=p.spinX=p.spinY=p.spinZ=0}));
   binding('inherit',()=>change(()=>p.bounce=-1));
@@ -543,7 +622,7 @@ function toggle(){
     const buried=parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.buried);
     if(buried)return notify('Raise '+title(buried)+' above the table.');
     const outside=settings.rails&&parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.beyondRails);
-    if(outside)return notify('Move or resize '+title(outside)+' to fit inside the rails, or open the edges.');
+    if(outside)return notify('Move or resize '+title(outside)+' to fit inside the rails, or switch to the infinite floor.');
     stored=snapshot();layout(parts);tick(parts,0,settings);
     if(!link(get(selected))&&get(selected)?.kind!=='Gate')selected=sensor;runId++;measure();
   }
@@ -577,7 +656,7 @@ $('#experiments').onclick=()=>{
 function picker(track){
   const list=track?bodies():parts;
   dialog(track?'Track an object':'Select equipment',list.length?'<div class="presets">'+list.map(p=>option(pic(p.kind),title(p),moving(p)?fmt(p.mass+p.payload)+' kg':link(p)?title(get(p.a))+' / '+title(get(p.b)):fmt(p.length*p.scale)+' m')).join('')+'</div>':'<p>Add equipment to the table first.</p>',list.length>5?'wide':'');
-  $$('.option').forEach((b,i)=>b.onclick=e=>{close();select(list[i].id,e.shiftKey||additive);panel(track?'sensor':'inspect')})
+  $$('.option').forEach((b,i)=>b.onclick=e=>{close();select(list[i].id,e.shiftKey||additive);panel(track?'sensor':'inspect');view?.focus([list[i].id])})
 }
 $('#track').onclick=()=>picker(true);
 let memory;
@@ -591,7 +670,7 @@ $('#setup').onclick=()=>{
     try{localStorage.setItem('fieldlab.design',JSON.stringify(memory));notify('Setup saved in this browser.')}
     catch{notify('Local storage unavailable. Saved for this session.')}
   };
-  $('#load').onclick=()=>{if(!edit())reset();undoPoint();restore(data);close();panel()};
+  $('#load').onclick=()=>{if(!edit())reset();undoPoint();restore(data);close();panel();view?.home()};
   $('#undoChanges').onclick=()=>{undo();close();panel()}
 };
 $('#record').onclick=()=>{
@@ -619,18 +698,29 @@ $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Motion.</b> Set speed, force and spin on three axes. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
   '<p><b>Measure.</b> Space runs or pauses. Step forward 1/60 s when paused. Record the selected body, or export CSV before resetting with R.</p>'+
-  '<p><b>Navigate.</b> Orbit by dragging empty space. Right-drag to pan. Shift-click to select multiple pieces or hold Shift and drag a box around them. Move or delete the group as one edit. Scroll or pinch to zoom. Ctrl or Cmd + Z undoes edits, and Shift + Ctrl or Cmd + Z redoes them.</p>'+
+  '<p><b>Navigate.</b> Drag empty space to pan. Right-drag to orbit. Use F to frame your selection and 0 to fit all. Shift-click to select multiple pieces or hold Shift and drag a box around them. Move or delete the group as one edit. Scroll or pinch to zoom. Ctrl or Cmd + Z undoes edits, and Shift + Ctrl or Cmd + Z redoes them.</p>'+
   '<p>The browser uses Cannon for 3D motion. The Unity project uses PhysX and adds camera AR. Results may differ between engines.</p>');
 document.addEventListener('keydown',e=>{
-  if($('dialog').open||['INPUT','SELECT'].includes(e.target.tagName))return;
+  if($('dialog').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    const action={Digit0:'home',Home:'home',KeyF:'focus',KeyV:'cursor',KeyH:'pan',KeyO:'orbit',KeyZ:'zen',KeyB:'grid',Equal:'in',Minus:'out'}[e.code];
+    if(action){e.preventDefault();if(!e.repeat||['in','out'].includes(action))$('#'+action).click();return}
+    if(e.key==='Escape'&&($('main').classList.contains('zen')||view?.mode!=='select')){
+      if($('main').classList.contains('zen'))$('#zen').click();
+      view?.setMode('select');return
+    }
+    if(e.key==='?'){shortcuts();return}
+  }
   if(e.code==='KeyG'&&!e.ctrlKey&&!e.metaKey){if(!e.repeat)$('#guides').click();return}
   if(electrical)return dc.key(e);
   if(e.ctrlKey||e.metaKey){
     if(e.code==='KeyZ'||e.code==='KeyY'){e.preventDefault();undo(e.shiftKey||e.code==='KeyY')}
-    if(e.code==='KeyD'&&get(selected)&&!link(get(selected))){e.preventDefault();add(get(selected).kind,get(selected))}
+    if(e.code==='KeyD'){e.preventDefault();if(!e.repeat)duplicate()}
   }else{
-    if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
-    if(e.code==='KeyR')reset();
+    
+    if(e.code==='KeyR'&&!e.repeat)edit()?rotate():reset();
+    if(['BracketLeft','BracketRight'].includes(e.code))rotate((e.shiftKey?1:15)*(e.code==='BracketLeft'?-1:1));
+    if(e.code.startsWith('Arrow')&&edit()&&selection.size){e.preventDefault();nudge(e.code,e.shiftKey?.1:.01)}
     if(e.key==='Delete'||e.key==='Backspace')remove();
     if(e.key==='Escape'){panel();if(edit())select(null)}
     if(e.code==='KeyE'&&edit())library()
@@ -639,7 +729,7 @@ document.addEventListener('keydown',e=>{
 const hints=$('#directions').innerHTML;
 dc=circuitLab({$, $$, icon, pic, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
 function workspace(toDc){
-  pause();guide();panel();preDrag=null;
+  pause();guide();panel();preDrag=null;view?.setMode('select');
   electrical=toDc;additive=false;$('#multi').setAttribute('aria-pressed','false');$('#multi').classList.remove('alt');
   $('#diagram').title=toDc?'Circuit diagram':'Free-body diagram';
   $('#diagram').innerHTML=icon(toDc?'CircuitBoard':'Axis3D')+'<span>'+(toDc?'Diagram':'Free-body')+'</span>';
@@ -648,9 +738,9 @@ function workspace(toDc){
   $('#circuits').setAttribute('aria-pressed',toDc);
   $('#dcDock').hidden=$('#meters').hidden=!toDc;
   $('#transport').hidden=$('#sensor').hidden=toDc;
-  $('#directions').innerHTML=toDc?'<span>'+icon('Move')+'Shift + click to select</span><span>'+icon('Cable')+'Drag to wire · click wire to remove</span>':hints;
+  $('#directions').innerHTML=toDc?'<span>'+icon('Cable')+'Drag to wire · click a wire to remove</span>':hints;
   $('#side').scrollTop=0;
-  if(toDc)dc.enter();
+  if(toDc){dc.enter();view?.home()}
   else {dc.leave();render();view?.home()}
 }
 $('#mechanics').onclick=()=>{if(electrical)workspace(false)};

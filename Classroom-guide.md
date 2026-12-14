@@ -24,7 +24,7 @@ The ideal sliding predictions are about 0.66 m and 0.17 m. Why is one distance f
 
 Set table friction to zero. Keep both carts at 0.50 kg. Run twice, first with restitution 0.20 and then 0.80. Pause just before contact and step through it. Read each cart's speed before and after impact. Give rightward velocities positive signs and leftward velocities negative signs.
 
-Compare total momentum, m₁v₁ + m₂v₂, before and after contact. Add each cart's kinetic energy separately. Which quantity changes more as you increase restitution? Use samples before either cart hits the table edge.
+Compare total momentum, m₁v₁ + m₂v₂, before and after contact. Add each cart's kinetic energy separately. Which quantity changes more as you increase restitution? Keep rails off for a long run. Press 0 to bring both carts back into view.
 
 ## 4 · Force and mass
 
@@ -126,7 +126,7 @@ Open **Lamp dimmer**. Keep the lamp at 60 Ω and the battery at 6 V. Try rheosta
 
 ## Design your own test
 
-Choose **Blank table** or **Blank circuit**. Name the quantity you will change and the quantity you will measure. Pick at least two quantities to hold constant. Try three settings and repeat each trial. Save your design and export your data.
+Choose **Blank table** or **Blank circuit**. Pan to an empty area and build one setup. Select it with Shift-click and use Ctrl/Cmd + D to make a second setup for comparison. Press 0 to frame both. Name the quantity you will change and the quantity you will measure. Pick at least two quantities to hold constant. Try three settings and repeat each trial. Save your design and export your data.
 
 | Trial | Setting and unit | Prediction | Measurement | What stayed fixed? |
 | --- | --- | --- | --- | --- |

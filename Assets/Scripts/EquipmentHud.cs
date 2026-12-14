@@ -79,7 +79,7 @@ namespace Fieldlab
                     {
                         bool keepOpen=lab.Editing && AddToSelection;
                         lab.Choose(q); fold=false;
-                        if (!keepOpen) Open("");
+                        if (!keepOpen) { lab.Focus(); Open(""); }
                         else lab.dirty=true;
                         return;
                     }
@@ -100,8 +100,8 @@ namespace Fieldlab
         {
             if (modal=="Camera")
             {
-                float u=w/2-284,v=h/2-84;
-                Panel(u,v,568,168);
+                float u=w/2-284,v=h/2-193;
+                Panel(u,v,568,386);
                 Label("Camera view",u+24,v+12,334,47,22,Ink,true);
                 Button(u+505,v+12,44,42,"","X",()=>Open(""),Bg,Sub);
                 string[] modes={"Orbit","Top","Front","Side"};
@@ -110,6 +110,14 @@ namespace Fieldlab
                     int k=i;
                     Button(u+22+132*i,v+75,124,61,modes[i],"",()=>{lab.ViewFrom(k);Open("");},Pale,Blue,17);
                 }
+                Button(u+22,v+150,256,50,"Fit all  ·  0","Focus",()=>{lab.Home();Open("");},Bg,Ink,16);
+                Button(u+286,v+150,256,50,"Focus selection  ·  F","Crosshair",()=>{lab.Focus();Open("");},Bg,Ink,16).interactable=lab.GroupCount>0;
+                Button(u+22,v+212,256,50,lab.guides?"Guides on":"Guides off","Guides",lab.ToggleGuides,lab.guides?Pale:Bg,lab.guides?Blue:Sub,16);
+                Button(u+286,v+212,256,50,lab.grid?"Snap to 1 cm":"Grid off","Grid3X3",()=>{
+                    lab.grid=!lab.grid;lab.dirty=true;
+                },lab.grid?Pale:Bg,lab.grid?Blue:Sub,16);
+                Label("Select (V) to edit. Pan (H) or orbit (O) anywhere. Pinch or scroll to zoom. Drag empty space to pan or right-drag to orbit.",u+24,v+270,520,69,15,Sub);
+                Bind(Label("",u+24,v+336,520,32,14,Teal,true),()=>lab.CanvasReading);
                 return true;
             }
             if(modal!="Equipment" && modal!="Experiments" && modal!="Pieces" && !modal.StartsWith("Connect "))return false;
@@ -195,7 +203,7 @@ namespace Fieldlab
             }
             bool group=lab.GroupCount>1;
             if(p.mount==0) Button(x+12,396,group?83:100,40,"Rotate",group?"":"RotateCw",lab.Turn,Bg,Ink,14);
-            Button(x+(group?101:118),396,group?69:93,40,"Copy",group?"":"Copy",()=>lab.Add(p.kind,p),Bg,Ink,14);
+            Button(x+(group?101:118),396,group?69:93,40,"Copy",group?"":"Copy",lab.Duplicate,Bg,Ink,14);
             if(group) Button(x+176,396,97,40,"Delete "+lab.GroupCount,"",lab.Remove,Blush,Danger,14);
             else Button(x+217,396,56,40,"","Trash2",lab.Remove,Bg,Danger);
         }
@@ -206,7 +214,8 @@ namespace Fieldlab
             var two=lab.experiment.Find(p.b);
             Label(one.Title+"   /   "+two.Title,x+18,147,255,34,14,Sub,true);
             if (p.kind!=Kind.Hinge)
-                Slider(x+18,194,p.kind==Kind.Rope?"Max length":"Rest length"," m",.01f,2.5f,.01f,()=>p.length,v=>{p.length=v;lab.Changed(p);});
+                Slider(x+18,194,p.kind==Kind.Rope?"Max length":"Rest length"," m",.01f,
+                    Mathf.Min(30000,Mathf.Max(2.5f,p.length*1.5f)),.01f,()=>p.length,v=>{p.length=v;lab.Changed(p);});
             if (p.kind==Kind.Spring)
             {
                 Slider(x+18,251,"Stiffness"," N/m",1,120,1,()=>p.stiffness,v=>p.stiffness=v);
@@ -233,8 +242,8 @@ namespace Fieldlab
             if (p.Stretch)
                 Slider(x,y,"Length"," m",.15f,1.50f,.01f,()=>p.length,v=>{p.length=v;lab.Changed(p);});
             else
-                Slider(x,y,"Height above"," m",0,1.5f,.005f,()=>p.lift,v=>{p.lift=v;lab.Changed(p,false);});
-            Slider(x,y+60,"Scale","x",.5f,1.6f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
+                Slider(x,y,"Height above"," m",Mathf.Max(0,p.lift-1.5f),Mathf.Min(Experiment.MaxLift,p.lift+1.5f),.005f,()=>p.lift,v=>{p.lift=v;lab.Changed(p,false);});
+            Slider(x,y+60,"Scale","x",.25f,3f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
             if (p.kind==Kind.Ramp) Slider(x,y+120,"Incline","°",4,50,1,()=>p.angle,v=>{p.angle=v;lab.Changed(p);});
             else if (p.kind==Kind.Conveyor) Slider(x,y+120,"Belt speed"," m/s",-2,2,.05f,()=>p.speed,v=>p.speed=v);
             else if(p.kind==Kind.Gate) Label("The gate measures crossing speed and time without stopping a body.",x,y+115,251,71,14,Sub);
@@ -247,9 +256,9 @@ namespace Fieldlab
             y+=41;
             if (subset==0)
             {
-                Slider(x,y,"X"," m",-.8f,.8f,.005f,()=>p.x,v=>lab.Place(p,v,p.z));
-                Slider(x,y+52,p.free?"Y":"Lift Y"," m",0,1.5f,.005f,()=>p.lift,v=>{p.lift=v;lab.Changed(p,false);});
-                Slider(x,y+104,"Z"," m",-.43f,.43f,.005f,()=>p.z,v=>lab.Place(p,p.x,v));
+                Slider(x,y,"X"," m",p.x-.8f,p.x+.8f,.005f,()=>p.x,v=>lab.Place(p,v,p.z));
+                Slider(x,y+52,p.free?"Y":"Lift Y"," m",Mathf.Max(0,p.lift-1.5f),Mathf.Min(Experiment.MaxLift,p.lift+1.5f),.005f,()=>p.lift,v=>{p.lift=v;lab.Changed(p,false);});
+                Slider(x,y+104,"Z"," m",p.z-.8f,p.z+.8f,.005f,()=>p.z,v=>lab.Place(p,p.x,v));
             }
             else if (subset==1)
             {
@@ -259,9 +268,9 @@ namespace Fieldlab
             }
             else
             {
-                Slider(x,y,"Scale","x",.5f,1.6f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
+                Slider(x,y,"Scale","x",.25f,3f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
                 Button(x,y+60,122,41,p.free?"Free":"Snap","",()=>{
-                    lab.Checkpoint();p.free=!p.free;p.lift=p.free?Mathf.Max(0,p.y):0;lab.Changed(p,false);lab.dirty=true;
+                    lab.Checkpoint();p.free=!p.free;p.lift=p.free?Mathf.Clamp(p.y,0,Experiment.MaxLift):0;lab.Changed(p,false);lab.dirty=true;
                 },p.free?Pale:Bg,Ink);
                 Button(x+128,y+60,122,41,lab.grid?"Grid on":"Grid off","",()=>{lab.grid=!lab.grid;lab.dirty=true;},lab.grid?Pale:Bg,Ink);
                 Label("Free ignores supports. Grid rounds horizontal movement to 1 cm.",x,y+105,252,48,13,Sub);

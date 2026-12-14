@@ -82,3 +82,23 @@ test('Projected lengths scale with force and enforce a visible 25% floor',()=>{
   p.force=.1;
   assert.match(render(),/data-force="F" data-length="36"/);
 });
+test('Distant devices and free rotations route into a compact schematic',()=>{
+  const c=circuit(0);
+  for(const p of c.parts){p.x+=128.555;p.z-=299.999;p.yaw=(p.yaw+343)%360}
+  const near=schematic(c);
+  assert.match(near,/0.060 A/);
+  assert.equal((near.match(/data-lead=/g)||[]).length,c.wires.length);
+  raster(near);
+  c.parts[0].x=-9000;c.parts[1].z=9100;c.parts[2].yaw=50;
+  const copy=structuredClone(c),far=schematic(c);
+  assert.equal((far.match(/data-device=/g)||[]).length,c.parts.length);
+  assert.equal((far.match(/data-lead=/g)||[]).length,c.wires.length);
+  assert.deepEqual(c,copy);raster(far);
+});
+test('Floor forces far from the origin distinguish the plane and finite tabletop',()=>{
+  const p=make('Block',1,-877,867.25),a=layout([p]);
+  const svg=freeBody(a,p,{...g,rails:false});
+  assert.match(svg,/data-force="N"/);
+  assert.match(svg,/Floor/);raster(svg);
+  assert.doesNotMatch(freeBody(a,p,{...g,rails:true}),/data-force="N"/);
+});

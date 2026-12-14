@@ -1,6 +1,9 @@
 // Dimensions for each piece before scaling, in metres. Masses in kilograms.
 import {Vec3,Quaternion} from 'cannon-es';
 export const DEG=Math.PI/180;
+// Keep the design-file envelope wide while retaining millimetre precision
+// in Unity's single-precision transforms. Trials continue across the plane.
+export const WORLD_LIMIT=10000;
 const sizes={
   Cart:[.16,.105,.078,.5], Block:[.105,.095,.09,.4], Mass:[.075,.075,.075,.5],
   Ramp:[.54,.225,0], Mat:[.46,.235,.003], Ball:[.1,.1,.1,.2], Marble:[.052,.052,.052,.17],
@@ -116,23 +119,17 @@ function over(p,r){
   const {u,v}=local(r,p.x,p.z);
   return Math.abs(u)<=half(r,'length')+1e-6&&Math.abs(v)<=half(r,'width')+1e-6;
 }
-function clampDeck(p){
-  if(p.free)return;
-  const q=rotation(p),c=center(p);
-  for(const [key,a,limit] of [['x',axes[0],.798],['z',axes[2],.428]]){
-    const bound=Math.max(0,limit-radius(p,q,a));
-    p[key]+=clamp(c[key],-bound,bound)-c[key];
-  }
-}
 function seat(p,surfaces,edited){
   const carrier=surfaces.find(s=>s.id===p.support&&s.id===edited);
   if(!p.free&&carrier&&p._u!=null&&p._yaw!=null){
-    worldXZ(p,carrier,p._u,p._v);
-    p.yaw=carrier.yaw+p._yaw;
+    // Keep each rider at its fractional deck position through resizing.
+    worldXZ(p,carrier,p._u*carrier.length*carrier.scale,p._v*carrier.width*carrier.scale);
+    p.yaw=((carrier.yaw+p._yaw)%360+360)%360;
   }
   p.support=0;p.pitch=p.tilt;p._u=null;
+  p.x=clamp(p.x,-WORLD_LIMIT,WORLD_LIMIT);
+  p.z=clamp(p.z,-WORLD_LIMIT,WORLD_LIMIT);
   if(p.free){p.y=p.lift;return;}
-  clampDeck(p);
   p.y=restHeight(p)+p.lift;
   if(!moving(p))return;
   const r=surfaces.find(s=>over(p,s));
@@ -140,12 +137,12 @@ function seat(p,surfaces,edited){
   const q=rotation(r),slope=r.kind==='Ramp'?r.angle:0;
   const normal=q.vmult(new Vec3(Math.sin(slope*DEG),Math.cos(slope*DEG),0));
   if(normal.y<.1)return;
-  if(slope){
-    const forward=Math.cos((p.yaw-r.yaw)*DEG)>=0;
-    p.yaw=r.yaw+(forward?0:180);
-    p.pitch=p.tilt+(forward?-slope:slope);
+  if(r.kind==='Ramp'){
+    const delta=((p.yaw-r.yaw)%360+360)%360,reverse=delta>90&&delta<270;
+    p.yaw=(r.yaw+(reverse?180:0))%360;
+    p.pitch=p.tilt+(r.tilt-slope)*(reverse?-1:1);
     const {u,v}=local(r,p.x,p.z);
-    const span=Math.max(0,half(r,'length')-half(p,'length')*Math.cos(slope*DEG));
+    const span=Math.max(0,half(r,'length')-half(p,'length')*Math.abs(Math.cos(p.pitch*DEG)));
     const lane=Math.max(0,half(r,'width')-half(p,'width'));
     worldXZ(p,r,clamp(u,-span,span),clamp(v,-lane,lane));
   }
@@ -154,7 +151,7 @@ function seat(p,surfaces,edited){
   p.y=Math.max(restHeight(p),restHeight(p,normal,point))+p.lift;
   p.support=r.id;
   const pos=local(r,p.x,p.z);
-  p._u=pos.u;p._v=pos.v;p._yaw=p.yaw-r.yaw;
+  p._u=pos.u/(r.length*r.scale);p._v=pos.v/(r.width*r.scale);p._yaw=p.yaw-r.yaw;
 }
 function mountMass(m,p){
   const v=rotation(p).vmult(new Vec3(0,p.height*p.scale,0));
@@ -219,11 +216,14 @@ export function arrange(parts,edited=0){
     if(p.kind==='Ramp')p.height=p.length*Math.tan(p.angle*DEG);
     if(!moving(p))seat(p,[],edited);
   }
-  for(const p of pieces.filter(moving).sort((a,b)=>(a.kind==='Mass')-(b.kind==='Mass'))){
+  // Restore existing attachments before placing any new loads. A steep
+  // tilt can put a mounted mass outside its host's horizontal footprint.
+  const placementOrder=p=>p.kind!=='Mass'?0:p.mount?1:2;
+  for(const p of pieces.filter(moving).sort((a,b)=>placementOrder(a)-placementOrder(b))){
     if(p.kind==='Mass'){
       let host;
-      if(!p.free&&!p.lift&&!linked.has(p.id)){
-        if(p.x===p._heldX&&p.z===p._heldZ)host=hosts.find(h=>h.id===p.mount&&!h.payload);
+      if(!p.free&&!p.lift&&!p.locked&&!linked.has(p.id)){
+        if(p._heldX==null||p.x===p._heldX&&p.z===p._heldZ)host=hosts.find(h=>h.id===p.mount&&!h.payload);
         host??=hosts.find(h=>!h.payload&&over(p,h));
       }
       p.mount=0;
@@ -249,7 +249,7 @@ export function arrange(parts,edited=0){
       p.crowded=!!touching.length;
     }
     for(const b of touching)p.overlap=b.p.overlap=true;
-    if(p.free&&p.y<restHeight(p)-.002&&Math.abs(box.c.x)<.8&&Math.abs(box.c.z)<.43)p.buried=true;
+    if(p.free&&p.y<restHeight(p)-.002)p.buried=true;
     p.beyondRails=Math.abs(box.c.x)+box.extent[0]>.8005||Math.abs(box.c.z)+box.extent[2]>.4305;
     previous.push(box);p._laid=true;
     p.cx=box.c.x;p.cy=box.c.y;p.cz=box.c.z;

@@ -11,3 +11,9 @@
 *.apk
 *.aab
 .DS_Store
+
+node_modules/
+Browser/art.json
+*.log
+.env
+.env.*

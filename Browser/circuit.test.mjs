@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {preset,add,connect,disconnect,remove,solve,names,title} from './circuit.js';
+import {preset,add,connect,disconnect,remove,solve,names,title,overlap,span,MAX_COMPONENTS,MAX_WIRES} from './circuit.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' ≠ '+b);
 function design(...types){
@@ -94,17 +94,34 @@ test('Remove cuts incident leads, duplicate and nonexistent terminals are reject
   wire(c,[11,12],[13,6]);
   near(c.parts[0].current,.12);balanced(c);
 });
-test('Automatic placement respects all footprints and terminates on a full board',()=>{
+test('Automatic placement respects rotated footprints around the current canvas point',()=>{
   const c=preset(4);
-  for(let i=0;i<35&&add(c,'Resistor');i++);
-  assert.ok(c.parts.length>=10&&c.parts.length<35);
-  const half=p=>p.yaw%180?[.075,.135]:[.135,.075];
+  const focus={x:370.55,z:-8620};
+  const meter=add(c,'Ammeter',focus);
+  near(meter.x,focus.x);near(meter.z,focus.z);
+  meter.yaw=53;
+  for(let i=1;i<MAX_COMPONENTS;i++)assert.ok(add(c,'Resistor',focus));
+  assert.equal(c.parts.length,MAX_COMPONENTS);
+  assert.equal(add(c,'Switch'),null);
   for(const a of c.parts){
-    const [x,z]=half(a);
-    assert.ok(Math.abs(a.x)+x<.8&&Math.abs(a.z)+z<.43);
-    for(const b of c.parts)if(b!==a){
-      const [w,h]=half(b);
-      assert.ok(Math.abs(b.x-a.x)>=w+x||Math.abs(b.z-a.z)>=h+z);
-    }
+    assert.ok(Math.abs(a.x-focus.x)<2&&Math.abs(a.z-focus.z)<2);
+    for(const b of c.parts)if(b!==a)assert.ok(!overlap(a,b));
   }
+});
+test('Rotated device footprints test separation along each local axis',()=>{
+  const a={x:0,z:0,yaw:45},b={x:.11,z:.11,yaw:45};
+  const [hx,hz]=span(a);
+  near(hx,.210/Math.sqrt(2));near(hx,hz);
+  assert.equal(overlap(a,b),false);assert.equal(overlap(b,a,.01),true);
+  b.yaw=315;
+  assert.equal(overlap(a,b),true);assert.equal(overlap(a,b),overlap(b,a));
+  b.z=-.4;assert.equal(overlap(a,b),false);
+});
+test('Imported high IDs and high wire counts stay inside design limits',()=>{
+  const c=design('Battery','Resistor');
+  c.parts[1].id=1e6;
+  const p=add(c,'Voltmeter');
+  assert.equal(p.id,2);
+  c.wires=Array(MAX_WIRES).fill({a:2,b:4});
+  assert.equal(connect(c,3,5),false);
 });

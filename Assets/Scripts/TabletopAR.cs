@@ -18,6 +18,7 @@ namespace Fieldlab
     [DefaultExecutionOrder(-50)]
     public sealed class TabletopAR : MonoBehaviour
     {
+        public Vector3 WorkspaceCenter { get; set; }
         public bool IsAR { get; private set; }
         public bool IsPlacing { get; private set; }
         public bool HasPose { get; private set; }
@@ -243,7 +244,7 @@ namespace Fieldlab
             var t = anchor.transform;
             Quaternion rotation = table.rotation * Quaternion.Inverse(t.localRotation);
             // The anchor is at the underside of the bench's rubber feet.
-            Vector3 footPlane = table.TransformPoint(0, -.0655f, 0);
+            Vector3 footPlane = table.TransformPoint(WorkspaceCenter.x, -.0655f, WorkspaceCenter.z);
             origin.transform.SetPositionAndRotation(footPlane - rotation * t.localPosition, rotation);
         }
 

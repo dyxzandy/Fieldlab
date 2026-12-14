@@ -1,6 +1,6 @@
 import {make,arrange,attach} from './catalog.js';
 import {start,advance} from './dynamics.js';
-export {make,moving,link,stretch,attach,normalize,center,orientation} from './catalog.js';
+export {make,moving,link,stretch,attach,normalize,center,orientation,WORLD_LIMIT} from './catalog.js';
 
 const worlds=new WeakMap();
 

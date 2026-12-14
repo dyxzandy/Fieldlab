@@ -112,33 +112,6 @@ dialog table{border-collapse:collapse;font-size:12px}
 dialog th,dialog td{text-align:left;border-bottom:1px solid var(--line);padding:9px 4px}
 dialog th{font-weight:600;color:var(--muted)}
 #tabs{display:none}
-@media(min-width:1500px){:root{--side:325px;--tool:118px;--edge:26px}#side>*{padding:22px}#tools button{font-size:14px;padding:7px 0 12px}.art{width:81px;height:56px}}
-@media(max-height:865px){:root{--edge:15px;--top:64px}#side{gap:12px}#side>*{padding:14px 17px}.product{margin-bottom:10px;padding:7px 0}.fields{gap:8px}.actions,.chart{margin-top:10px;padding-top:10px}#inspect .head,#sensor .head{margin-bottom:9px}.metrics>div{padding:3px 0}#chart{height:83px}.measures{margin-top:8px}}
-@media(max-height:765px) and (min-width:901px){:root{--edge:12px;--top:58px}#side>*{padding:12px 16px}.field output{padding:2px 6px}.fields{gap:5px}#chart{height:65px}.product .art{height:36px}.product{padding:4px 0;margin-bottom:8px}#sensor .head,#inspect .head{margin-bottom:6px}.actions,.chart{padding-top:7px;margin-top:7px}.field input{height:16px}.metrics>div{padding:2px 0}}
-@media(max-width:1120px){:root{--side:272px;--edge:13px;--tool:91px}#side>*{padding-inline:14px}.actions button{padding-inline:8px}#tools{padding-inline:4px}#tools button{font-size:12px}.small{font-size:11px}}
-@media(max-width:900px){
-:root{--top:59px;--edge:12px;--side:275px;--tool:90px}
-header{padding:0 13px;gap:12px}.brand{font-size:19px;gap:6px}.brand svg,.brand i{width:31px;height:31px}#experiments{font-size:14px;gap:5px}nav{gap:1px}nav .split,nav span{display:none}nav button,nav a{min-width:32px;padding:0 8px}
-#scene{inset:0 0 60px}#aim{top:23px}#aim p{font-size:13px}
-#side{display:contents}#side>*,#tools{display:none;position:absolute;bottom:69px;left:auto;right:10px;top:auto;width:min(300px,calc(100% - 20px));max-height:calc(100% - 82px);overflow:auto;transform:none;z-index:4;box-shadow:0 4px 22px #162e4b25}
-main[data-panel=tools] #tools{left:10px;width:105px;display:grid}
-main[data-panel=inspect] #inspect,main[data-panel=sensor] #sensor{display:block}
-#tabs{display:flex;position:absolute;bottom:0;left:0;right:0;justify-content:space-evenly;background:#fff;padding:6px 0 calc(6px + env(safe-area-inset-bottom));height:60px;box-shadow:var(--shadow)}
-#tabs button{flex-direction:column;gap:3px;font-size:11px;flex:1;padding:4px 0}
-#tabs .active{color:var(--blue)}
-#transport{left:50%;bottom:105px;padding:5px;gap:2px}
-#transport button{padding:0 9px;font-size:14px;height:38px}
-#run{min-width:83px}.time{padding:0 6px;font-size:13px}.time svg{display:none}#clock{font-size:14px;width:38px}
-#camera{left:11px;bottom:106px}#directions{bottom:13px;font-size:11px}
-#toast{bottom:116px}
-}
-@media(max-width:590px){#camera{bottom:auto;top:100px}#camera button{min-height:29px;min-width:29px;padding:0 5px}#camera svg{width:15px}nav button,nav a{min-width:29px;min-height:34px;padding:0 6px}header{gap:8px;padding:0 10px}.brand{font-size:0;gap:0}nav svg{width:17px}#experiments{font-size:13px;padding-inline:7px}.download{border:none}#count{position:absolute;right:0;top:-2px}#aim p{max-width:315px;margin:auto}#tools{max-height:75vh}}
-@media(max-height:580px) and (max-width:900px){#scene{inset:0 0 58px}#aim,#directions{display:none}#transport{bottom:64px;left:auto;right:8px;transform:none}#camera{bottom:66px;top:auto}#toast{bottom:72px}}
-@media(max-width:590px) and (min-height:675px){
-main:is([data-panel=inspect],[data-panel=sensor]) #scene{transform:translateY(-16%)}
-main:is([data-panel=inspect],[data-panel=sensor]) :is(#aim,#camera,#directions,#transport){visibility:hidden}
-main:is([data-panel=inspect],[data-panel=sensor]) #toast{bottom:44%;z-index:5}
-}
 /* The equipment shelf and multi-axis editor share the same compact controls. */
 .edits,.controls,.axisrow,.toolhead,.filters,.search,.choice,.quantity,.sections,.sub{display:flex;align-items:center}
 .edits{gap:2px;border-left:1px solid var(--line);padding-left:13px}
@@ -208,70 +181,6 @@ dialog .option>svg:first-child{margin:0 18px}
 dialog .product{justify-content:flex-start;gap:19px}
 .choice{font-size:13px;gap:10px;justify-content:space-between}
 .choice select{width:57%;border:1px solid var(--line);background:var(--cloud);padding:10px;font-weight:600;border-radius:9px}
-@media(min-width:901px){
-:root{--tool:184px;--side:308px}
-#tools{display:grid}
-}
-@media(min-width:1520px){:root{--tool:202px;--side:330px}#tools>button{font-size:13px;min-height:88px}#tools .art{width:80px;height:55px}}
-@media(min-width:901px) and (max-width:1120px){
-:root{--tool:156px;--side:280px}#tools{padding-inline:5px}#tools .toolhead{padding-inline:2px}#tools .toolhead strong{font-size:10px}#tools>button{font-size:11px}#tools .art{width:60px}#directions span:last-child{display:none}header{gap:11px;padding-inline:14px}
-.edits{padding-left:6px}nav{gap:0}nav button{padding:0 8px}
-}
-@media(max-height:880px){
-#side>*{padding-block:13px}#side #inspect{padding-top:13px}#inspect .fields{gap:7px}
-.sections,.sub{margin-bottom:9px}#inspect .head{margin-bottom:9px}
-.product{padding:5px 0;margin-bottom:8px}
-.field .quantity{height:24px}
-#chart{height:74px}
-.actions,.chart{padding-top:9px;margin-top:10px}
-}
-@media(max-height:785px){
-#tools .art{height:40px}#tools>button{min-height:68px;padding-bottom:6px}
-#side #inspect,#side #sensor{padding-block:10px}#side .head{margin-bottom:6px}
-#inspect .fields{gap:3px}.product{padding:4px 0}.product .art{height:36px}
-#inspect .field input[type=range]{height:17px;margin-top:3px}
-#inspect .sections{margin-bottom:7px}
-.actions,.chart{padding-top:7px;margin-top:7px}
-#chart{height:59px}
-}
-@media(max-width:900px){
-.edits{display:none}
-#tools{display:none}
-#world{touch-action:none}
-#directions span:last-child{display:none}
-#tabs button{gap:4px}
-#camera{bottom:auto;top:100px}
-.library{grid-template-columns:repeat(5,minmax(0,1fr))}
-dialog.wide{padding:18px}
-}
-@media(max-width:590px){
-.library{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.library button{font-size:12px;min-height:83px;padding:4px 0 8px}
-.library button .art{width:70px;height:49px}
-dialog.wide{padding:15px}
-.wide .presets{grid-template-columns:1fr}
-#side #inspect{max-height:54dvh;overflow:auto}
-.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
-.filters button{font-size:12px;min-height:32px;padding-inline:3px;background:#f6f8fb}
-.library{max-height:calc(93dvh - 246px)}
-#camera{top:95px}#camera .split{margin:0}
-dialog h2{font-size:19px}
-#camera{padding:3px}
-}
-@media(max-height:580px) and (max-width:900px){
-#camera{top:auto;bottom:73px}
-#camera #grid,#camera .split{display:none}
-.library{max-height:none}.wide .presets{max-height:none}
-}
-#tools #list{flex-direction:row;min-width:41px;min-height:28px;padding:0 7px;gap:4px}
-#tools #list:after{display:none}
-#tools #list svg{width:14px}
-#sensor .chart{margin-top:9px}
-@media(min-width:901px) and (min-height:881px) and (max-height:937px){
-#side{gap:12px}#side #sensor{padding-block:15px}
-#chart{height:90px}
-}
-
 /* Workspaces and transient references */
 #labs,#dcDock,.branch,.meter,.dcStatus,.wiring,#coordinates{display:flex;align-items:center}
 #labs{padding:4px;background:#eef3f8;gap:2px;border-radius:12px}
@@ -326,99 +235,6 @@ dialog h2{font-size:19px}
 .dcNotebook{max-height:55dvh;overflow:auto;min-width:0}
 .dcNotebook table{width:100%;white-space:nowrap}
 .library.kit{grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}
-@media(min-width:901px) and (max-width:1280px){
-header{gap:14px;padding-inline:17px}
-nav{gap:2px}
-nav button,nav a{padding-inline:9px}
-#labs button{padding-inline:9px}
-#experiments{font-size:14px}
-}
-@media(min-width:901px) and (max-width:1135px){
-nav span,.download span,nav .split{display:none}
-nav button,nav a{min-width:32px;padding-inline:7px}
-header{gap:10px}
-.edits{padding-left:6px}
-#directions{padding-left:29px;gap:11px}
-#directions span:last-child{display:none}
-.dc #directions span:last-child{display:flex}
-}
-@media(min-width:901px) and (max-width:1000px){
-.brand{font-size:20px;gap:6px}
-#labs button{padding-inline:8px}
-#labs svg{display:none}
-#directions{font-size:10px}
-}
-@media(max-height:800px) and (min-width:901px){
-.dc #side>*{padding-block:12px}
-.dc .meter{min-height:46px;padding-block:6px}
-.dc #meters .head,.dc #inspect .head{margin-bottom:9px}
-.dc #inspect .actions,.dc #meters .measures{padding-top:9px;margin-top:9px}
-.dc #inspect .info,.dc .terminals,.dc .dcStatus{margin-top:8px}
-}
-@media(max-width:900px){
-#labs button{font-size:12px;min-height:30px;padding-inline:8px;gap:4px}
-#labs svg{width:14px;height:14px}
-.brand{font-size:0;gap:0}
-#dcDock{left:50%;bottom:106px;padding:6px;gap:7px}
-#dcDock button{font-size:13px;padding-inline:11px;height:38px}
-main[data-panel=sensor] #meters{display:block}
-.dc #directions span:last-child{display:flex}
-#coordinates{top:19%}
-.dc #toast{bottom:118px}
-}
-@media(max-width:670px){
-:root{--top:100px}
-header{height:var(--top);padding:0 10px 41px;gap:8px}
-#labs{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);padding:3px;min-width:235px}
-#labs button{flex:1;min-height:29px;gap:6px}
-#experiments{font-size:13px;overflow:hidden;padding:0;min-width:0}
-#experiments span{overflow:hidden;text-overflow:ellipsis}
-#experiments svg{width:13px;flex-shrink:0}
-nav{flex-shrink:0}
-#aim{top:18px}
-#camera{top:89px}
-#dcDock{bottom:102px}
-#coordinates{top:24%;gap:10px}
-.library.kit{grid-template-columns:repeat(2,minmax(0,1fr))}
-#directions{gap:13px}
-#aim p{font-size:12.5px;line-height:1.4}
-}
-@media(max-height:580px) and (max-width:900px){
-#dcDock{bottom:64px;right:8px;left:auto;transform:none;gap:3px;padding:4px}
-#dcDock button{font-size:12px;min-height:32px;height:32px;padding-inline:7px}
-#camera{top:auto;bottom:67px}
-#coordinates{top:5%}
-}
-@media(max-width:380px){
-#labPresets svg{display:none}
-#dcDock button{padding-inline:8px}
-}
-
-#compact{display:none}
-@media(max-width:680px) and (min-height:740px){
-.dc main:not([data-panel=inspect]):not([data-panel=sensor]) #compact{
-  display:flex;position:absolute;bottom:calc(111px + 7.5dvh);left:50%;transform:translateX(-50%);
-  gap:0;padding:9px 0;min-height:39px;background:#192f49;border-radius:12px;box-shadow:var(--shadow)
-}
-#compact span{font-weight:640;font-size:15px;padding:0 19px}
-#compact span+span{border-left:1px solid #445365}
-#compact .amp{color:#ffc677}
-#compact .volt{color:#8de3ff}
-.dc #toast{bottom:calc(160px + 7.5dvh)}
-}
-@media(max-width:670px) and (min-height:581px) and (max-height:739px){
-#camera{top:74px}
-#dcDock{bottom:88px}
-}
-@media(max-width:900px) and (min-width:671px){
-#labs button{padding-inline:7px}
-}
-@media(max-width:900px) and (min-height:581px) and (max-height:680px){
-#aim p{font-size:12px}
-#aim{top:12px}
-#camera{top:71px}
-}
-
 /* Selection, design exchange, and diagram workspaces */
 #selectionBar{position:absolute;z-index:4;top:14%;left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:5px 7px;gap:6px;font-size:12.5px;border-radius:13px;white-space:nowrap}
 #selectionBar b{padding-inline:7px;color:var(--blue)}
@@ -440,19 +256,6 @@ dialog.drawingDialog{width:min(1110px,96vw);max-height:95dvh;padding:18px 24px 2
 #drawing{overflow:auto;border:1px solid var(--line);border-radius:13px;background:white}
 #drawing svg{display:block;width:100%;height:auto;max-height:calc(95dvh - 148px)}
 #exportSvg{margin-left:auto}
-@media(min-width:901px) and (max-width:1300px){nav #setup span,nav #book span{display:none}}
-@media(min-width:901px) and (max-width:1080px){
-#directions{padding-left:60px}
-#directions span:first-child{display:none}
-#directions span:last-child{display:flex}
-}
-@media(max-width:900px){
-#directions span:first-child{display:none}
-#directions span:last-child{display:flex}
-body:not(.dc) #directions span:last-child{display:none}
-#diagram{min-width:32px;padding:0 6px}
-#selectionBar{top:22%}
-}
 @media(max-width:780px){
 #drawing svg{min-width:740px;max-height:none}
 dialog.drawingDialog{padding:13px}
@@ -465,4 +268,302 @@ dialog.drawingDialog{padding:13px}
 @media(max-width:380px){
 header{gap:6px;padding-inline:6px}
 nav button,nav a{padding-inline:4px;min-width:26px}
+}
+
+/* Frame. The renderer always gets exactly the visible area between panels. */
+:root{--tool:96px;--side:306px;--edge:18px;--top:64px;--board:#f4f7fb;--ink:#192639;--muted:#647389;--blue:#285ce5;--cloud:#f4f6fa;--line:#e4e8ef;--accent:#edf2ff;--shadow:0 2px 4px #203a5906,0 6px 16px #203a5908}
+header{padding:0 18px;gap:16px}
+.brand{font-size:21px;font-weight:750;gap:9px;letter-spacing:-.8px}
+.brand svg{width:33px;height:33px}
+header>.split{height:22px}
+.edits{gap:0;padding-left:10px;height:23px}
+.edits button{min-height:32px}
+#experiments{font-size:14px;gap:7px;letter-spacing:-.02em;padding:0 5px}
+#experiments span{overflow:hidden;text-overflow:ellipsis;max-width:175px}
+#labs{position:absolute;left:50%;transform:translateX(-50%);padding:3px;border-radius:11px;background:#f0f3f8}
+#labs button{font-size:13px;min-height:33px;padding:0 16px;gap:7px}
+#labs button[aria-pressed=true]{border-radius:8px;box-shadow:0 1px 4px #122c501c,0 0 0 1px #e5eaf1}
+nav{gap:5px}
+nav>button{min-width:34px;min-height:35px;padding:0 9px;font-size:13px;gap:7px;border-radius:8px}
+nav>button svg{width:17px;height:17px}
+nav #diagram{order:0;padding:0 14px}
+nav #setup{order:-1;margin-right:3px}
+#right{margin-left:4px}
+#extra{position:absolute;top:calc(100% - 5px);right:12px;min-width:212px;padding:6px;display:flex;flex-direction:column;border-radius:12px;box-shadow:0 12px 35px #172a4320;z-index:7}
+#extra>*{border:none;justify-content:flex-start;padding:0 12px;min-height:40px;color:var(--ink);font-size:13px;font-weight:550}
+#extra svg{color:var(--muted);width:17px}
+#extra span{display:inline}
+#extra kbd{margin-left:auto}
+kbd{font:550 12px Inter,sans-serif;background:#eef2f8;color:#405671;padding:4px 7px;border-radius:5px}
+.keys>div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}
+.float{border-radius:12px;border:1px solid #dde4ed}
+#scene{inset:0 var(--side) 0 var(--tool);overflow:hidden;isolation:isolate}
+#world{touch-action:none}
+#tools,#side{border:0;background:white;border-radius:0;box-shadow:none;scrollbar-width:thin;scrollbar-color:#d8e0ea transparent;transform:none;top:0;bottom:0;max-height:none;padding:0;margin:0;height:auto}
+#tools{left:0;grid-template-columns:minmax(0,1fr);display:flex;flex-direction:column;gap:2px;padding:10px 7px 9px;border-right:1px solid var(--line);align-items:stretch;overflow-x:hidden}
+#tools>*{flex-shrink:0}
+#tools .toolhead,#tools.run .toolhead{position:static;display:flex;justify-content:center;padding:0 0 10px;border-bottom:1px solid var(--line);margin:2px 4px 5px}
+.toolhead strong{display:none}
+#tools #list{display:flex;gap:7px;width:100%;min-height:31px;background:#f4f6fb;color:#536982;font-size:12px}
+#tools #list svg{width:16px}
+#tools #list:hover{background:var(--accent);color:var(--blue)}
+#tools>button{font-size:11.6px;font-weight:550;padding:4px 0 6px;min-height:0;border-radius:9px;gap:3px;letter-spacing:-.015em}
+#tools>button:hover{background:#edf3ff}
+#tools .art{height:clamp(34px,4.75vh,49px);width:65px}
+#tools #browse{display:flex;flex-direction:column;margin:auto 0 0;white-space:normal;gap:6px;min-height:61px;font-size:11.5px;padding:6px 4px;background:var(--accent);color:var(--blue);position:sticky;bottom:-9px;box-shadow:0 0 0 6px white}
+#tools #browse:hover,.dc #tools #browse:hover{background:#dce8ff;color:var(--blue)}
+#tools #browse svg{width:19px}
+#side{width:var(--side);gap:0;pointer-events:auto;border-left:1px solid var(--line)}
+#side>*,#side #inspect{border:0;border-radius:0;box-shadow:none;padding:20px 19px;flex-shrink:0}
+#side #inspect{border-bottom:1px solid var(--line)}
+#side h2{font-size:15px;letter-spacing:-.02em;font-weight:680}
+#side .head h2 svg{width:17px;height:17px;color:#61748b}
+#side .head,#side #inspect .head{margin:0 0 15px}
+#side .product{padding:7px 0 14px;margin:0;gap:12px;border:none}
+#side .product b{font-size:14px}
+#side .product .art{height:42px;width:59px}
+#side .product span{font-size:12px}
+.sections{margin-bottom:17px}
+.sections button{font-size:12px}
+#inspect .actions{border:none;gap:7px;margin:12px 0 0;padding:0}
+#side .actions button,#side .measures button,#side .terminals button{border-radius:8px;min-height:35px;padding-inline:9px;font-size:12px;gap:6px}
+#side #inspect .info{font-size:12px;line-height:1.5;color:var(--muted)}
+#side .terminals{gap:7px}
+#side .terminals #connectDC{color:#52637d}
+#side .terminals .jack i{font-size:14px;height:17px;line-height:17px;width:17px}
+#side .meter{color:#3c4b5d;min-height:51px;padding:10px;font-size:12px;background:#f6f8fb;border-radius:9px}
+#side .meter:hover{background:#edf3fb}
+#side .meter .badge{background:#ffe9ce;color:#934808;width:25px;height:25px;font-size:13px}
+#side .meter.volt .badge{background:#d9f1ff;color:#06638f}
+#side .meter strong{color:#ae5409;font-size:18px}
+#side .meter.volt strong{color:#086492}
+#side .meter strong small{font-size:13px}
+#side .measures{border:0;padding:0}
+#side .dcStatus{margin-block:14px}
+#side .branch span{font-weight:620;font-size:12.5px;background:#f3f6fb;border-radius:6px}
+#circuitPose .row{margin-top:9px}
+#circuitPose .row label{font-size:13px}
+#circuitPose .quantity input,.quantity:has(input[data-number=x],input[data-number=z],input[data-number=length]) input{width:82px}
+#chart{height:clamp(70px,10vh,125px)}
+/* Canvas actions and study question */
+#camera,#angles,#zoom{display:flex;align-items:center;position:absolute;gap:2px;padding:4px;background:#fffffffa;border-radius:11px}
+#camera{top:var(--edge);left:var(--edge);bottom:auto}
+#angles{top:var(--edge);right:var(--edge)}
+#zoom{bottom:var(--edge);right:var(--edge)}
+#scene :is(#camera,#zoom,#angles) button{min-width:32px;min-height:32px;padding:0 7px;border-radius:7px;color:#485a71}
+#scene :is(#camera,#zoom,#angles) svg{width:17px;height:17px}
+#scene #view{gap:3px}
+#scene #angles #view svg:last-child{width:13px}
+#scene #camera [data-mode][aria-pressed=true],#scene #camera #multi[aria-pressed=true]{background:var(--blue);color:white}
+#scene #camera [aria-pressed=true].alt{color:var(--blue)}
+#camera #cursor svg{fill:currentColor}
+#scene :is(#camera,#zoom) .split{height:17px;margin:0 3px}
+#zoom #percent{font-size:12px;padding:0 4px!important;min-width:47px!important}
+#aim{display:flex;align-items:center;flex-direction:column;gap:6px;left:0;right:0;top:78px}
+#aim h1{margin:0;background:#fff;border-radius:20px;border:1px solid #e1e6ed;line-height:1;font-size:11.5px;font-weight:620;text-transform:none;letter-spacing:0;padding:7px 11px}
+#aim p{font-size:13px;font-weight:500}
+#aim.wiring p,#aim.fault p{background:white;padding:6px 10px;border-radius:8px}
+#scene:has(#selectionBar:not([hidden]),#coordinates:not([hidden])) #aim{display:none}
+#selectionBar,#coordinates{top:78px}
+#transport,#dcDock{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;gap:4px;padding:6px;border-radius:13px}
+#transport button,#dcDock button{font-size:13px;min-height:36px;height:39px;padding-inline:12px;border-radius:8px;gap:7px}
+#dcDock .split{margin:0 3px}
+#dcDock #toggleDC{min-width:135px}
+#transport .time,#clock{font-size:14px}
+#toast{bottom:121px}
+#directions{bottom:20px;font-size:11.8px;letter-spacing:0}
+#compact{display:none}
+main.narrow #side,main.zen :is(#tools,#side,#tabs,#directions,#aim:not(.fault,.wiring)){display:none}
+main.narrow #scene{right:0}
+main.zen #scene{inset:0}
+body:has(main.zen) #right{display:none}
+@media(min-width:1250px) and (min-height:820px){
+ :root{--side:319px;--tool:100px}
+ #side>*,#side #inspect{padding:22px}
+ #tools{gap:clamp(2px,.5vh,8px)}
+ #tools>button{font-size:12px}
+ .dc #tools{gap:clamp(5px,1.15vh,18px)}
+}
+@media(max-height:824px){
+ :root{--top:58px;--edge:14px}
+ #side>*,#side #inspect{padding:14px 17px}
+ #side .head,#side #inspect .head{margin-bottom:9px}
+ #side .product{padding:4px 0 10px}
+ #inspect .fields{gap:6px}
+ .field input[type=range]{height:15px}
+ .sections,.sub{margin-bottom:10px}
+ .field .quantity{height:24px}
+ #side .meter{min-height:44px;padding-block:6px}
+ #side #inspect .info,.terminals,#side .dcStatus,.measures{margin-top:9px}
+ #side .dcStatus{margin-bottom:9px}
+ #chart{height:62px}
+ #tools .art{height:clamp(27px,4.25vh,35px)}
+ .dc #tools .art{height:clamp(29px,5.7vh,44px)}
+ #tools>button{font-size:11px;padding-block:3px 4px}
+ #aim,#coordinates,#selectionBar{top:67px}
+ #transport,#dcDock{bottom:40px}
+ #directions{bottom:14px}
+}
+@media(max-width:1150px){
+ :root{--side:286px;--tool:86px;--edge:12px}
+ header{gap:9px;padding:0 12px}
+ #side>*,#side #inspect{padding-inline:14px}
+ #labs button{padding-inline:10px}
+ #experiments span{max-width:135px}
+ .brand{font-size:19px}
+ nav>button{padding-inline:8px}
+ #setup span{display:none}
+ #zoom #percent{font-size:11px}
+}
+@media(min-width:901px) and (max-width:1199px){
+ #directions{display:none}
+ #transport,#dcDock{bottom:68px}
+}
+@media(max-width:1010px){
+ .brand{font-size:0;gap:0}
+ #experiments{font-size:13px}
+}
+@media(max-height:665px){
+ #aim:not(.fault,.wiring) p,#directions{display:none}
+ #aim,#selectionBar,#coordinates{top:65px}
+ #transport,#dcDock{bottom:14px}
+ #zoom{bottom:74px}
+}
+@media(max-width:900px){
+ :root{--top:56px;--edge:11px}
+ #scene{inset:0 0 59px}
+ #tools,#right,header>.split{display:none}
+ #side{display:contents}
+ #side>*,#side #inspect{display:none;position:absolute;bottom:67px;right:10px;width:min(318px,calc(100% - 20px));max-height:calc(100% - 83px);overflow:auto;transform:none;z-index:4;box-shadow:0 4px 22px #162e4b25;border:1px solid var(--line);border-radius:14px}
+ main[data-panel=inspect] #side #inspect,main[data-panel=sensor] #side #sensor,main[data-panel=sensor] #side #meters{display:block}
+ #tabs{display:flex;position:absolute;bottom:0;left:0;right:0;justify-content:space-evenly;background:white;padding:6px 0 calc(6px + env(safe-area-inset-bottom));height:59px;border-top:1px solid var(--line)}
+ #tabs button{flex-direction:column;gap:3px;font-size:11px;flex:1;padding:4px 0}
+ #tabs .active{color:var(--blue)}
+ #diagram span{display:none}
+ nav #diagram{padding:0 9px}
+ #labs button{font-size:12px;min-height:30px;padding-inline:9px}
+ #labs svg{width:15px}
+ #experiments span{max-width:120px}
+ #transport,#dcDock{bottom:22px}
+ #directions{display:none}
+ #zoom{bottom:80px}
+ .library{grid-template-columns:repeat(5,minmax(0,1fr))}
+ dialog.wide{padding:18px}
+ main.narrow:not(.zen) #side{display:contents}
+}
+@media(max-width:760px){
+ :root{--top:98px}
+ header{height:var(--top);padding:0 12px 41px;gap:8px}
+ #labs{bottom:6px;min-width:238px}
+ #labs button{flex:1}
+ #experiments{padding:0}
+ #experiments span{max-width:min(38vw,185px)}
+ #experiments svg{width:13px}
+ .edits{padding-left:6px;margin-left:auto}
+ nav{gap:3px;margin-left:0;flex-shrink:0}
+ nav button,#diagram{min-width:30px;padding:0 5px}
+ #camera,#angles,#zoom{gap:1px;padding:3px}
+ #scene :is(#camera,#angles,#zoom) button{min-height:30px;min-width:30px;padding:0 6px}
+ #camera svg,#angles svg{width:16px;height:16px}
+ #selectionBar,#coordinates,#aim{top:65px}
+ #aim p{font-size:12.5px;line-height:1.45;max-width:330px}
+ #transport,#dcDock{bottom:62px}
+ #transport{gap:1px;padding:4px}
+ #transport button{padding:0 9px;font-size:13px}
+ #run{min-width:85px}
+ .time{padding:0 7px;font-size:13px}
+ .time svg{display:none}
+ #dcDock button{font-size:13px;padding:0 11px}
+ #zoom{bottom:11px;right:50%;transform:translateX(50%)}
+ #toast{bottom:125px}
+ .library.kit{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #side #inspect{max-height:54dvh;overflow:auto}
+ .library{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .library button{font-size:12px;min-height:83px;padding:4px 0 8px}
+ .library button .art{width:70px;height:49px}
+ dialog.wide{padding:15px}
+ .wide .presets{grid-template-columns:1fr}
+ .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
+ .filters button{font-size:12px;min-height:32px;padding-inline:3px;background:#f6f8fb}
+ .library{max-height:calc(93dvh - 246px)}
+ dialog h2{font-size:19px}
+}
+@media(max-width:760px) and (min-height:710px){
+ .dc main:not([data-panel=inspect],[data-panel=sensor]) #compact{display:flex;position:absolute;bottom:126px;left:50%;transform:translateX(-50%);gap:0;padding:9px 0;min-height:37px;background:#192f49;border-radius:11px;box-shadow:var(--shadow)}
+ #compact span{font-weight:640;font-size:14px;padding:0 17px}
+ #compact span+span{border-left:1px solid #445365}
+ #compact .amp{color:#ffc677}
+ #compact .volt{color:#8de3ff}
+ .dc #toast{bottom:174px}
+}
+@media(max-width:420px){
+ header{gap:6px;padding-inline:9px}
+ .brand svg{height:29px;width:29px}
+ .edits{padding-left:3px;border:none}
+ .edits button{min-width:28px;padding:0 5px}
+ #experiments{flex-shrink:1;min-width:0}
+ #experiments span{max-width:31vw}
+ #experiments svg{width:12px}
+ #scene :is(#angles,#camera) button{min-width:28px;padding:0 5px}
+ #coordinates{gap:7px;font-size:11px}
+}
+@media(max-height:580px) and (max-width:900px){
+ :root{--top:50px;--edge:7px}
+ header{padding:0 8px}
+ #labs{bottom:auto;min-width:0}
+ #labs button{font-size:11px;padding-inline:6px}
+ .edits,#aim:not(.fault,.wiring){display:none}
+ nav{margin-left:auto}
+ #tools #grid,.library{max-height:none}
+ #transport,#dcDock{left:9px;right:auto;transform:none;bottom:8px}
+ #zoom{left:auto;right:9px;transform:none;bottom:8px}
+ #transport button,#dcDock button{font-size:12px;min-height:29px;height:30px;padding-inline:7px}
+ #transport,#dcDock,#zoom{padding:3px}
+ #toast{bottom:58px}
+ #tabs{height:47px}
+ #scene{bottom:47px}
+ #tabs button{flex-direction:row;gap:7px}
+ .wide .presets{max-height:none}
+}
+
+/* Keep the palette compact even on short landscape displays. */
+#tools #list{flex-direction:row;padding:0;font-weight:620}
+#tools #list::after{display:none}
+#tools .toolhead{padding-bottom:9px;margin-bottom:3px}
+#tools:not(.run)>button:not(#browse){flex:1 0 48px;max-height:88px}
+#tools:not(.run) .art{height:clamp(26px,calc((100dvh - 230px)/10 - 27px),52px)}
+.dc #tools:not(.run) .art{height:clamp(26px,calc((100dvh - 227px)/8 - 31px),52px)}
+#tools #browse{position:static;min-height:53px;gap:4px;box-shadow:none}
+#tools:not(.run){gap:2px}
+#tools #browse:not(.primary){font-size:11.5px}
+#tools .toolhead,#tools>button{box-sizing:border-box}
+#aim p,#directions span{text-shadow:0 0 5px white,0 0 5px white,0 0 5px white;text-wrap:balance}
+#aim p{font-weight:510;line-height:1.45}
+@media(min-width:901px){
+  .dc #selectDC{display:none}
+  #tools #list{min-height:30px}
+}
+@media(min-width:901px) and (max-height:690px){
+ #side>*,#side #inspect{padding-block:12px}
+ #side .product{padding-top:0}
+ .dc #side #inspect .info{display:none}
+ #side .meter{min-height:39px}
+ .dc #tools:not(.run) .art{height:clamp(24px,calc((100dvh - 198px)/8 - 27px),48px)}
+ #tools #browse{font-size:11px;white-space:normal;line-height:1.2}
+}
+@media(min-width:901px) and (max-height:525px){
+ #zoom{top:var(--edge);bottom:auto;right:calc(var(--edge) + 96px)}
+ #aim{display:none}
+}
+@media(max-width:760px) and (min-height:581px){
+ main:is([data-panel=inspect],[data-panel=sensor]) #scene{bottom:calc(var(--sheet, 53dvh) + 68px)}
+ main:is([data-panel=inspect],[data-panel=sensor]) #scene :is(#camera,#aim,#angles,#zoom,#transport,#compact,#dcDock){display:none}
+ main:is([data-panel=inspect],[data-panel=sensor]) #scene #toast{bottom:8px}
+ main:is([data-panel=inspect],[data-panel=sensor]) #side :is(#inspect,#meters,#sensor){width:100%;right:0;bottom:59px;border-inline:0;border-radius:14px 14px 0 0;max-height:53dvh}
+}
+@media(max-width:359px){
+ #camera .split{display:none}
+ #angles #view svg:last-child{display:none}
+ .edits{display:none}
+ nav{margin-left:auto}
 }

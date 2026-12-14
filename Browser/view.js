@@ -105,6 +105,83 @@ function contact(parent, w, d, opacity, y=.0004, z=0, x=0, blur=.19) {
   m.userData.contact=true;
   return m;
 }
+// The work plane moves in whole cells. Grid phases are evaluated in local
+// metres so panning far from the origin doesn't make the fine rulings crawl.
+function workPlane(scene) {
+  const material=new THREE.ShaderMaterial({
+    lights:true,
+    uniforms:{
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      origin:{value:new THREE.Vector2()}, span:{value:1}, unit:{value:.01},
+      dpi:{value:1}, range:{value:1},
+      paperColor:{value:new THREE.Color('#f4f7fb')},
+      inkColor:{value:new THREE.Color('#85a7c8')}
+    },
+    vertexShader:`
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      uniform float span;
+      varying vec2 local;
+      void main(){
+        local = vec2(position.x,-position.y)*span;
+        vec3 transformedNormal = normalMatrix*normal;
+        vec4 worldPosition = modelMatrix*vec4(position,1.);
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <shadowmap_vertex>
+      }
+    `,
+    fragmentShader:`
+      #include <common>
+      #include <packing>
+      #include <bsdfs>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
+      varying vec2 local;
+      uniform vec2 origin;
+      uniform vec3 paperColor, inkColor;
+      uniform float dpi, unit, range;
+      // Compute stroke widths in CSS pixels. Fade subdivisions before they
+      // become too narrow to resolve, including towards the horizon.
+      float lineGrid(vec2 point, vec2 delta, float spacing){
+        vec2 period = spacing/delta;
+        vec2 d = abs(fract(point/spacing+.5)-.5)*period;
+        vec2 shade = smoothstep(vec2(10.),vec2(60.),period)*.22+.17;
+        vec2 strength = shade*smoothstep(vec2(9.),vec2(22.),period)*
+          (1.-smoothstep(vec2(.04),vec2(.96),d));
+        return max(strength.x,strength.y);
+      }
+      float crossMarks(vec2 point, vec2 delta, float spacing){
+        vec2 period = spacing/delta;
+        float cell = min(period.x,period.y);
+        vec2 d = abs(fract(point/spacing+.5)-.5)*period;
+        return smoothstep(50.,96.,cell)*(1.-smoothstep(180.,360.,cell))*
+          (1.-smoothstep(.14,1.,min(d.x,d.y)))*(1.-smoothstep(2.2,3.3,max(d.x,d.y)));
+      }
+      void main(){
+        vec2 dx=dFdx(local), dy=dFdy(local);
+        vec2 delta = max(vec2(.0000001),dpi*sqrt(dx*dx+dy*dy));
+        float a = max(lineGrid(local,delta,unit*.5),lineGrid(local,delta,unit));
+        float b = max(lineGrid(local,delta,unit*5.),lineGrid(local,delta,unit*10.));
+        float c = lineGrid(local,delta,unit*100.);
+        float crosses = max(crossMarks(local,delta,unit*2.),crossMarks(local,delta,unit*20.));
+        vec2 axis = abs(local+origin)/delta;
+        float ink = max(max(max(a,b),c),.72*crosses);
+        ink = max(ink,.59*(1.-smoothstep(.05,1.15,min(axis.x,axis.y))));
+        float depth = gl_FragCoord.w;
+        ink *= 1.-smoothstep(1.45,4.,1./(depth*range));
+        vec3 surface = mix(paperColor,inkColor,ink);
+        surface *= mix(vec3(.63,.70,.8),vec3(1.),getShadowMask());
+        gl_FragColor = vec4(surface,1.);
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const plane=skin(scene,material,0,0,0,1,1);
+  plane.frustumCulled=false;
+  return plane;
+}
+
 function grid() {
   return decal(3200,1720,(c,w,h)=>{
     c.fillStyle=paper; c.fillRect(0,0,w,h);
@@ -473,33 +550,39 @@ const build={Cart:cart,Block:block,Mass:weight,Ramp:ramp,Mat:mat,
 function guideLayer(scene){
   const layer=group(scene);
   const stroke=()=>new THREE.MeshBasicMaterial({color:'#2565ef',transparent:true,opacity:.93,depthTest:false,depthWrite:false});
-  const x=stroke(),z=stroke(),lift=stroke();
+  const lift=stroke();
   lift.color.set('#ec951e');
-  for(let i=0;i<64;i++)box(layer,z,(i-31.5)*.025,0,0,.016,.003,.003);
-  for(let i=0;i<34;i++)box(layer,x,0,0,(i-16.5)*.025,.003,.003,.016);
-  // Merge the dashes into one geometry for each axis.
-  function dashed(mat){
-    const copies=layer.children.filter(m=>m.material===mat);
-    const geos=copies.map(m=>{
-      layer.remove(m);m.updateMatrix();return m.geometry.applyMatrix4(m.matrix);
-    });
-    const line=mesh(layer,mergeGeometries(geos),mat,0,.006,0);
-    geos.forEach(g=>g.dispose());
+  const makeAxis=turn=>{
+    // Segment the axis so a near-plane crossing doesn't clip the entire guide.
+    const geo=new THREE.BufferGeometry().setFromPoints(
+      Array.from({length:33},(_,i)=>new THREE.Vector3(i/16-1,0,0))
+    );
+    const paint=new THREE.LineDashedMaterial({transparent:true,opacity:.96,
+      depthTest:false,depthWrite:false,dashSize:12,gapSize:6});
+    const line=new THREE.Line(geo,paint);
+    line.computeLineDistances();
+    line.rotation.y=turn;
+    layer.add(line);
     return line;
-  }
-  const axisX=dashed(x),axisZ=dashed(z);
+  };
+  const axisX=makeAxis(HALF),axisZ=makeAxis(0);
   const height=disk(layer,lift,0,0,0,.0023,1,10);
   const ring=mesh(layer,new THREE.TorusGeometry(.013,.002,8,24),lift,0,0,0,HALF);
   for(const m of layer.children){m.castShadow=m.receiveShadow=false;m.renderOrder=15;}
   layer.visible=false;
-  return (px,y,pz,alignedX,alignedZ)=>{
+  return (px,y,pz,alignedX,alignedZ,range,pixels)=>{
     layer.visible=Number.isFinite(px)&&Number.isFinite(pz);
     if(!layer.visible)return;
-    axisX.position.x=px;axisZ.position.z=pz;
-    x.color.set(alignedX?'#009d70':'#2565ef');z.color.set(alignedZ?'#009d70':'#2565ef');
+    for(const axis of [axisX,axisZ]){
+      axis.position.set(px,.002,pz);
+      axis.scale.x=range;
+      axis.material.scale=pixels;
+    }
+    axisX.material.color.set(alignedX?'#009d70':'#2565ef');
+    axisZ.material.color.set(alignedZ?'#009d70':'#2565ef');
     height.visible=ring.visible=y>.009;
     height.position.set(px,y/2,pz);height.scale.y=Math.max(y,.0001);
-    ring.position.set(px,.006,pz);
+    ring.position.set(px,.002,pz);
   };
 }
 
@@ -548,7 +631,7 @@ export class View {
   constructor(canvas,handlers) {
     this.canvas=canvas; this.h=handlers;
     this.scene=new THREE.Scene();
-    this.scene.background=new THREE.Color('#e9eef2');
+    this.scene.background=new THREE.Color('#f4f7fb');
     this.camera=new THREE.PerspectiveCamera(19,1,.12,100);
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1));
@@ -564,7 +647,7 @@ export class View {
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.radius=3.4;key.shadow.blurSamples=6;
     key.shadow.bias=-.00028; key.shadow.normalBias=.0008;
-    this.scene.add(key);
+    this.key=key;this.scene.add(key,key.target);
     const rim=new THREE.DirectionalLight(0xe3eeff,.79);
     rim.position.set(1.8,1.45,-2.1); this.scene.add(rim);
     this.models=new Map(); this.targets=[]; this.parts=[];
@@ -574,7 +657,10 @@ export class View {
     this.forward=new THREE.Vector3();
     this.target=new THREE.Vector3(); this.ray=new THREE.Raycaster();
     this.plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-    this.stops=bench(this.scene);
+    this.floor=workPlane(this.scene);
+    this.table=group(this.scene);
+    this.table.visible=false;
+    this.mode='select';
     this.guideLayer=guideLayer(this.scene);
     this.arrow=group(this.scene);
     this.arrow.visible=false;
@@ -590,74 +676,183 @@ export class View {
     this.renderer.shadowMap.needsUpdate=true;
     this.resize();
   }
+  setTable(enabled) {
+    if(enabled&&!this.table.children.length)bench(this.table);
+    this.table.visible=enabled;
+    this.floor.visible=!enabled;
+    this.renderer.shadowMap.needsUpdate=true;
+  }
   resize() {
     const w=this.canvas.clientWidth, h=this.canvas.clientHeight;
     if(!w || !h) return;
     this.renderer.setSize(w,h,false);
     this.camera.aspect=w/h;
-    this.camera.updateProjectionMatrix();
-    this.positionCamera();
+    if(this.autoFit&&!this.draggingGroup)this.fit(this.fitIds);
+    else this.positionCamera();
   }
   home() {this.preset('home');}
   preset(name) {
-    const [az,el]=({top:[0,89.999],front:[0,0],side:[90,0],home:this.electrical?[0,65]:[21,38]})[name]||[21,38];
-    this.azimuth=az*RAD;this.elevation=el*RAD;this.scale=1;this.verticalPan=0;
-    this.target.set(0,.038,0);
-    this.fitTall();
-    this.positionCamera();
+    const [az,el]=({top:[0,89.999],front:[0,0],side:[90,0],home:this.electrical?[0,61]:[19,31]})[name]||[19,31];
+    this.azimuth=az*RAD;this.elevation=el*RAD;
+    this.fit(null);
   }
-  fitTall() {
-    let top=.07;
-    this.fitPoints=[];
-    for(const p of this.parts) {
-      const m=this.models.get(p.id);
-      if(!m || m.userData.link)continue;
-      for(const x of [-p.length*.5,p.length*.5])for(const y of [0,p.height])for(const z of [-p.width*.5,p.width*.5]){
+  setMode(mode) {
+    if(!['select','orbit','pan'].includes(mode))return;
+    this.mode=mode;
+    this.canvas.style.cursor=mode==='orbit'?'all-scroll':'grab';
+    this.publishCamera();
+  }
+  center() {
+    // The two labs have opposite handedness. Return a point on the working
+    // surface in the active lab's convention, ready for adding a new piece.
+    const offset=this.elevation>.2?this.target.y/Math.tan(this.elevation):0;
+    return {x:this.target.x-Math.sin(this.azimuth)*offset,
+      z:(this.target.z-Math.cos(this.azimuth)*offset)*(this.electrical?-1:1)};
+  }
+  publishCamera() {
+    this.zoomPercent=Math.max(1,Math.round(100*this.baseDistance/this.distance));
+    this.h.camera?.({...this.center(),zoom:this.zoomPercent,mode:this.mode});
+  }
+  corners(ids) {
+    const models=(this.electrical||this).models;
+    const points=[],chosen=ids?new Set(ids):null;
+    if(!this.electrical && chosen)for(const id of chosen){
+      const m=models.get(id);
+      if(m?.userData.link){chosen.add(m.userData.part.a);chosen.add(m.userData.part.b)}
+    }
+    for(const [id,m] of models){
+      if(!m.visible || (chosen&&!chosen.has(id)))continue;
+      const p=m.userData.part;
+      if(m.userData.link){
+        if(p.kind==='Rope')points.push(m.userData.marker.position.clone().add(m.position));
+        continue;
+      }
+      const w=this.electrical ? .135 : p.length*.5, d=this.electrical ? .075 : p.width*.5;
+      const h=this.electrical?(p.kind==='Lamp' ? .15 : p.kind==='Switch'&&!p.closed ? .14 : .09):p.height;
+      for(const x of [-w,w])for(const y of [0,h])for(const z of [-d,d]){
         if(p.kind==='Ramp' && y>0 && x>0)continue;
-        const v=new THREE.Vector3(x,y,z).applyMatrix4(m.matrix);
-        if(v.y>.10 || Math.abs(v.x)>.81 || Math.abs(v.z)>.44)this.fitPoints.push(v);
-        top=Math.max(top,v.y);
+        points.push(new THREE.Vector3(x,y,z).applyMatrix4(m.matrix));
       }
     }
-    // Avoid shifting the working view for small moves on the ordinary tabletop.
-    const ceiling=top>.25 || this.elevation<.2 ? top+.045 : .109;
-    const y=ceiling>.109 ? (ceiling-.054)/2 : .038;
-    const changed=this.ceiling!==ceiling || this.target.y!==y || this.fitPoints.length>0;
-    this.target.y=y;this.ceiling=ceiling;
-    return changed;
+    if(!chosen){
+      if(this.table.visible || !points.length) {
+        for(const x of [-.81,.81])for(const y of [-.054,.109])for(const z of [-.44,.44])
+          points.push(new THREE.Vector3(x,y,z));
+      }
+      if(this.electrical)for(const lead of this.electrical.leads)
+        if(lead.visible)points.push(...lead.userData.samples);
+    }
+    return points;
   }
-  zoom(factor) {
-    this.scale=clamp(this.scale*factor,.58,4.7);
-    this.positionCamera();
+  focus(ids=this.selectionIds) {
+    const set=Number.isInteger(ids)?[ids]:[...ids];
+    this.fit(set.length?set:null);
   }
-  positionCamera() {
+  ensureVisible(ids=this.selectionIds) {
+    const selected=Number.isInteger(ids)?[ids]:[...ids];
+    const points=this.corners(selected);
+    const t=new THREE.Vector3();
+    if(points.every(p=>{
+      t.copy(p).project(this.camera);
+      return t.z>=-1 && t.z<=1 && Math.abs(t.x)<.91 && Math.abs(t.y)<.79;
+    }))return;
+    // Keep zoom when panning is enough. A multi-selection across distant
+    // locations needs a wider view so no member disappears off screen.
+    this.fit(selected,this.distance);
+  }
+  fit(ids,minimumDistance=0) {
+    const points=this.corners(ids);
+    if(!points.length)return this.fit(null);
+    this.autoFit=!minimumDistance;this.fitIds=ids;
     const cam=this.camera, ca=Math.cos(this.azimuth), sa=Math.sin(this.azimuth),
       ce=Math.cos(this.elevation),se=Math.sin(this.elevation);
     const right=new THREE.Vector3(ca,0,-sa), up=new THREE.Vector3(-sa*se,ce,-ca*se),
       back=new THREE.Vector3(sa*ce,se,ca*ce);
-    // Fit the full board at any aspect, then apply user zoom and pan.
-    const fy=Math.tan(cam.fov*RAD*.5)*.925, fx=fy*cam.aspect;
-    let dist=0;
-    const extents=[];
-    const include=(corner)=>{
-      dist=Math.max(dist,corner.dot(back)+Math.max(Math.abs(corner.dot(right))/fx,Math.abs(corner.dot(up))/fy));
-      extents.push([corner.dot(right),corner.dot(up),corner.dot(back)]);
-    };
-    for(const x of [-.81,.81])for(const y of [-.054,.109])for(const z of [-.44,.44])
-      include(new THREE.Vector3(x,y-this.target.y,z));
-    const tmp=new THREE.Vector3();
-    for(const point of this.fitPoints)include(tmp.set(point.x,point.y-this.target.y,point.z));
-    // Centre on the projected board, including perspective foreshortening.
-    const xs=extents.map(([x,,z])=>x/(dist-z));
-    const ys=extents.map(([,y,z])=>y/(dist-z));
-    const width=cam.aspect*100, height=100;
-    const offsetX=width*.25*.925*(Math.max(...xs)+Math.min(...xs))/fx;
-    const offsetY=-height*.25*.925*(Math.max(...ys)+Math.min(...ys))/fy;
-    cam.setViewOffset(width,height,offsetX,offsetY,width,height);
-    this.distance=dist/this.scale;
-    cam.position.copy(back).multiplyScalar(this.distance).add(this.target);
-    cam.position.y+=this.verticalPan;
-    cam.lookAt(this.target.x,this.target.y+this.verticalPan,this.target.z);cam.updateMatrixWorld();
+    new THREE.Box3().setFromPoints(points).getCenter(this.target);
+    const tangent=Math.tan(cam.fov*RAD*.5);
+    const marginX=this.canvas.clientWidth<600 ? .905 : .845;
+    const marginY=this.canvas.clientHeight<460 ? .645 : .665;
+    const fx=tangent*cam.aspect*marginX, fy=tangent*marginY;
+    // Fit both sides of each projected point, accounting for the depth
+    // difference between near and far corners of a tilted apparatus.
+    let left=Infinity,bottom=Infinity,rightmost=-Infinity,top=-Infinity,depth=0;
+    const v=new THREE.Vector3();
+    for(const point of points){
+      v.subVectors(point,this.target);
+      const x=v.dot(right), y=v.dot(up), z=v.dot(back);
+      left=Math.min(left,x-fx*z);rightmost=Math.max(rightmost,x+fx*z);
+      bottom=Math.min(bottom,y-fy*z);top=Math.max(top,y+fy*z);
+      depth=Math.max(depth,z);
+    }
+    this.target.addScaledVector(right,(left+rightmost)*.5).addScaledVector(up,(top+bottom)*.5);
+    // Keep individual parts at a useful working size when a design starts empty.
+    if(!(this.electrical||this).models.size)this.target.set(0,0,0);
+    const minSpan=minimumDistance?0:ids ? .34 : .78;
+    this.distance=Math.max(minimumDistance,depth*1.1+.04,minSpan/(2*tangent*Math.min(1,cam.aspect)),
+      (rightmost-left)/(2*fx),(top-bottom)/(2*fy));
+    if(!ids)this.baseDistance=this.distance;
+    this.positionCamera();
+  }
+  zoom(factor, x, y) {
+    if(Number.isFinite(x) && Number.isFinite(y))this.navigate(x,y,x,y,factor);
+    else {
+      this.autoFit=false;
+      this.distance=clamp(this.distance/factor,.18,500000);
+      this.positionCamera();
+    }
+  }
+  navigate(x0,y0,x1,y1,factor=1) {
+    // Anchor the floor under the pointer during a pan or a zoom. A vertical
+    // plane takes over in front and side views near the horizon.
+    const flat=this.elevation>.22;
+    const normal=flat?new THREE.Vector3(0,1,0):this.camera.getWorldDirection(new THREE.Vector3());
+    const plane=new THREE.Plane(normal,flat?0:-normal.dot(this.target));
+    const anchor=this.screenRay(x0,y0).intersectPlane(plane,new THREE.Vector3());
+    this.autoFit=false;
+    if(factor!==1){
+      this.distance=clamp(this.distance/factor,.18,500000);
+      this.orientCamera();
+    }
+    const point=this.screenRay(x1,y1).intersectPlane(plane,new THREE.Vector3());
+    if(point&&anchor)this.target.add(anchor.sub(point));
+    this.positionCamera();
+  }
+  orientCamera() {
+    const cam=this.camera,ce=Math.cos(this.elevation);
+    this.target.y=Math.max(this.target.y,.0005-this.distance*Math.sin(this.elevation));
+    cam.position.set(Math.sin(this.azimuth)*ce,Math.sin(this.elevation),Math.cos(this.azimuth)*ce)
+      .multiplyScalar(this.distance).add(this.target);
+    cam.lookAt(this.target);
+    cam.near=this.distance*.024;
+    cam.far=Math.max(this.distance*6,40);
+    cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  }
+  positionCamera() {
+    this.orientCamera();
+    const height=2*this.distance*Math.tan(this.camera.fov*RAD*.5);
+    const unit=10**Math.floor(Math.log10(height*22/(this.canvas.clientHeight||700)));
+    const step=100*unit;
+    const x=Math.round(this.target.x/step)*step, z=Math.round(this.target.z/step)*step;
+    const span=this.distance*(11+this.camera.aspect)+step*2;
+    const uniforms=this.floor.material.uniforms;
+    uniforms.origin.value.set(x,z);
+    uniforms.unit.value=unit;uniforms.span.value=span;
+    uniforms.range.value=this.distance;uniforms.dpi.value=this.renderer.getPixelRatio();
+    this.floor.position.set(x,0,z);
+    this.floor.scale.set(span,span,1);
+    // Reuse a local shadow map while the view stays inside its guard band.
+    // Recenter on long pans and change resolution in steps at different scales.
+    const extent=height*Math.max(1,this.camera.aspect)*.8;
+    const radius=2**(Math.ceil(Math.log2(Math.max(.3,extent))*2)/2);
+    const key=this.key, shadow=key.shadow.camera;
+    if(radius!==shadow.right || key.target.position.distanceTo(this.target)>radius*.12){
+      key.target.position.copy(this.target);
+      key.position.set(-.85,1.94,1.16).multiplyScalar(radius).add(this.target);
+      Object.assign(shadow,{left:-radius,right:radius,bottom:-radius,top:radius,near:.25*radius,far:5*radius});
+      shadow.updateProjectionMatrix();
+      this.renderer.shadowMap.needsUpdate=true;
+    }
+    this.publishCamera();
     this.draw();
   }
   draw() {
@@ -678,7 +873,9 @@ export class View {
     });
   }
   guides(x,y,z,alignedX,alignedZ){
-    this.guideLayer(x,y,z,alignedX,alignedZ);
+    const pixels=4*Math.max(this.canvas.clientWidth,this.canvas.clientHeight);
+    const range=pixels*2*this.distance*Math.tan(this.camera.fov*RAD*.5)/this.canvas.clientHeight;
+    this.guideLayer(x,y,z,alignedX,alignedZ,range,pixels);
     this.draw();
   }
   showMarkers(ids){
@@ -713,15 +910,16 @@ export class View {
     else this.multi(selectedId==null?[]:[selectedId]);
   }
   circuit(c,selectedId=null,pendingTerminal=-1){
-    if(!this.electrical){
+    const entering=!this.electrical;
+    if(entering){
       this.clearGesture();
       for(const m of this.models.values())release(m);
       this.models.clear();this.parts=[];this.targets=[];this.selectedId=null;
-      this.arrow.visible=false;this.stops.visible=false;this.guideLayer();
+      this.arrow.visible=false;this.setTable(false);this.guideLayer();
       this.electrical=new CircuitArt(this.scene,{mesh,box,disk,skin,material,contact,group,bake,ink,satin,steel,selection,release});
-      this.home();
     }
     this.electrical.sync(c,selectedId,pendingTerminal);
+    if(entering)this.home();
     this.resetMarkers(selectedId);
     this.renderer.shadowMap.needsUpdate=true;
     this.draw();
@@ -731,7 +929,7 @@ export class View {
     if(leaveCircuit){
       this.clearGesture();
       this.electrical.clear();this.electrical=null;
-      this.guideLayer();this.stops.visible=settings?.rails!==false;
+      this.guideLayer();
     }
     this.parts=parts;
     this.selectedId=selectedId;
@@ -764,8 +962,8 @@ export class View {
     this.resetMarkers(selectedId);
     this.renderer.shadowMap.needsUpdate=true;
     this.frame(parts,settings);
-    if(leaveCircuit)this.home();
-    else if(this.h.editable() && this.fitTall())this.positionCamera();
+    if(leaveCircuit || !this.ready)this.home();
+    this.ready=true;
     this.draw();
   }
   velocityArrow() {
@@ -799,8 +997,8 @@ export class View {
   frame(parts,settings) {
     if(this.electrical)return;
     let changed=false;
-    if(settings && this.stops.visible!==(settings.rails!==false)){
-      this.stops.visible=settings.rails!==false;changed=true;
+    if(settings && this.table.visible!==!!settings.rails){
+      this.setTable(!!settings.rails);changed=true;
     }
     for(const p of parts) {
       const m=this.models.get(p.id);if(!m || m.userData.link)continue;
@@ -868,21 +1066,13 @@ export class View {
   }
   input() {
     const canvas=this.canvas, h=this.h, pointers=new Map();
-    let gesture=null;
+    let gesture=null, edgeFrame=0;
     const manipulates=g=>g && (g.mode==='drag'||g.mode==='lift');
     const pair=()=>{
       const [a,b]=pointers.values();
       return {dist:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)), x:(a.x+b.x)*.5,y:(a.y+b.y)*.5};
     };
-    const pan=(dx,dy)=>{
-      const ratio=this.distance*2*Math.tan(this.camera.fov*RAD*.5)/canvas.clientHeight;
-      const co=Math.cos(this.azimuth),si=Math.sin(this.azimuth);
-      const ground=dy*Math.sin(this.elevation);
-      this.target.x=clamp(this.target.x+(-dx*co-ground*si)*ratio,-.82,.82);
-      this.target.z=clamp(this.target.z+(dx*si-ground*co)*ratio,-.46,.46);
-      this.verticalPan=clamp(this.verticalPan+dy*Math.cos(this.elevation)*ratio,-this.target.y,2-this.target.y);
-      this.positionCamera();
-    };
+    let space=false,spaceUsed=false;
     const overlay=gestureLayer(canvas);
     const additive=e=>Boolean(e.shiftKey || h.additive?.());
     const hitDevice=(x,y,touch,leads)=>{
@@ -892,10 +1082,11 @@ export class View {
     const clearHover=()=>{
       if(this.electrical?.hoverLead(-1))this.draw();
       overlay.hide();
-      canvas.style.cursor='grab';
+      canvas.style.cursor=this.mode==='orbit'&&!space?'all-scroll':'grab';
     };
     this.clearGesture=()=>{
       if(gesture?.mode==='box')this.showMarkers(this.selectionIds);
+      if(edgeFrame){cancelAnimationFrame(edgeFrame);edgeFrame=0;}
       gesture=null;pointers.clear();this.draggingGroup=false;
       clearHover();
     };
@@ -919,24 +1110,64 @@ export class View {
       overlay.lead(b,source,end,valid);
       return valid?target:-1;
     };
+    const move=(g,x,y)=>{
+      const hit=this.screenRay(x,y).intersectPlane(this.plane,new THREE.Vector3());
+      if(!hit)return;
+      if(g.circuit)h.dragDevice(g.id,hit.x+g.offsetX,-(hit.z+g.offsetZ));
+      else if(h.editable())h.move(g.id,hit.x+g.offsetX,hit.z+g.offsetZ);
+    };
+    // A long move or wire can continue across the edge of the visible area
+    // without releasing the pointer or creating another undo step.
+    const edgePan=(g,time=performance.now())=>{
+      if(this.table.visible || edgeFrame || gesture!==g)return;
+      const {left,right,top,bottom}=canvas.getBoundingClientRect();
+      const step=(a,b)=>clamp((24-a)/24,0,1)-clamp((24-b)/24,0,1);
+      const dx=step(g.x-left,right-g.x),dy=step(g.y-top,bottom-g.y);
+      if(!(dx||dy))return;
+      edgeFrame=requestAnimationFrame(next=>{
+        edgeFrame=0;
+        if(gesture!==g || this.table.visible)return;
+        const speed=clamp(next-time,0,40)*.55;
+        this.navigate(g.x,g.y,g.x+dx*speed,g.y+dy*speed);
+        if(g.mode==='wire')lead(g,g.x,g.y);else move(g,g.x,g.y);
+        edgePan(g,next);
+      });
+    };
     canvas.style.touchAction='none';
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
     canvas.addEventListener('wheel',e=>{
       e.preventDefault();
       if(gesture)return;
-      clearHover();this.zoom(Math.exp(-e.deltaY*(e.deltaMode ? .031 : .0016)));
+      clearHover();this.zoom(Math.exp(-e.deltaY*(e.deltaMode ? .031 : .0016)),e.clientX,e.clientY);
     },{passive:false});
     canvas.addEventListener('pointerleave',()=>{if(!gesture)clearHover();});
     window.addEventListener('blur',()=>{
+      space=false;
       if(manipulates(gesture)&&gesture.moved)h.end();
       this.clearGesture();
     });
+    const typing=e=>e.target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]');
     window.addEventListener('keydown',e=>{
+      if(e.code==='Space'&&!typing(e)&&!e.metaKey&&!e.ctrlKey){
+        e.preventDefault();e.stopPropagation();
+        if(!space&&!e.repeat){
+          space=true;spaceUsed=!!gesture;
+          if(!gesture)clearHover();
+        }
+        return;
+      }
       if(e.key==='Escape' && (gesture?.mode==='box'||gesture?.mode==='wire'))this.clearGesture();
       if(e.key==='Shift'&&!gesture)clearHover();
+    },true);
+    window.addEventListener('keyup',e=>{
+      if(e.code!=='Space'||!space)return;
+      space=false;
+      if(!gesture)clearHover();
+      if(!spaceUsed&&!typing(e))h.toggle?.();
     });
     canvas.addEventListener('pointerdown',e=>{
       clearHover();
+      if(space)spaceUsed=true;
       const x=e.clientX,y=e.clientY;
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,{x,y});
@@ -964,7 +1195,9 @@ export class View {
       }else this.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),origin);
       const hit=this.ray.ray.intersectPlane(this.plane,new THREE.Vector3());
       const drag=movable && hit;
-      const mode=e.button!==0?'pan':box?'box':wire?'wire':pick?.lead?'cut':lift?'lift':drag?'drag':'orbit';
+      const mode=space || e.button===1 ? 'pan' : e.button===2 ? 'orbit' :
+        this.mode!=='select'&&!add ? this.mode :
+        box?'box':wire?'wire':pick?.lead?'cut':lift?'lift':drag?'drag':'empty';
       gesture={mode,id,x,y,moved:false,circuit,terminal:pick?.terminal??-1,wire:pick?.lead?.wire,
         add,touch,startX:x,startY:y,lift:model?.userData.part?.lift||0,
         liftPerPixel:2*this.camera.position.distanceTo(origin)*Math.tan(this.camera.fov*RAD*.5)/
@@ -976,6 +1209,7 @@ export class View {
       const x=e.clientX,y=e.clientY;
       if(!gesture){
         if(e.pointerType==='touch')return;
+        if(space||(this.mode!=='select'&&!additive(e))){clearHover();return}
         if(!this.electrical || additive(e)){
           if(this.electrical)clearHover();
           canvas.style.cursor=additive(e)?'crosshair':'grab';
@@ -992,8 +1226,9 @@ export class View {
       const prev=gesture;
       if(prev.mode==='pinch') {
         if(pointers.size<2)return;
-        const next=pair();pan(next.x-prev.x,next.y-prev.y);
-        this.zoom(next.dist/prev.dist);Object.assign(prev,next);return;
+        const next=pair();
+        this.navigate(prev.x,prev.y,next.x,next.y,next.dist/prev.dist);
+        Object.assign(prev,next);return;
       }
       const dx=x-prev.x,dy=y-prev.y;
       if(!prev.moved && Math.hypot(dx,dy)<(prev.touch?7:4))return;
@@ -1004,19 +1239,17 @@ export class View {
       }
       prev.moved=true;prev.x=x;prev.y=y;
       if(prev.mode==='box')rect(prev,x,y);
-      else if(prev.mode==='wire')lead(prev,x,y);
-      else if(prev.mode==='drag'){
-        const hit=this.screenRay(x,y).intersectPlane(this.plane,new THREE.Vector3());
-        if(hit && prev.circuit)h.dragDevice(prev.id,hit.x+prev.offsetX,-(hit.z+prev.offsetZ));
-        else if(hit && h.editable())h.move(prev.id,hit.x+prev.offsetX,hit.z+prev.offsetZ);
+      else if(prev.mode==='wire'||prev.mode==='drag'){
+        if(prev.mode==='wire')lead(prev,x,y);else move(prev,x,y);
+        edgePan(prev);
       }else if(prev.mode==='lift'){
         if(h.editable())h.lift(prev.id,Math.max(0,prev.lift+(prev.startY-y)*prev.liftPerPixel));
-      }else if(prev.mode==='pan')pan(dx,dy);
-      else {
+      }else if(prev.mode==='orbit'){
+        this.autoFit=false;
         this.azimuth-=dx*.008;
         this.elevation=clamp(this.elevation+dy*.008,0,89.99*RAD);
         this.positionCamera();
-      }
+      }else this.navigate(x-dx,y-dy,x,y);
     });
     const finish=e=>{
       if(!pointers.delete(e.pointerId)||!gesture)return;
@@ -1035,7 +1268,7 @@ export class View {
             const target=lead(g,e.clientX,e.clientY);
             if(target>=0)h.join?.(g.terminal,target);
           }
-        }else if(release&&!g.moved && g.mode!=='pinch' && g.mode!=='pan'){
+        }else if(release&&!g.moved && g.mode!=='pinch' && g.mode!=='pan' && g.mode!=='orbit'){
           if(g.mode==='cut')h.cut(g.wire);
           else if(!g.circuit)h.select(g.id,g.add,false);
           else h.device(g.id,g.add,false);

@@ -11,6 +11,7 @@
 <body>
 <header>
   <div class="brand"><i data-icon="brand"></i>Fieldlab</div>
+  <div class="split"></div>
   <div id="labs" role="group" aria-label="Workspace">
     <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
     <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
@@ -18,37 +19,54 @@
   <button id="experiments" class="ghost" title="Choose an experiment"><span>Chain reaction</span><i data-icon="ChevronDown"></i></button>
   <div class="edits"><button class="ghost" id="undo" title="Undo (Ctrl Z)"><i data-icon="Undo2"></i></button><button class="ghost" id="redo" title="Redo (Ctrl Shift Z)"><i data-icon="Redo2"></i></button></div>
   <nav>
-    <button id="diagram" class="alt" title="Show diagram"><i data-icon="CircuitBoard"></i><span>Diagram</span></button>
+    <button id="diagram" class="primary" title="Show diagram"><i data-icon="CircuitBoard"></i><span>Diagram</span></button>
     <button id="setup" class="ghost" title="Save or load a setup"><i data-icon="Save"></i><span>Save</span></button>
+    <button id="right" title="Hide inspector" aria-pressed="true"><i data-icon="PanelRightClose"></i></button>
+    <button id="more" title="More options" aria-label="More options" aria-expanded="false" aria-controls="extra"><i data-icon="Ellipsis"></i></button>
+    <div id="extra" class="float" hidden>
     <button id="book" class="ghost" title="Open notebook"><i data-icon="NotebookText"></i><span>Notebook</span><b id="count" hidden></b></button>
-    <button id="help" class="ghost" title="How to use Fieldlab"><i data-icon="CircleHelp"></i></button>
-    <div class="split"></div>
-    <a class="download" id="unity" href="/codex/browser/projectless/0001-use-unity-to-create-an-ar-physic-classroom-which/output/Fieldlab-Unity.zip" download title="Download Unity project"><i data-icon="Download"></i><span>Unity project</span></a>
+    <button id="help" class="ghost" title="How to use Fieldlab"><i data-icon="CircleHelp"></i>Lab guide</button>
+    <button id="shortcuts"><i data-icon="Keyboard"></i>Canvas shortcuts<kbd>?</kbd></button>
+    <a class="download" id="unity" href="./Fieldlab-Unity.zip" download title="Download Unity project"><i data-icon="Download"></i><span>Unity project</span></a>
+    </div>
   </nav>
 </header>
 <main>
   <section id="scene">
-    <canvas id="world" aria-label="3D experiment table. Drag objects to place them or drag empty space to orbit."></canvas>
+    <canvas id="world" aria-label="3D experiment canvas. Drag to pan and right-drag to orbit. Press F to frame the selection."></canvas>
     <div id="error" hidden>WebGL 2 is unavailable. Open the lab in a browser with hardware acceleration enabled or download the Unity project.</div>
     <div id="aim"><h1></h1><p></p></div>
-    <div id="camera" class="float">
+    <div id="camera" class="float" role="group" aria-label="Canvas tools">
+      <button id="cursor" data-mode="select" title="Select and move (V)" aria-pressed="true"><i data-icon="MousePointer2"></i></button>
+      <button id="pan" data-mode="pan" title="Pan (H or hold Space)" aria-pressed="false"><i data-icon="Hand"></i></button>
+      <button id="orbit" data-mode="orbit" title="Orbit (O or right-drag)" aria-pressed="false"><i data-icon="Rotate3d"></i></button>
       <button id="multi" title="Select multiple (Shift + click)" aria-label="Select multiple" aria-pressed="false"><i data-icon="SquareDashedMousePointer"></i></button>
-      <button id="view" title="Choose a camera view"><i data-icon="Box"></i></button>
-      <button id="guides" class="alt" aria-pressed="true" title="Alignment guides while dragging (G)" aria-label="Show alignment guides"><i data-icon="Crosshair"></i></button>
-      <button id="grid" title="Snap to 1 cm grid"><i data-icon="Grid3X3"></i></button><div class="split"></div>
-      <button id="out" title="Zoom out"><i data-icon="Minus"></i></button>
-      <button id="home" title="Fit table"><i data-icon="Focus"></i></button>
-      <button id="in" title="Zoom in"><i data-icon="Plus"></i></button>
+      <div class="split"></div>
+      <button id="guides" class="alt" aria-pressed="true" title="Alignment guides (G)" aria-label="Show alignment guides"><i data-icon="Crosshair"></i></button>
+      <button id="grid" title="Snap to 1 cm grid (B)" aria-pressed="false"><i data-icon="Grid3X3"></i></button>
     </div>
-    <div id="directions"><span><i data-icon="Move"></i>Drag to move</span><span><i data-icon="Orbit"></i>Drag space to orbit</span><span><i data-icon="ArrowUpDown"></i>Shift + click to select</span></div>
+    <div class="float" id="angles">
+      <button id="view" title="Choose camera view"><i data-icon="Box"></i><i data-icon="ChevronDown"></i></button>
+      <button id="zen" aria-pressed="false" title="Hide panels (Z)"><i data-icon="Maximize2"></i></button>
+    </div>
+    <div class="float" id="zoom">
+      <button id="out" title="Zoom out (−)"><i data-icon="Minus"></i></button>
+      <button id="percent" title="Fit all (0)">100%</button>
+      <button id="in" title="Zoom in (+)"><i data-icon="Plus"></i></button>
+      <div class="split"></div>
+      <button id="focus" title="Frame selection (F)"><i data-icon="ScanSearch"></i></button>
+      <button id="home" title="Fit all (0)"><i data-icon="Focus"></i></button>
+    </div>
+    <div id="directions"><span><i data-icon="Move"></i>Drag to pan · right-drag to orbit</span></div>
     <div id="selectionBar" class="float" hidden>
-      <b></b><button class="small" id="deleteGroup" title="Delete selection"><i data-icon="Trash2"></i></button>
+      <b></b>
+      <button class="small" id="rotateGroup" title="Rotate selection (R)"><i data-icon="RotateCw"></i></button>
+      <button class="small" id="duplicateGroup" title="Duplicate selection (Ctrl or ⌘ + D)"><i data-icon="Copy"></i></button>
+      <button class="small" id="deleteGroup" title="Delete selection"><i data-icon="Trash2"></i></button>
       <button class="small" id="clearGroup" title="Clear selection"><i data-icon="X"></i></button>
     </div>
     <div id="coordinates" hidden></div>
     <div id="toast" role="status" hidden></div>
-  </section>
-  <aside id="tools" class="float"></aside>
   <div id="transport" class="float">
     <button title="Reset trial (R)" id="reset"><i data-icon="RotateCcw"></i></button>
     <button id="run" class="primary"></button>
@@ -59,6 +77,8 @@
   </div>
   <button id="compact" aria-label="Show meter readings" hidden></button>
   <div id="dcDock" class="float" hidden></div>
+  </section>
+  <aside id="tools" class="float"></aside>
   <section id="side">
     <div class="float" id="inspect"></div>
     <div id="meters" class="float" hidden></div>

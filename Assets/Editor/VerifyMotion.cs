@@ -107,9 +107,12 @@ namespace Fieldlab.Editor
                     "Check axis constraints, vector gravity, spin and vertical force.");
 
                 var edge=new Experiment { rails=false, friction=0 };
-                edge.Add(Kind.Ball,.5f,0).speed=1;
+                var far=edge.Add(Kind.Ball,16,-12);
+                far.speed=1;
                 Simulate(edge,240);
-                Check(bench.OutOfBounds && bench.time<240*Bench.Step,"The off-table stop must freeze the clock.");
+                var traveled=bench.Read(far);
+                Check(!bench.OutOfBounds && traveled.position.x>17 && Mathf.Abs(traveled.position.y-.05f)<.005f,
+                    "The open floor must support a rolling body beyond the original tabletop.");
                 Debug.Log($"Fieldlab motion checks passed. Friction distances were {smooth:F3} m and {rough:F3} m. " +
                     $"The gate read {gate.gateSpeed:F3} m/s after {gate.gateTime:F3} s.");
             }

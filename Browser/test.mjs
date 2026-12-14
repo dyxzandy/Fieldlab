@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {make,layout,tick,preset,attach,center,normalize,moving,link,stretch} from './model.js';
 
-const settings={gravity:9.81,gravityX:0,gravityZ:0,rails:true,friction:.18,bounce:.35};
+const settings={gravity:9.81,gravityX:0,gravityZ:0,rails:false,friction:.18,bounce:.35};
 const dt=1/240;
 const run=(parts,seconds,changes={})=>{
   const env={...settings,...changes};
@@ -213,12 +213,54 @@ test('Rolling sphere and wheel develop distinct angular velocities',()=>{
   close(Math.abs(ball.wz)*ball.height/2,ball.velocity,.005);
 });
 
-test('Open edges allow a fall, then pause an out-of-range trial',()=>{
+test('An object travels beyond 12 m on an infinite floor and crosses a distant photogate',()=>{
+  const p={...make('Block',1,.7,8),speed:4,scale:.25};
+  const gate=make('Gate',2,13.1,8);
+  run(layout([p,gate]),4,{friction:0});
+  close(p.x,16.7,.0001);close(p.y,0,.0001);close(p.z,8,.0001);
+  assert.equal(p.outOfBounds,false);
+  assert.equal(gate.gateCount,1);
+  close(gate.gateTime,3.1,.0001);
+});
+
+test('Remote ramps still carry loads, support seating, and launch carts',()=>{
+  const parts=preset(0),[cart,ramp,,,mass]=parts;
+  mass.x=cart.x;mass.z=cart.z;layout(parts,mass.id);
+  ramp.x=4123.5;ramp.z=-7412.25;
+  layout(parts,ramp.id);
+  assert.equal(cart.support,ramp.id);assert.equal(mass.mount,cart.id);
+  close(cart.x,ramp.x-.17);close(cart.z,ramp.z);
+  close(mass.z,ramp.z);
+  run(parts,.3);
+  assert.ok(cart.distance>.05&&!cart.outOfBounds);
+  close(mass.distance,cart.distance);
+});
+
+test('Resizing and tilting a remote ramp carries a cart and its mounted weight',()=>{
+  const ramp=make('Ramp',1,4.2,6.5),cart=make('Cart',2,4.05,6.5),mass=make('Mass',3,4.05,6.5);
+  const parts=layout([ramp,cart,mass]);
+  ramp.scale=2;ramp.tilt=7;ramp.yaw=90;layout(parts,1);
+  assert.equal(cart.support,1);assert.equal(mass.mount,2);
+  close(cart.x,4.2);close(cart.z,6.8);
+  close(cart.pitch,-11);close(mass.pitch,-11);
+});
+
+test('Finite rails can still confine a trial, and escaped bodies fall',()=>{
   const p={...make('Ball',1,.7),speed:2};
-  const a=run(layout([p]),2,{rails:false});
-  assert.equal(p.outOfBounds,true);
-  assert.ok(p.cy<-3);
+  const outside=make('Ball',2,1.5,2);
+  const a=run(layout([p,outside]),2,{rails:true});
+  assert.ok(p.x<.76&&p.x>-.76&&p.y>-.01);
+  assert.equal(outside.outOfBounds,true);
+  assert.ok(outside.cy<-3);
   assert.equal(tick(a,dt,settings),false);
+});
+
+test('Distant blocks obey friction and cannot be buried under the infinite floor',()=>{
+  const p={...make('Block',1,-8100.25,8300.67),speed:2,scale:3};
+  run(layout([p]),1.5);
+  close(p.distance,p.speed**2/(2*settings.friction*settings.gravity),.008);
+  close(p.velocity,0,.002);
+  p.free=true;p.tilt=45;layout([p]);assert.ok(p.buried);
 });
 
 

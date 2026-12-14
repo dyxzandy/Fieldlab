@@ -26,10 +26,11 @@ namespace Fieldlab
         int page;
         bool placing, lost, isAR, hasPose;
         float w,h,scale;
-        bool fold;
+        bool fold, clearView;
+        public void TogglePanels() { clearView=!clearView;lab.dirty=true; }
         public bool Modal => modal.Length > 0;
-        public float Left => (lab.circuits || lab.Editing ? 202 : 130) * scale + safe.x;
-        public float Right => (fold ? 65 : 316) * scale + (Screen.width - safe.xMax);
+        public float Left => (clearView ? 16 : lab.circuits || lab.Editing ? 202 : 130) * scale + safe.x;
+        public float Right => (clearView ? 16 : fold ? 65 : 316) * scale + (Screen.width - safe.xMax);
         readonly List<UnityEngine.EventSystems.RaycastResult> hits = new List<UnityEngine.EventSystems.RaycastResult>();
         public bool Covers(Vector2 pixel)
         {
@@ -222,7 +223,7 @@ namespace Fieldlab
             Label("Fieldlab",68,8,106,34,24,Ink,true);
             Label(lab.circuits?"CIRCUITS":"MECHANICS",69,39,106,22,12,Teal,true);
             Button(176,14,130,45,lab.circuits?"Mechanics":"Circuits",lab.circuits?"Box":"Component",()=>{
-                modal=""; page=0; fold=false;
+                modal=""; page=0; fold=false; clearView=false;
                 lab.SwapLab();
             },Teal,White,15);
         }
@@ -246,6 +247,7 @@ namespace Fieldlab
             Button(w-119,15,45,43,"","Settings2",()=>Open("Environment"),Bg,Ink);
             Button(w-65,15,45,43,"","CircleHelp",()=>Open("How to use Fieldlab"),Bg,Ink);
 
+            if (clearView) { ViewControls(editing); return; }
             if (editing) Toolbox();
             else
             {
@@ -272,44 +274,44 @@ namespace Fieldlab
         // Both benches use the same orbit views, placement controls and alignment aids.
         void ViewControls(bool editable)
         {
-            bool compact=editable && Application.isMobilePlatform && w<1280;
             float cursor=16;
+            void Tool(string icon,Action click,bool active=false)
+            {
+                Button(cursor,h-65,44,44,"",icon,click,active?Blue:White,active?White:Ink);
+                cursor+=48;
+            }
+            Tool(clearView?"PanelRight":"Expand",TogglePanels,clearView);
+            cursor+=8;
             if(!isAR)
             {
-                float pitch=compact?44:52;
-                Panel(cursor,h-67,3*pitch+5,50);
-                Button(cursor+4,h-63,pitch-3,42,"","Minus",()=>lab.Zoom(.84f),White,Ink);
-                Button(cursor+4+pitch,h-63,pitch-3,42,"","Focus",lab.Home,White,Ink);
-                Button(cursor+4+pitch*2,h-63,pitch-3,42,"","Plus",()=>lab.Zoom(1.19f),White,Ink);
-                cursor+=3*pitch+13;
-                Button(cursor,h-67,compact?72:92,50,"View",compact?"":"Orbit",()=>Open("Camera"),White,Ink,14);
-                cursor+=compact?80:100;
+                Tool("MousePointer2",()=>lab.SetNavigation(0),lab.NavigationTool==0);
+                Tool("Move",()=>lab.SetNavigation(1),lab.NavigationTool==1);
+                Tool("Orbit",()=>lab.SetNavigation(2),lab.NavigationTool==2);
+                cursor+=8;
+                Tool("Minus",()=>lab.Zoom(.84f));
+                Tool("Focus",lab.Home);
+                Tool("Plus",()=>lab.Zoom(1.19f));
+                Button(cursor,h-65,72,44,"View","",()=>Open("Camera"),White,Ink,14);
+                cursor+=80;
             }
             if(editable)
             {
                 if(Application.isMobilePlatform)
                 {
-                    float width=isAR?144:compact?86:118;
-                    Button(cursor,h-67,width,50,isAR?"Place again":"AR view",compact&&!isAR?"":"ScanLine",lab.ar.StartPlacement,White,Ink,14);
-                    cursor+=width+8;
+                    Tool("ScanLine",lab.ar.StartPlacement,isAR);
+                    if(isAR) Button(cursor,h-65,146,44,"Virtual canvas","Box",lab.ar.DesktopMode,White,Ink,14);
+                    if(isAR) cursor+=154;
                 }
                 if(isAR)
                 {
-                    Button(cursor,h-67,164,50,"Virtual table","Box",lab.ar.DesktopMode,White,Ink);
-                    cursor+=172;
+                    Tool("Guides",lab.ToggleGuides,lab.guides);
+                    Tool("Grid3X3",()=>{lab.grid=!lab.grid;lab.dirty=true;},lab.grid);
                 }
-                Button(cursor,h-67,compact?100:122,50,lab.guides?"Guides on":"Guides off",compact?"":"Guides",lab.ToggleGuides,
-                    lab.guides?Pale:White,lab.guides?Blue:Sub,14);
-                cursor+=compact?108:130;
-                Button(cursor,h-67,compact?84:115,50,lab.grid?"Grid 1 cm":"Grid off",compact?"":"Grid3X3",()=>{
-                    lab.grid=!lab.grid; lab.dirty=true;
-                },lab.grid?Pale:White,lab.grid?Blue:Sub,14);
-                cursor+=compact?92:123;
-                MultiToggle(cursor,h-67,compact?138:150,50);
-                cursor+=compact?146:158;
+                MultiToggle(cursor,h-65,137,44);
+                cursor+=145;
                 if(ShowingGroup) SelectionBar();
             }
-            Button(cursor,h-67,124,50,"Diagram",lab.circuits?"Component":"Axis3D",()=>Open("Diagram"),Ink,White,14);
+            Button(cursor,h-65,124,44,"Diagram",lab.circuits?"Component":"Axis3D",()=>Open("Diagram"),Ink,White,14);
         }
 
         bool ShowingGroup => (lab.circuits || lab.Editing) && (lab.Additive || lab.GroupCount>1);
@@ -333,9 +335,9 @@ namespace Fieldlab
             float center=(w+202-(fold?65:316))*.5f;
             float x=center-252;
             Panel(x,86,504,57);
-            Label(count+" selected",x+15,89,252,26,16,Blue,true);
-            string hint=count>1?"Drag a member to move the group.":"Tap items to add or remove them.";
-            Label(hint,x+15,114,252,22,13,Sub);
+            Label(count+" selected",x+15,93,124,41,16,Blue,true);
+            Button(x+144,94,54,41,"","RotateCw",lab.Turn,Pale,Blue).interactable=count>0;
+            Button(x+205,94,54,41,"","Copy",lab.Duplicate,Pale,Blue).interactable=count>0;
             Button(x+271,94,88,41,"Clear","",()=>{
                 lab.Additive=false; lab.ClearGroup(); lab.dirty=true;
             },Bg,Ink,14);
@@ -350,7 +352,7 @@ namespace Fieldlab
             if(lab.GroupCount>1)
             {
                 Label(title,x,97,width,27,17,Ink,true);
-                Label("Editing this item only",x,121,width,21,13,Blue,true);
+                Label("Primary item",x,121,width,21,13,Blue,true);
             }
             else Label(title,x,99,width,45,17,Ink,true);
         }
@@ -360,8 +362,8 @@ namespace Fieldlab
             bool editing=lab.Editing;
             float panelH=editing?356:213;
             Panel(x,91,286,panelH);
-            if(editing) DesignPanel(x);
-            else TrialPanel(x);
+            if(editing) { DesignPanel(x); return; }
+            TrialPanel(x);
             float y=91+panelH+14;
             float height=h-y-17;
             Panel(x,y,286,height);
@@ -438,12 +440,11 @@ namespace Fieldlab
                     Slider(x+137,y+255,"Gravity X"," m/s²",-15,15,.05f,()=>e.gravityX,v=>e.gravityX=v);
                     Slider(x+137,y+312,"Gravity Z"," m/s²",-15,15,.05f,()=>e.gravityZ,v=>e.gravityZ=v);
                     Button(x+27,y+388,220,45,"Earth defaults","RotateCcw",()=>{
-                        lab.Checkpoint(); e.gravity=9.81f; e.gravityX=e.gravityZ=0; e.friction=.18f; e.bounce=.35f; e.rails=true;
+                        lab.Checkpoint(); e.gravity=9.81f; e.gravityX=e.gravityZ=0; e.friction=.18f; e.bounce=.35f; e.rails=false;
                         lab.bench.Arrange(); lab.dirty=true;
                     },Pale,Blue);
-                    Button(x+259,y+388,237,45,e.rails?"Edges closed":"Edges open","Box",()=>{
-                        lab.Checkpoint(); e.rails=!e.rails;lab.bench.Arrange();lab.dirty=true;
-                    },e.rails?Pale:Bg,Blue);
+                    Button(x+259,y+388,237,45,e.rails?"Use infinite canvas":"Use table with rails","Box",
+                        ()=>lab.SetRails(!e.rails),e.rails?Pale:Bg,Blue);
                 }
                 else Label("Reset your trial to edit the environment.",x+28,y+88,460,80,18,Sub);
             }
@@ -460,10 +461,10 @@ namespace Fieldlab
             else
             {
                 string[] hints={
-                    "Choose All 27 tools to add equipment. Drag to move. Alt+drag lifts a piece. Use Pose to place it in 3D.",
+                    "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Shift+click selects multiple items. Use Multi-select on touchscreens. Drag a selected item to move the group.",
                     "Drop a mass on a cart. Set force in Motion. Select a body and choose Diagram to inspect its forces.",
-                    "Run, pause or step. Record readings in Notebook and export a CSV before resetting.",
+                    "Move pieces by dragging. Alt+drag lifts a piece. Use Pose to set exact rotations and move along each axis.",
                     "Use the save menu to import or export a design. Choose Circuits to build a DC circuit."
                 };
                 for(int i=0;i<hints.Length;i++){

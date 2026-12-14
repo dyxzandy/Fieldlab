@@ -1,7 +1,7 @@
 // Six-degree-of-freedom model. Serialized equipment stays independent of
 // the solver world so a trial can be reset to its exact original design.
 import {
-  World, Body, Vec3, Quaternion, Box, Sphere, Cylinder, ConvexPolyhedron,
+  World, Body, Vec3, Quaternion, Box, Sphere, Cylinder, ConvexPolyhedron, Plane,
   Spring, HingeConstraint, DistanceConstraint, SAPBroadphase
 } from 'cannon-es';
 import {ContactSolver} from './contact.js';
@@ -147,10 +147,17 @@ export function start(parts,settings){
   world.broadphase=new SAPBroadphase(world);
   world.defaultContactMaterial.friction=0;
   world.defaultContactMaterial.restitution=0;
-  stop(world,vector(.8,.025,.43),0,-.025,0,settings.friction);
-  if(settings.rails!==false)for(const s of [-1,1]){
-    stop(world,vector(.02,.4,.47),.82*s,.35,0,.03);
-    stop(world,vector(.84,.4,.02),0,.35,.45*s,.03);
+  if(settings.rails){
+    stop(world,vector(.8,.025,.43),0,-.025,0,settings.friction);
+    for(const s of [-1,1]){
+      stop(world,vector(.02,.4,.47),.82*s,.35,0,.03);
+      stop(world,vector(.84,.4,.02),0,.35,.45*s,.03);
+    }
+  }else{
+    // An analytic plane has neither seams between tiles nor hidden edges.
+    const floor=new Body({shape:new Plane(),quaternion:new Quaternion().setFromEuler(-Math.PI/2,0,0)});
+    floor._mu=settings.friction;floor._bounce=0;
+    world.addBody(floor);
   }
   const all=new Map(),mobile=[],springs=[],gates=[],belts=[];
   for(const p of parts){
@@ -217,7 +224,7 @@ export function advance(sim,dt){
       b.angularVelocity.vmul(b.angularFactor,b.angularVelocity);
       p.distance+=b.position.distanceTo(b.previousPosition);
       for(const g of gates)gate(g,b,sim.time,h);
-      if(b.position.y < -3 || b.position.length()>12 || !Number.isFinite(b.position.lengthSquared())){
+      if(b.position.y < -3 || !Number.isFinite(b.position.lengthSquared())){
         p.outOfBounds=sim.ended=true;
       }
     }

@@ -182,14 +182,14 @@ namespace Fieldlab
             Vector3 slip=MotionLaws.InitialVelocity(p);
             if(s!=null && s.kind==Kind.Conveyor) slip-=s.Rotation*Vector3.right*s.speed;
             if(Mathf.Abs(gap)>.0005f || Vector3.Dot(slip,n)>.0001f ||
-               (s==null && (Mathf.Abs(p.x)>.8f || Mathf.Abs(p.z)>.43f))) return "No initial contact";
+               (e.rails && s==null && (Mathf.Abs(p.x)>.8f || Mathf.Abs(p.z)>.43f))) return "No initial contact";
             normal=n*Mathf.Max(0,-Vector3.Dot(external,n));
             float mu=(s==null ? e.friction : s.mu)*(p.kind==Kind.Cart?.12f:p.kind==Kind.Puck?.25f:1);
             float limit=normal.magnitude*mu;
             slip=Vector3.ProjectOnPlane(slip,n);
             friction=slip.sqrMagnitude>1e-8f ? -limit*slip.normalized :
                 Vector3.ClampMagnitude(-Vector3.ProjectOnPlane(external,n),limit);
-            return (s==null ? "Table":s.Title)+"   /   friction "+mu.ToString("0.###");
+            return (s==null ? (e.rails?"Table":"Floor"):s.Title)+"   /   friction "+mu.ToString("0.###");
         }
 
         void ForceSheet(DiagramsHud paper,Vector2 o)
@@ -303,20 +303,64 @@ namespace Fieldlab
             readonly int[] steps={1,-1,W,-W};
             readonly Dictionary<int,int> terminals=new Dictionary<int,int>();
             public static Vector2 Point(int k)=>new Vector2(4+8*(k%W),4+8*(k/W));
-            public static int Index(Device d)=>(30-Mathf.RoundToInt(d.z*60))*W+45+Mathf.RoundToInt(d.x*54);
-            public static int Heading(Device d)
+            readonly Dictionary<int,int> centers=new Dictionary<int,int>();
+            bool compact;
+            public int Index(Device d)=>centers[d.id];
+            public int Heading(Device d)
             {
-                switch((d.yaw%360+360)%360)
-                {
-                    case 90:return W;
-                    case 180:return -1;
-                    case 270:return -W;
-                    default:return 1;
-                }
+                int turn=((d.yaw+45)/90)%4;
+                if(compact) return turn==1 || turn==2 ? -1 : 1;
+                return turn==1 ? W : turn==2 ? -1 : turn==3 ? -W : 1;
             }
-            public static int Extent(Device d)=>Mathf.Abs(Heading(d))==1 ? 6 : 7;
+            public int Extent(Device d)=>Mathf.Abs(Heading(d))==1 ? 6 : 7;
+
+            // Fit large or translated experiments on the printed page, while
+            // preserving their spatial relationships when labels still fit.
+            bool Map(Circuit circuit)
+            {
+                float minX=float.PositiveInfinity,minZ=minX,maxX=-minX,maxZ=-minX;
+                foreach(var d in circuit.parts)
+                {
+                    minX=Mathf.Min(minX,d.x);maxX=Mathf.Max(maxX,d.x);
+                    minZ=Mathf.Min(minZ,d.z);maxZ=Mathf.Max(maxZ,d.z);
+                }
+                float sx=Mathf.Min(54,72/Mathf.Max(.01f,maxX-minX));
+                float sz=Mathf.Min(60,42/Mathf.Max(.01f,maxZ-minZ));
+                var occupied=new List<Rect>();
+                foreach(var d in circuit.parts)
+                {
+                    int x=45+Mathf.RoundToInt((d.x-(minX+maxX)*.5f)*sx);
+                    int y=30-Mathf.RoundToInt((d.z-(minZ+maxZ)*.5f)*sz);
+                    bool vertical=Extent(d)==7;
+                    float dx=vertical?4:7,dy=vertical?8:4;
+                    var box=new Rect(x-dx,y-dy,dx*2,dy*2);
+                    if (box.xMin<1 || box.xMax>W-2 || box.yMin<1 || box.yMax>H-2 ||
+                        occupied.Exists(r=>r.Overlaps(box))) return false;
+                    occupied.Add(box);
+                    centers[d.id]=x+y*W;
+                }
+                return true;
+            }
+
             public DiagramRouter(Circuit circuit)
             {
+                if(!Map(circuit))
+                {
+                    // At most forty devices. A six-column layout leaves
+                    // routing channels between adjacent symbols, even for
+                    // tightly clustered groups separated by many metres.
+                    compact=true;
+                    var order=new List<Device>(circuit.parts);
+                    order.Sort((a,b)=>a.z==b.z ? a.x.CompareTo(b.x) : b.z.CompareTo(a.z));
+                    int cols=Mathf.Min(6,Mathf.CeilToInt(Mathf.Sqrt(order.Count*1.3f)));
+                    int rows=(order.Count+cols-1)/cols;
+                    for(int i=0;i<order.Count;i++)
+                    {
+                        int x=Mathf.RoundToInt((i%cols+.5f)*90/cols);
+                        int y=Mathf.RoundToInt((i/cols+.5f)*60/rows);
+                        centers[order[i].id]=x+y*W;
+                    }
+                }
                 foreach(var d in circuit.parts)
                 {
                     int center=Index(d),axis=Heading(d),half=Extent(d);
@@ -378,14 +422,14 @@ namespace Fieldlab
             return d.floating?"Floating":Reading(d,d.kind==DeviceKind.Ammeter?1:0);
         }
 
-        void CircuitSymbol(DiagramsHud g,Vector2 o,Device d,bool active,int index)
+        void CircuitSymbol(DiagramsHud g,Vector2 o,Device d,bool active,int index,DiagramRouter router)
         {
-            var center=DiagramRouter.Point(DiagramRouter.Index(d));
-            var axis=DiagramRouter.Point(DiagramRouter.Index(d)+DiagramRouter.Heading(d))-center;
+            var center=DiagramRouter.Point(router.Index(d));
+            var axis=DiagramRouter.Point(router.Index(d)+router.Heading(d))-center;
             axis=axis.normalized;
             bool vertical=axis.y!=0;
             var across=Vector2.Perpendicular(axis);
-            int reach=DiagramRouter.Extent(d)*8;
+            int reach=router.Extent(d)*8;
             Vector2 At(float u,float v=0)=>center+axis*u+across*v;
             Color ink=active?Blue:Ink;
             float rw=vertical?58:87,rh=vertical?101:58;
@@ -464,7 +508,7 @@ namespace Fieldlab
                 for(int j=1;j<bends.Count;j++) paper.Stroke(bends[j-1],bends[j],tint,2.5f);
             }
             for(int i=0;i<c.parts.Count;i++)
-                CircuitSymbol(paper,o,c.parts[i],i==index,(i-first+c.parts.Count)%c.parts.Count);
+                CircuitSymbol(paper,o,c.parts[i],i==index,(i-first+c.parts.Count)%c.parts.Count,router);
 
             Label(c.parts.Count+" components     /     "+c.wires.Count+" wires",o.x+305,y-58,350,36,15,Sub,true);
             Area(x,y-61,232,41,c.fault?Blush:Mint,10);

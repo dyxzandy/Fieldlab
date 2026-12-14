@@ -68,11 +68,13 @@ namespace Fieldlab
         {
             if (!circuits) return;
             string before = Snapshot();
-            var added = circuit.Add(kind);
-            if (added == null) { Notify("Make space on the table for another component."); return; }
+            var center = SpawnCenter;
+            var added = circuit.Add(kind,center.x,center.z);
+            if (added == null) { Notify("A circuit can hold up to 40 components."); return; }
             Remember(before);
             terminal = -1;
             SelectDevice(added,false);
+            if (!ar.IsAR && (Mathf.Abs(added.x-pan.x)+Mathf.Abs(added.z-pan.z)>.42f*Span || Span<.32f)) Focus();
         }
 
         public void PickDevice(int id)
@@ -130,21 +132,6 @@ namespace Fieldlab
             DrawCircuit();
         }
 
-        public void RotateDevice()
-        {
-            if (!circuits || device == null) return;
-            int next = (device.yaw + 90) % 360;
-            if (!ClearSpot(device, next, device.x, device.z, out float x, out float z))
-            {
-                Notify("Make space around " + device.Title + " before rotating.");
-                return;
-            }
-            Checkpoint();
-            device.yaw = next;
-            device.x = x; device.z = z;
-            DrawCircuit();
-        }
-
         // Value and switch edits change electrical behavior. Moving or turning
         // a part changes only its geometry, so those operations redraw the leads.
         public void RefreshCircuit()
@@ -168,13 +155,6 @@ namespace Fieldlab
             device.closed = !device.closed;
             RefreshCircuit();
             dirty = true;
-        }
-
-        void CircuitShortcuts()
-        {
-            if (Input.GetKeyDown(KeyCode.Space)) FlipSwitch();
-            if (Input.GetKeyDown(KeyCode.R)) RotateDevice();
-            if (Input.GetKeyDown(KeyCode.Delete)) DeleteDevice();
         }
 
         void StartDeviceDrag(Ray ray, Vector2 pixel)
@@ -219,22 +199,12 @@ namespace Fieldlab
             }
         }
 
-        // Circuit components use quarter turns and have matching 27 x 15 cm bases.
-        static Vector2 DeviceHalfSize(int yaw) =>
-            yaw % 180 == 0 ? new Vector2(.135f,.075f) : new Vector2(.075f,.135f);
-
         bool ClearSpot(Device item, int yaw, float goalX, float goalZ, out float x, out float z)
         {
-            var h = DeviceHalfSize(yaw);
-            x = Mathf.Clamp(goalX, h.x-.795f, .795f-h.x);
-            z = Mathf.Clamp(goalZ, h.y-.425f, .425f-h.y);
+            x = Mathf.Clamp(goalX,-Circuit.CanvasLimit,Circuit.CanvasLimit);
+            z = Mathf.Clamp(goalZ,-Circuit.CanvasLimit,Circuit.CanvasLimit);
             foreach (var other in circuit.parts)
-            {
-                if (item == other) continue;
-                var k = DeviceHalfSize(other.yaw);
-                if (Mathf.Abs(x-other.x) < h.x+k.x-.0001f && Mathf.Abs(z-other.z) < h.y+k.y-.0001f)
-                    return false;
-            }
+                if (item!=other && other.Overlaps(x,z,yaw)) return false;
             return true;
         }
 
@@ -293,7 +263,7 @@ namespace Fieldlab
                     alignedZ |= Mathf.Abs(center.z-z) <= tolerance;
                 }
             }
-            alignment.Show(x,y,z,alignedX,alignedZ);
+            alignment.Show(x,y,z,alignedX,alignedZ,FixedTable ? 0 : ar.IsAR ? 1 : Span);
         }
 
         public void SaveCircuit()
