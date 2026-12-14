@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="rheostat-soft" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.45"/></filter>
+<filter id="rheostat-contact" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.86"/></filter>
+<linearGradient id="rheostat-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#667E91"/><stop offset=".06" stop-color="#B3C4CC"/><stop offset=".20" stop-color="#F6FFFE"/><stop offset=".32" stop-color="#D9E5E9"/><stop offset=".54" stop-color="#A3B6C2"/><stop offset=".68" stop-color="#768D9F"/><stop offset=".78" stop-color="#607A8E"/><stop offset=".91" stop-color="#97AFBD"/><stop offset=".98" stop-color="#BCCBD2"/><stop offset="1" stop-color="#6A7B89"/></linearGradient>
+<linearGradient id="rheostat-bright" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#849BA8"/><stop offset=".05" stop-color="#CBDFE7"/><stop offset=".18" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#F0F7F9"/><stop offset=".55" stop-color="#CED4DD"/><stop offset=".77" stop-color="#8FA6B6"/><stop offset=".90" stop-color="#C2D7E2"/><stop offset="1" stop-color="#E6F0F5"/></linearGradient>
+<linearGradient id="rheostat-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B3D50"/><stop offset=".2" stop-color="#687C8F"/><stop offset=".52" stop-color="#354A5C"/><stop offset=".76" stop-color="#142D44"/><stop offset=".96" stop-color="#395567"/><stop offset="1" stop-color="#5B7484"/></linearGradient>
+<linearGradient id="rheostat-g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9BFCE"/><stop offset="0.333" stop-color="#E4EFF2"/><stop offset="0.667" stop-color="#FBFFFF"/><stop offset="1" stop-color="#BCCEDA"/></linearGradient>
+<linearGradient id="rheostat-g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#adc8d7"/><stop offset="0.5" stop-color="#9fbbcc"/><stop offset="1" stop-color="#8da6b4"/></linearGradient>
+<linearGradient id="rheostat-g7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#859caa"/><stop offset="0.5" stop-color="#738792"/><stop offset="1" stop-color="#5b6b75"/></linearGradient>
+<linearGradient id="rheostat-g8" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfdfe8"/><stop offset="0.5" stop-color="#c2d6e2"/><stop offset="1" stop-color="#b9d0dd"/></linearGradient>
+<linearGradient id="rheostat-g9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#708599"/><stop offset="0.333" stop-color="#DDECF4"/><stop offset="0.667" stop-color="#8AAABC"/><stop offset="1" stop-color="#31475E"/></linearGradient>
+<linearGradient id="rheostat-g10" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g11" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g12" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g13" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g14" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g15" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g16" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g17" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g18" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g19" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g20" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g21" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g22" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g23" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g24" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g25" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g26" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC7F33"/><stop offset="0.333" stop-color="#FFF7C4"/><stop offset="0.667" stop-color="#D69848"/><stop offset="1" stop-color="#98491A"/></linearGradient>
+<linearGradient id="rheostat-g27" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#718CA0"/><stop offset="0.5" stop-color="#364D64"/><stop offset="1" stop-color="#18374C"/></linearGradient>
+<linearGradient id="rheostat-g28" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#718CA0"/><stop offset="0.5" stop-color="#364D64"/><stop offset="1" stop-color="#18374C"/></linearGradient>
+<linearGradient id="rheostat-g29" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#455D6E"/><stop offset="0.5" stop-color="#F3FFFF"/><stop offset="1" stop-color="#83A1B5"/></linearGradient>
+<linearGradient id="rheostat-g30" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E354A"/><stop offset="0.5" stop-color="#425566"/><stop offset="1" stop-color="#1F3647"/></linearGradient>
+<linearGradient id="rheostat-g31" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD186"/><stop offset="0.5" stop-color="#FF951D"/><stop offset="1" stop-color="#F36716"/></linearGradient>
+<linearGradient id="rheostat-g32" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a4959"/><stop offset="0.125" stop-color="#596c81"/><stop offset="0.25" stop-color="#8694a3"/><stop offset="0.375" stop-color="#596c81"/><stop offset="0.5" stop-color="#4a5c70"/><stop offset="0.625" stop-color="#384655"/><stop offset="0.75" stop-color="#405062"/><stop offset="0.875" stop-color="#50647a"/><stop offset="1" stop-color="#445568"/></linearGradient>
+<linearGradient id="rheostat-g33" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#627487"/><stop offset="0.5" stop-color="#9ba7b3"/><stop offset="1" stop-color="#65778a"/></linearGradient>
+<linearGradient id="rheostat-g34" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a91f24"/><stop offset="0.125" stop-color="#e8353b"/><stop offset="0.25" stop-color="#ee6c71"/><stop offset="0.375" stop-color="#e8353b"/><stop offset="0.5" stop-color="#d5272d"/><stop offset="0.625" stop-color="#a21d22"/><stop offset="0.75" stop-color="#b92227"/><stop offset="0.875" stop-color="#e72a31"/><stop offset="1" stop-color="#c4242a"/></linearGradient>
+<linearGradient id="rheostat-g35" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e93f46"/><stop offset="0.5" stop-color="#f1868a"/><stop offset="1" stop-color="#ea444a"/></linearGradient>
+<linearGradient id="rheostat-g36" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a4959"/><stop offset="0.125" stop-color="#596c81"/><stop offset="0.25" stop-color="#8694a3"/><stop offset="0.375" stop-color="#596c81"/><stop offset="0.5" stop-color="#4a5c70"/><stop offset="0.625" stop-color="#384655"/><stop offset="0.75" stop-color="#405062"/><stop offset="0.875" stop-color="#50647a"/><stop offset="1" stop-color="#445568"/></linearGradient>
+<linearGradient id="rheostat-g37" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#627487"/><stop offset="0.5" stop-color="#9ba7b3"/><stop offset="1" stop-color="#65778a"/></linearGradient>
+<linearGradient id="rheostat-g38" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#121e27"/><stop offset="0.125" stop-color="#243440"/><stop offset="0.25" stop-color="#606b74"/><stop offset="0.375" stop-color="#243440"/><stop offset="0.5" stop-color="#172632"/><stop offset="0.625" stop-color="#121d26"/><stop offset="0.75" stop-color="#14212b"/><stop offset="0.875" stop-color="#192936"/><stop offset="1" stop-color="#15232e"/></linearGradient>
+<linearGradient id="rheostat-g39" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#303e4a"/><stop offset="0.5" stop-color="#7c858c"/><stop offset="1" stop-color="#35434e"/></linearGradient>
+</defs>
+<path d="M9.2 45.5L71.2 61L95.2 46.12L33.2 30.62Z" fill="#233949" opacity="0.25" filter="url(#rheostat-soft)"/>
+<path d="M7 44L69 59.5L93 44.62L31 29.12Z" fill="#233949" opacity="0.45" filter="url(#rheostat-contact)"/>
+<g transform="matrix(1 0.25 0 1 7 38.3)">
+<rect x="0" y="0" width="62" height="5.7" rx="1.45" fill="url(#rheostat-g6)" stroke="#7c929f" stroke-width="0.9279999999999999"/>
+<path d="M1.45 0.87H60.55" fill="none" stroke="#FFFFFF" stroke-width="1.131" opacity="0.5"/>
+</g>
+<g transform="matrix(1 -0.62 0 1 69 53.8)">
+<rect x="0" y="0" width="24" height="5.7" rx="1.45" fill="url(#rheostat-g7)" stroke="#5f6f79" stroke-width="0.9135"/>
+<path d="M0 1.45V4.25" fill="none" stroke="#c2d6e2" stroke-width="1.2325" opacity="0.78"/>
+</g>
+<g transform="matrix(1 0.25 1 -0.62 7 38.3)">
+<rect x="0" y="0" width="62" height="24" rx="1.45" fill="url(#rheostat-g8)" stroke="#b7cedc" stroke-width="0.986"/>
+<path d="M0 1.45Q0 0 1.45 0H60.55Q62 0 62 1.45V22.55" fill="none" stroke="#FFFFFF" stroke-width="1.2035" opacity="0.8"/>
+</g>
+<g transform="matrix(1 .25 1 -.62 7 38.3)">
+<rect x="2" y="1.9" width="58" height="20.2" rx="1.1" fill="none" stroke="#8fa8b6" stroke-width="0.65"/>
+<ellipse cx="3.4" cy="3.25" rx="1.08" ry="1.08" fill="#172F47"/>
+<ellipse cx="3.2487999999999997" cy="3.034" rx="0.8316000000000001" ry="0.8424" fill="url(#rheostat-g5)"/>
+<path d="M2.8384 2.6883999999999997L3.7239999999999998 3.4444" fill="none" stroke="#476580" stroke-width="0.53"/>
+<ellipse cx="3.4" cy="20.75" rx="1.08" ry="1.08" fill="#172F47"/>
+<ellipse cx="3.2487999999999997" cy="20.534" rx="0.8316000000000001" ry="0.8424" fill="url(#rheostat-g5)"/>
+<path d="M2.8384 20.1884L3.7239999999999998 20.9444" fill="none" stroke="#476580" stroke-width="0.53"/>
+<ellipse cx="58.6" cy="3.25" rx="1.08" ry="1.08" fill="#172F47"/>
+<ellipse cx="58.4488" cy="3.034" rx="0.8316000000000001" ry="0.8424" fill="url(#rheostat-g5)"/>
+<path d="M58.0384 2.6883999999999997L58.924 3.4444" fill="none" stroke="#476580" stroke-width="0.53"/>
+<ellipse cx="58.6" cy="20.75" rx="1.08" ry="1.08" fill="#172F47"/>
+<ellipse cx="58.4488" cy="20.534" rx="0.8316000000000001" ry="0.8424" fill="url(#rheostat-g5)"/>
+<path d="M58.0384 20.1884L58.924 20.9444" fill="none" stroke="#476580" stroke-width="0.53"/>
+</g>
+<path d="M8.1 42.7l60.9 15.225l23 -14.26" fill="none" stroke="#233949" stroke-width="1.83"/>
+<g transform="matrix(1 .25 0 1 26 29.3)">
+<rect x="0" y="-7.6" width="47.5" height="15.8" rx="5.8" fill="url(#rheostat-g9)" stroke="#233949" stroke-width="0.82"/>
+<path d="M4.6 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g10)" stroke-width="1.86"/>
+<path d="M6.88 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g11)" stroke-width="1.86"/>
+<path d="M9.16 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g12)" stroke-width="1.86"/>
+<path d="M11.44 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g13)" stroke-width="1.86"/>
+<path d="M13.72 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g14)" stroke-width="1.86"/>
+<path d="M16 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g15)" stroke-width="1.86"/>
+<path d="M18.28 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g16)" stroke-width="1.86"/>
+<path d="M20.56 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g17)" stroke-width="1.86"/>
+<path d="M22.84 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g18)" stroke-width="1.86"/>
+<path d="M25.12 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g19)" stroke-width="1.86"/>
+<path d="M27.4 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g20)" stroke-width="1.86"/>
+<path d="M29.68 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g21)" stroke-width="1.86"/>
+<path d="M31.96 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g22)" stroke-width="1.86"/>
+<path d="M34.24 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g23)" stroke-width="1.86"/>
+<path d="M36.52 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g24)" stroke-width="1.86"/>
+<path d="M38.8 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g25)" stroke-width="1.86"/>
+<path d="M41.08 -7.8q-3 7.8 0 15.9" fill="none" stroke="url(#rheostat-g26)" stroke-width="1.86"/>
+<rect x="-1" y="-14.5" width="4.4" height="23.7" rx="0.83" fill="url(#rheostat-g27)" stroke="#23364A" stroke-width="0.62"/>
+<ellipse cx="1.1" cy="-5.5" rx="1.18" ry="1.18" fill="#172F47"/>
+<ellipse cx="0.9348000000000001" cy="-5.736" rx="0.9086" ry="0.9204" fill="url(#rheostat-g5)"/>
+<path d="M0.48640000000000005 -6.1136L1.4540000000000002 -5.2876" fill="none" stroke="#476580" stroke-width="0.53"/>
+<rect x="44" y="-14.5" width="4.4" height="23.7" rx="0.83" fill="url(#rheostat-g28)" stroke="#23364A" stroke-width="0.62"/>
+<ellipse cx="46.1" cy="-5.5" rx="1.18" ry="1.18" fill="#172F47"/>
+<ellipse cx="45.9348" cy="-5.736" rx="0.9086" ry="0.9204" fill="url(#rheostat-g5)"/>
+<path d="M45.4864 -6.1136L46.454 -5.2876" fill="none" stroke="#476580" stroke-width="0.53"/>
+<rect x="0.2" y="-15.9" width="47.5" height="3.02" rx="0.85" fill="url(#rheostat-g29)" stroke="#4E6783" stroke-width="0.68"/>
+<rect x="19" y="-16.73" width="8.1" height="11.9" rx="0.82" fill="url(#rheostat-g30)" stroke="#233949" stroke-width="0.58"/>
+<rect x="16.8" y="-20.7" width="12.6" height="7.7" rx="1.37" fill="url(#rheostat-g31)" stroke="#7F3E1D" stroke-width="0.69"/>
+<path d="M19.5 -19.3v4.34" fill="none" stroke="#B84B0D" stroke-width="0.9"/>
+<path d="M22.9 -19.3v4.34" fill="none" stroke="#B84B0D" stroke-width="0.9"/>
+<path d="M26.3 -19.3v4.34" fill="none" stroke="#B84B0D" stroke-width="0.9"/>
+<path d="M20 -4.6H26.5L23.3 -.35Z" fill="#E64624"/>
+</g>
+<ellipse cx="18.87" cy="36.550000000000004" rx="5.625" ry="2.6999999999999997" fill="#112537" opacity="0.54" filter="url(#rheostat-contact)"/>
+<path d="M13.120000000000001 34.650000000000006H23.080000000000002V36.2A4.98 1.845 0 0 1 13.120000000000001 36.2Z" fill="url(#rheostat-g32)"/>
+<path d="M13.120000000000001 36.2A4.98 1.845 0 0 0 23.080000000000002 36.2" fill="none" stroke="#2c3743" stroke-width="0.68" opacity="0.88"/>
+<path d="M13.120000000000001 35.400000000000006A4.98 1.845 0 0 0 23.080000000000002 35.400000000000006" fill="none" stroke="#96a2af" stroke-width="0.43" opacity="0.58"/>
+<ellipse cx="18.1" cy="34.650000000000006" rx="4.98" ry="1.845" fill="url(#rheostat-g33)" stroke="#8f9caa" stroke-width="0.65"/>
+<path d="M13.120000000000001 34.650000000000006A4.98 1.845 0 0 0 23.080000000000002 34.650000000000006" fill="none" stroke="#e3e6ea" stroke-width="0.78" opacity="0.78"/>
+<path d="M13.600000000000001 29.200000000000006H22.6V34.900000000000006A4.5 1.8675 0 0 1 13.600000000000001 34.900000000000006Z" fill="url(#rheostat-g34)"/>
+<path d="M13.600000000000001 34.900000000000006A4.5 1.8675 0 0 0 22.6 34.900000000000006" fill="none" stroke="#7f171b" stroke-width="0.68" opacity="0.88"/>
+<path d="M13.600000000000001 34.10000000000001A4.5 1.8675 0 0 0 22.6 34.10000000000001" fill="none" stroke="#f17f83" stroke-width="0.43" opacity="0.58"/>
+<ellipse cx="18.1" cy="29.200000000000006" rx="4.5" ry="1.8675" fill="url(#rheostat-g35)" stroke="#f0777b" stroke-width="0.65"/>
+<path d="M13.600000000000001 29.200000000000006A4.5 1.8675 0 0 0 22.6 29.200000000000006" fill="none" stroke="#fbddde" stroke-width="0.78" opacity="0.78"/>
+<ellipse cx="18.1" cy="29.150000000000002" rx="2.88" ry="1.2600000000000002" fill="#101E29" stroke="#F1E6CE" stroke-width="0.54"/>
+<ellipse cx="18.1" cy="28.990000000000002" rx="1.305" ry="0.495" fill="#020A11"/>
+<ellipse cx="72.27" cy="50.050000000000004" rx="5.625" ry="2.6999999999999997" fill="#112537" opacity="0.54" filter="url(#rheostat-contact)"/>
+<path d="M66.52 48.150000000000006H76.48V49.7A4.98 1.845 0 0 1 66.52 49.7Z" fill="url(#rheostat-g36)"/>
+<path d="M66.52 49.7A4.98 1.845 0 0 0 76.48 49.7" fill="none" stroke="#2c3743" stroke-width="0.68" opacity="0.88"/>
+<path d="M66.52 48.900000000000006A4.98 1.845 0 0 0 76.48 48.900000000000006" fill="none" stroke="#96a2af" stroke-width="0.43" opacity="0.58"/>
+<ellipse cx="71.5" cy="48.150000000000006" rx="4.98" ry="1.845" fill="url(#rheostat-g37)" stroke="#8f9caa" stroke-width="0.65"/>
+<path d="M66.52 48.150000000000006A4.98 1.845 0 0 0 76.48 48.150000000000006" fill="none" stroke="#e3e6ea" stroke-width="0.78" opacity="0.78"/>
+<path d="M67.0 42.7H76.0V48.400000000000006A4.5 1.8675 0 0 1 67.0 48.400000000000006Z" fill="url(#rheostat-g38)"/>
+<path d="M67.0 48.400000000000006A4.5 1.8675 0 0 0 76.0 48.400000000000006" fill="none" stroke="#0e171e" stroke-width="0.68" opacity="0.88"/>
+<path d="M67.0 47.60000000000001A4.5 1.8675 0 0 0 76.0 47.60000000000001" fill="none" stroke="#757f86" stroke-width="0.43" opacity="0.58"/>
+<ellipse cx="71.5" cy="42.7" rx="4.5" ry="1.8675" fill="url(#rheostat-g39)" stroke="#6c767e" stroke-width="0.65"/>
+<path d="M67.0 42.7A4.5 1.8675 0 0 0 76.0 42.7" fill="none" stroke="#dadddf" stroke-width="0.78" opacity="0.78"/>
+<ellipse cx="71.5" cy="42.650000000000006" rx="2.88" ry="1.2600000000000002" fill="#101E29" stroke="#F1E6CE" stroke-width="0.54"/>
+<ellipse cx="71.5" cy="42.49" rx="1.305" ry="0.495" fill="#020A11"/>
+</svg>

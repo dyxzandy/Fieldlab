@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="ramp-soft" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.6"/></filter>
+<filter id="ramp-contact" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.85"/></filter>
+<linearGradient id="ramp-frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C6B83"/><stop offset="1" stop-color="#29455A"/></linearGradient>
+<linearGradient id="ramp-steel" x1="0.72" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#7792A4"/><stop offset="0.5" stop-color="#48677D"/><stop offset="1" stop-color="#2D465E"/></linearGradient>
+<linearGradient id="ramp-lane" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38556C"/><stop offset="0.5" stop-color="#607E91"/><stop offset="1" stop-color="#3B596E"/></linearGradient>
+<linearGradient id="ramp-rails" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFCC47"/><stop offset="0.5" stop-color="#FFED8D"/><stop offset="1" stop-color="#FFB729"/></linearGradient>
+</defs>
+<path d="M8 45L73 61L96 47L39 33Z" fill="#222F47" opacity="0.24" filter="url(#ramp-soft)"/>
+<path d="M8 44L72 60L93 46L32 33Z" fill="#1D3549" opacity="0.4" filter="url(#ramp-contact)"/>
+<path d="M28 32V10 M29 32L71 42 M29 31L40 19 M51 37L47 22" fill="none" stroke="#132B42" stroke-width="3.6"/>
+<path d="M8 44L29 32 M32 49.5L52 37.5" fill="none" stroke="#1F384E" stroke-width="3.6"/>
+<path d="M8 43L29 31 M32 48.5L52 36.5" fill="none" stroke="#577189" stroke-width="1.7"/>
+<path d="M7 43L7 20L63 55L7 43M10 42L21.5 30L30 48Z M30 48L36 39L42 50" fill="none" stroke="#19364E" stroke-width="4.6"/>
+<path d="M6.5 42L6.5 20L62.5 54L6.5 42M9.5 41L21 29L29.5 47Z M29.5 47L35.5 38L41.5 49" fill="none" stroke="url(#ramp-frame)" stroke-width="3.7"/>
+<ellipse cx="6.5" cy="42" rx="0.94" ry="1.05" fill="#ABBCC5" stroke="#152B3B" stroke-width="0.38"/>
+<ellipse cx="29.5" cy="47" rx="0.94" ry="1.05" fill="#ABBCC5" stroke="#152B3B" stroke-width="0.38"/>
+<ellipse cx="42" cy="50" rx="0.94" ry="1.05" fill="#ABBCC5" stroke="#152B3B" stroke-width="0.38"/>
+<path d="M5.2 22V42 M10 39.6L20 29.7 M9 41L27.8 45.2" fill="none" stroke="#7D9AAC" stroke-width="0.6"/>
+<path d="M4.7 16.3L27.4 4.3L95 46V48.1L72.1 60.5Q71 61 70.1 60.2L4.6 20.4Z" fill="#182D43"/>
+<path d="M4.7 16.7L26.6 4.1Q27.6 3.6 28.6 4.2L95 46L72 58.2Z" fill="url(#ramp-steel)"/>
+<path d="M8.1 16.2L26 6.3L91.5 46.6L73.2 56.3Z" fill="url(#ramp-lane)"/>
+<path d="M10.1 16.3L73.2 55.3 M26.1 7.3L89 46.3" fill="none" stroke="#233F56" stroke-width="0.73" opacity="0.8"/>
+<g transform="matrix(1 .611 1 -.554 7.15 16.3)">
+<path d="M19 5l4 4l-4 4" fill="none" stroke="#C4D7E1" stroke-width="2.3" opacity="0.77"/>
+<path d="M31 5l4 4l-4 4" fill="none" stroke="#C4D7E1" stroke-width="2.3" opacity="0.77"/>
+<path d="M43 5l4 4l-4 4" fill="none" stroke="#C4D7E1" stroke-width="2.3" opacity="0.77"/>
+</g>
+<path d="M4.7 16.7L7.6 15.1L75.2 56.6L72 58.3Z M23.8 5.8L26.6 4.1Q27.5 3.6 28.6 4.2L95 46L92.1 47.5Z" fill="url(#ramp-rails)"/>
+<path d="M4.7 16.7L72 58.3V60L4.7 18.9Z" fill="#E48F0D"/>
+<path d="M5.2 16.4L72 57.7 M27.2 4.2L94.3 46.1" fill="none" stroke="#FFF3BC" stroke-width="0.7"/>
+<path d="M72 58.3L95 46V48.1L72 60.6Z" fill="#60798F"/>
+<path d="M72 58.4L94.9 46.1" fill="none" stroke="#BCCFD8" stroke-width="0.72"/>
+</svg>

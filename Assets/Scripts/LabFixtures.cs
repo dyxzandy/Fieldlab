@@ -1,0 +1,189 @@
+using UnityEngine;
+
+namespace Fieldlab
+{
+    public static partial class LabArt
+    {
+        static void Fixture(Builder b, Part p, Transform parent)
+        {
+            float l = p.Length, w = p.Width, h = p.Height;
+            float x = l * .5f, z = w * .5f;
+            switch (p.kind)
+            {
+                case Kind.Platform:
+                    b.Box((h - .012f) * Y, V(l,.024f,w), Sky, .009f,.002f);
+                    b.Box((h - .027f) * Y, V(l - .008f,.006f,w - .008f), Navy,.006f,.001f);
+                    foreach (int s in Sides)
+                    foreach (int t in Sides)
+                    {
+                        var corner = V(s * (x - .022f), 0, t * (z - .022f));
+                        b.Disk(corner + .025f * Y, .014f,.044f, Steel,.0015f,16);
+                        b.Disk(corner + .004f * Y, .017f,.008f, Rubber,.001f,16);
+                        b.Dot(corner + (h + .0002f) * Y, Y,.005f, Slate);
+                    }
+                    break;
+                case Kind.Wall:
+                    b.Box(.5f * h * Y, V(l,h,w), Navy,.005f,.003f);
+                    b.Box((h - .016f) * Y, V(l + .0005f,.017f,w + .0005f), Amber,.005f,.001f);
+                    foreach (int s in Sides)
+                    {
+                        Vector3 outer = (z + .0003f) * s * Z;
+                        for (float u = -x + .025f; u < x - .02f; u += .046f)
+                            b.Line(outer + V(u - .008f,.125f,0), outer + V(u + .008f,.143f,0),
+                                .012f, s * Z, Navy);
+                        b.Box(V(s * (x - .011f), .014f, 0), V(.022f,.028f,w + .001f), Nickel,.003f,.001f);
+                    }
+                    break;
+                case Kind.Bumper:
+                    b.Box(.5f * h * Y, V(l,h,w), Red,.015f,.006f);
+                    b.Box(.014f * Y, V(l + .0005f,.009f,w + .0005f), 0xA32445,.014f,.001f);
+                    foreach (int s in Sides)
+                    {
+                        Vector3 face = (z + .0004f) * s * Z;
+                        for (float d = -x + .034f; d < x - .020f; d += .028f)
+                            b.Line(face + V(d - .009f,.026f,0), face + V(d + .009f,.059f,0), .008f, s * Z, 0xFFC4BB);
+                    }
+                    break;
+                case Kind.Post:
+                    b.Disk(.5f * h * Y, .030f,h, Amber,.003f,28);
+                    foreach (int s in Sides)
+                    {
+                        float y = h * .5f + s * (h * .5f - .011f);
+                        b.Disk(y * Y, .0325f,.022f, Navy,.002f,28);
+                        b.Disk((y - .016f * s) * Y, .0303f,.005f, Nickel,.0009f,28);
+                        b.Dot(V(0,h * .5f,.0305f * s), s * Z, .009f, Navy,16);
+                    }
+                    b.Dot((h + .0002f) * Y,Y,.021f, Steel,24);
+                    break;
+                case Kind.Steps:
+                    for (int j = 0; j < 4; ++j)
+                    {
+                        float height = h * (4 - j) * .25f;
+                        var basePoint = X * ((j - 1.5f) * .25f * l);
+                        b.Box(basePoint + Y * (.5f * height), V(.25f*l,height,w), j % 2 == 0 ? Slate : 0x59788E,
+                            .002f,.001f);
+                        b.Box(basePoint + Y * (height - .0025f), V(.25f*l,.0055f,w + .0005f),
+                            Sky,.002f,.0005f);
+                        var edge = basePoint + V(.125f * l - .008f, height + .0005f,0);
+                        b.Line(edge - (z - .004f) * Z, edge + (z - .004f) * Z, .008f,Y, Amber);
+                        foreach (int s in Sides)
+                            b.Label((4-j).ToString(), basePoint + V(0,height - .026f,s * (z + .0004f)),
+                                -s * X,Y,.017f,White);
+                    }
+                    break;
+                case Kind.Wedge:
+                    b.Prism(new[] { -x * X, h * Y, x * X }, w, Amber);
+                    foreach (int s in Sides)
+                    {
+                        var at = V(0,h * .34f,(z + .00035f) * s);
+                        b.Dot(at,s * Z,.017f, Navy,24);
+                        b.Dot(at + .00025f * s * Z,s * Z,.010f, Steel,20);
+                        b.Dot(at + .0005f * s * Z,s * Z,.0045f, Dark,8);
+                    }
+                    break;
+                case Kind.Trampoline:
+                    b.Box(.009f * Y, V(l,.018f,w), Navy,.019f,.003f);
+                    b.Box(.026f * Y, V(l,.023f,w), 0x17A67B,.018f,.003f);
+                    b.Box((h - .001f) * Y,V(l - .035f,.002f,w - .035f), 0x4ADD8E,.015f,.0008f);
+                    b.Dot((h + .00025f) * Y,Y,.045f, 0xE0FFE7,30);
+                    b.Dot((h + .0005f) * Y,Y,.039f, 0x4ADD8E,30);
+                    b.Dot((h + .0007f) * Y,Y,.009f, 0xE0FFE7,20);
+                    foreach (int s in Sides)
+                    for (float u = -x + .028f; u < x - .022f; u += .026f)
+                    {
+                        var a = V(u,h - .00015f, s * (z - .014f));
+                        b.Line(a, a + s * .009f * Z,.0035f,Y,Navy);
+                    }
+                    break;
+                case Kind.Conveyor:
+                    b.Box(h * .5f * Y,V(l - .024f,h,w), Rubber,.006f,.005f);
+                    foreach (int s in Sides)
+                    {
+                        var a = V((x - .016f) * s,h * .5f,0);
+                        b.Disk(a,.016f,w, Amber,.0015f,24,true);
+                        foreach (int t in Sides)
+                            b.Dot(a + (z + .0005f) * t * Z,t * Z,.007f, Slate,16);
+                        b.Box(V(0,.012f,(z - .004f) * s), V(l - .06f,.02f,.009f), Teal,.003f,.001f);
+                    }
+                    var stripe = new Builder();
+                    int count = Mathf.Max(1, Mathf.FloorToInt((l - .062f) / BeltPitch));
+                    float sign = p.speed < 0 ? -1 : 1;
+                    for (int i = 0; i < count; ++i)
+                    {
+                        var mid = V((i - (count - 1) * .5f) * BeltPitch,h + .0003f,0);
+                        foreach (int s in Sides)
+                        {
+                            stripe.Line(mid - sign * .012f * X + .035f * s * Z,mid + sign * .012f * X,.008f,Y,Mint);
+                            stripe.Line(mid + .066f * s * Z,mid + .098f * s * Z,.005f,Y,Slate);
+                        }
+                    }
+                    stripe.Bake(parent,"Belt marks",cast:false);
+                    break;
+                case Kind.Ice:
+                case Kind.Sand:
+                    Coating(b,p);
+                    break;
+                case Kind.Anchor:
+                    b.Box(.013f * Y,V(l,.026f,w), 0x2765DE,.008f,.002f);
+                    b.Disk(.029f * Y, .019f,.012f, Navy,.002f);
+                    b.Coil(.058f * Y,.026f,.006f, Chrome);
+                    foreach (int s in Sides)
+                    foreach (int t in Sides)
+                        b.Dot(V(.024f * s,.0264f,.024f * t),Y,.004f,Steel);
+                    break;
+                case Kind.Gate:
+                    // The red centerline is a visual sensor reference, with no collision surface.
+                    foreach (int s in Sides)
+                    {
+                        var bottom = Z * s * (z - .011f);
+                        b.Box(bottom + h * .5f * Y,V(l,h,.022f), Navy,.004f,.003f);
+                        b.Box(bottom + .014f * Y,V(l + .001f,.028f,.024f), Nickel,.003f,.001f);
+                        b.Box(bottom + (h - .016f) * Y,V(l + .001f,.022f,.023f), Teal,.003f,.001f);
+                        b.Disk(bottom + .052f * Y,.013f,.026f, Steel,.001f,18,true);
+                        b.Disk(bottom + .052f * Y,.009f,.028f, new Finish(Red,.4f,0,160),.001f,16,true);
+                        b.Dot(bottom + (h + .0004f)*Y,Y,.006f, new Finish(Mint,.38f,0,140));
+                    }
+                    b.Disk(.052f * Y,.0018f,w - .04f,new Finish(0xFF3142,.25f,0,224),.0005f,8,true);
+                    break;
+            }
+        }
+
+        static void Coating(Builder b, Part p)
+        {
+            float l = p.Length, w = p.Width, h = p.Height;
+            bool ice = p.kind == Kind.Ice;
+            b.Box(.5f * h * Y,V(l,h,w), ice ? 0x58B7D7 : 0xBE8141,.010f,.0008f);
+            b.Box((h - .00035f) * Y,V(l - .008f,.001f,w - .008f), ice
+                ? new Finish(0xA9E9FF,.66f) : new Finish(0xE9BD71,.12f),.008f,.00025f);
+            if (ice)
+            {
+                for (float x = -.5f * l + .056f; x < .5f * l - .05f; x += .11f)
+                {
+                    var c = V(x, h + .0004f, 0);
+                    var d = V(.036f, 0, -.078f);
+                    b.Line(c - d,c + d,.013f,Y,0xDEF9FF);
+                    b.Line(c - d + .019f * X,c + d + .019f * X,.005f,Y,0xD4FAFF);
+                }
+            }
+            else
+            {
+                // Local deterministic flecks avoid modifying Unity's simulation RNG.
+                var rng = new System.Random(240);
+                for (int j = 0; j < l * 245; ++j)
+                {
+                    var c = V(((float)rng.NextDouble() - .5f) * (l - .032f), h + .0004f,
+                        ((float)rng.NextDouble() - .5f) * (w - .032f));
+                    b.Dot(c,Y,.0015f + .002f * (float)rng.NextDouble(), j % 3 == 0 ? 0xFFF0C1 : 0xC9964A,5);
+                }
+            }
+        }
+
+        const float BeltPitch = .06f;
+        public static void Belt(Transform art, float distance)
+        {
+            var stripe = art.Find("Belt marks");
+            if (stripe != null)
+                stripe.localPosition = X * (Mathf.Repeat(distance + BeltPitch * .5f, BeltPitch) - BeltPitch * .5f);
+        }
+    }
+}

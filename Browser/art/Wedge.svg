@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="wedge-soft" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.45"/></filter>
+<filter id="wedge-contact" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.86"/></filter>
+<linearGradient id="wedge-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#667E91"/><stop offset=".06" stop-color="#B3C4CC"/><stop offset=".20" stop-color="#F6FFFE"/><stop offset=".32" stop-color="#D9E5E9"/><stop offset=".54" stop-color="#A3B6C2"/><stop offset=".68" stop-color="#768D9F"/><stop offset=".78" stop-color="#607A8E"/><stop offset=".91" stop-color="#97AFBD"/><stop offset=".98" stop-color="#BCCBD2"/><stop offset="1" stop-color="#6A7B89"/></linearGradient>
+<linearGradient id="wedge-bright" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#849BA8"/><stop offset=".05" stop-color="#CBDFE7"/><stop offset=".18" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#F0F7F9"/><stop offset=".55" stop-color="#CED4DD"/><stop offset=".77" stop-color="#8FA6B6"/><stop offset=".90" stop-color="#C2D7E2"/><stop offset="1" stop-color="#E6F0F5"/></linearGradient>
+<linearGradient id="wedge-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B3D50"/><stop offset=".2" stop-color="#687C8F"/><stop offset=".52" stop-color="#354A5C"/><stop offset=".76" stop-color="#142D44"/><stop offset=".96" stop-color="#395567"/><stop offset="1" stop-color="#5B7484"/></linearGradient>
+<linearGradient id="wedge-g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9BFCE"/><stop offset="0.333" stop-color="#E4EFF2"/><stop offset="0.667" stop-color="#FBFFFF"/><stop offset="1" stop-color="#BCCEDA"/></linearGradient>
+<linearGradient id="wedge-g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD26D"/><stop offset="1" stop-color="#F6A414"/></linearGradient>
+<linearGradient id="wedge-g7" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE784"/><stop offset="0.5" stop-color="#FFBE28"/><stop offset="1" stop-color="#E4900D"/></linearGradient>
+<linearGradient id="wedge-g8" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFCB3E"/><stop offset="0.5" stop-color="#FFAC15"/><stop offset="1" stop-color="#E9860A"/></linearGradient>
+</defs>
+<path d="M8 42L68 61L95 45L35 27Z" fill="#233949" opacity="0.29" filter="url(#wedge-soft)"/>
+<path d="M9 43L68 60L93 45L35 27Z" fill="#233949" opacity="0.41" filter="url(#wedge-contact)"/>
+<path d="M8 43L33 28L62.2 6.5L37.2 21.5Z" fill="url(#wedge-g6)" stroke="#EB980B" stroke-width="1.16"/>
+<path d="M37 21L62 6Q62.7 5.54 63.9 6.72L93 43.2L68 58.2Z" fill="url(#wedge-g7)" stroke="#FFCB42" stroke-width="0.86"/>
+<path d="M8 43L36.7 21.6Q37.8 20.6 39 22.4L68 58.2V60.2L8 45Z" fill="url(#wedge-g8)" stroke="#C67B00" stroke-width="0.74"/>
+<path d="M14 43L37.3 25.8L61.4 55.3Z" fill="none" stroke="#E78B02" stroke-width="1"/>
+<path d="M8 43L37.5 21.5L68 58.2" fill="none" stroke="#FFF7C2" stroke-width="1"/>
+<path d="M8 44L67.8 59.2L93.1 44.1" fill="none" stroke="#233949" stroke-width="2.6"/>
+<path d="M38.6 22.1L63 7.52" fill="none" stroke="#233949" stroke-width="2.5"/>
+<ellipse cx="37" cy="39" rx="6.2" ry="6.7" fill="url(#wedge-dark)" stroke="#FFE778" stroke-width="0.96"/>
+<ellipse cx="37" cy="39" rx="4.35" ry="4.68" fill="url(#wedge-g5)"/>
+<ellipse cx="37" cy="39" rx="2.5" ry="2.8" fill="#233949"/>
+</svg>

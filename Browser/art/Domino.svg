@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="domino-soft" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.45"/></filter>
+<filter id="domino-contact" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.86"/></filter>
+<linearGradient id="domino-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#667E91"/><stop offset=".06" stop-color="#B3C4CC"/><stop offset=".20" stop-color="#F6FFFE"/><stop offset=".32" stop-color="#D9E5E9"/><stop offset=".54" stop-color="#A3B6C2"/><stop offset=".68" stop-color="#768D9F"/><stop offset=".78" stop-color="#607A8E"/><stop offset=".91" stop-color="#97AFBD"/><stop offset=".98" stop-color="#BCCBD2"/><stop offset="1" stop-color="#6A7B89"/></linearGradient>
+<linearGradient id="domino-bright" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#849BA8"/><stop offset=".05" stop-color="#CBDFE7"/><stop offset=".18" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#F0F7F9"/><stop offset=".55" stop-color="#CED4DD"/><stop offset=".77" stop-color="#8FA6B6"/><stop offset=".90" stop-color="#C2D7E2"/><stop offset="1" stop-color="#E6F0F5"/></linearGradient>
+<linearGradient id="domino-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B3D50"/><stop offset=".2" stop-color="#687C8F"/><stop offset=".52" stop-color="#354A5C"/><stop offset=".76" stop-color="#142D44"/><stop offset=".96" stop-color="#395567"/><stop offset="1" stop-color="#5B7484"/></linearGradient>
+<linearGradient id="domino-g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9BFCE"/><stop offset="0.333" stop-color="#E4EFF2"/><stop offset="0.667" stop-color="#FBFFFF"/><stop offset="1" stop-color="#BCCEDA"/></linearGradient>
+<linearGradient id="domino-g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#354958"/><stop offset="0.5" stop-color="#223746"/><stop offset="1" stop-color="#1e303e"/></linearGradient>
+<linearGradient id="domino-g7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2e3a"/><stop offset="0.5" stop-color="#182732"/><stop offset="1" stop-color="#131f28"/></linearGradient>
+<linearGradient id="domino-g8" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#88949d"/><stop offset="0.5" stop-color="#697883"/><stop offset="1" stop-color="#51636f"/></linearGradient>
+</defs>
+<ellipse cx="53" cy="58.5" rx="22.148" ry="5.3" fill="#132C4A" opacity="0.21" filter="url(#domino-soft)"/>
+<ellipse cx="50" cy="57.5" rx="18.816" ry="3.7099999999999995" fill="#12243A" opacity="0.4" filter="url(#domino-contact)"/>
+<g transform="matrix(1 0.221 0 1 35 10.5)">
+<rect x="0" y="0" width="23.3" height="44" rx="1.75" fill="url(#domino-g6)" stroke="#1a2b37" stroke-width="1.12"/>
+<path d="M1.75 1.05H21.55" fill="none" stroke="#FFFFFF" stroke-width="1.365" opacity="0.5"/>
+</g>
+<g transform="matrix(1 -0.55 0 1 58.3 15.649)">
+<rect x="0" y="0" width="8.4" height="44" rx="1.75" fill="url(#domino-g7)" stroke="#14202a" stroke-width="1.1025"/>
+<path d="M0 1.75V42.25" fill="none" stroke="#697883" stroke-width="1.4875" opacity="0.78"/>
+</g>
+<g transform="matrix(1 0.221 1 -0.55 35 10.5)">
+<rect x="0" y="0" width="23.3" height="8.4" rx="1.75" fill="url(#domino-g8)" stroke="#4d5f6c" stroke-width="1.1900000000000002"/>
+<path d="M0 1.75Q0 0 1.75 0H21.55Q23.3 0 23.3 1.75V6.65" fill="none" stroke="#FFFFFF" stroke-width="1.4525" opacity="0.8"/>
+</g>
+<g transform="matrix(1 .221 0 1 35 10.5)">
+<rect x="1.3" y="1.4" width="20.7" height="41.1" rx="1.2" fill="none" stroke="#7893A9" stroke-width="0.52"/>
+<path d="M2.5 22H20.8" fill="none" stroke="#020F1F" stroke-width="1.5"/>
+<path d="M2.5 22.8H20.8" fill="none" stroke="#A3ADBD" stroke-width="0.72"/>
+<ellipse cx="6.2" cy="6.6" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="6.2" cy="7.1" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="17.1" cy="6.6" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="17.1" cy="7.1" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="11.6" cy="11.8" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="11.6" cy="12.3" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="6.2" cy="17" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="6.2" cy="17.5" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="17.1" cy="17" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="17.1" cy="17.5" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="6.2" cy="28.1" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="6.2" cy="28.6" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="11.6" cy="32.6" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="11.6" cy="33.1" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+<ellipse cx="17.1" cy="37.1" rx="2.4" ry="2.6" fill="#132233"/>
+<ellipse cx="17.1" cy="37.6" rx="2.12" ry="2.15" fill="#FFFAE6"/>
+</g>
+</svg>

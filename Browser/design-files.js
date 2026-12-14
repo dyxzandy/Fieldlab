@@ -1,0 +1,95 @@
+// Portable v1 designs use Unity's coordinate system, enum order and SI units.
+// Keep this contract in sync with DesignFiles.cs. Only design inputs travel.
+import {make,layout,moving,link} from './model.js';
+import {solve} from './circuit.js';
+const mechanics='Cart Block Mass Ramp Mat Ball Marble Cylinder Puck Domino Plank Crate Wheel Cone Hoop Beam Platform Wall Bumper Post Steps Wedge Trampoline Conveyor Ice Sand Anchor Spring Rope Rod Hinge Gate'.split(' ');
+const devices='Battery Resistor Rheostat Ammeter Voltmeter Switch Lamp'.split(' ');
+const limits={
+  x:[-3,3],z:[-3,3],mass:[0,10],angle:[0,80],length:[0,6],mu:[0,1],speed:[-4,4],force:[-10,10],tilt:[-180,180],roll:[-180,180],
+  lift:[0,1.501],scale:[.5,1.6],upSpeed:[-4,4],sideSpeed:[-4,4],upForce:[-10,10],sideForce:[-10,10],spinX:[-1080,1080],spinY:[-1080,1080],
+  spinZ:[-1080,1080],gravityScale:[0,2],drag:[0,5],bounce:[-1,1],stiffness:[0,120],damping:[0,6],locks:[0,63],yaw:[0,360],a:[0,1e6],b:[0,1e6],mount:[0,1e6]
+};
+const environment={gravity:[0,20],gravityX:[-15,15],gravityZ:[-15,15],friction:[0,1],bounce:[0,1]};
+const copy=(p,keys)=>Object.fromEntries(keys.map(k=>[k,p[k]]));
+const fields=['id','free','locked',...Object.keys(limits)];
+const dFields=['id','x','z','yaw','value','closed'];
+const valid=ok=>{if(!ok)throw Error('Invalid or unsupported Fieldlab design.')};
+const integer=(x,min=0,max=1e6)=>Number.isInteger(x)&&x>=min&&x<=max;
+const bool=v=>typeof v==='boolean';
+function check(p,ranges){
+  for(const [k,[min,max]] of Object.entries(ranges))
+    valid(Number.isFinite(p[k])&&p[k]>=min&&p[k]<=max)
+}
+function mirror(p){
+  for(const k of ['z','roll','sideSpeed','sideForce','spinX','spinY'])p[k]=-p[k];
+  p.yaw=(360-Math.round(p.yaw)%360)%360;
+  return p
+}
+export function encodeDesign(data,electric){
+  const file={format:'Fieldlab',version:1,workspace:electric?'circuits':'mechanics'};
+  const lesson=data.lesson;
+  if(electric)file.circuit={lesson,
+    parts:data.parts.map(p=>({...copy(p,dFields),kind:devices.indexOf(p.kind)})),
+    wires:data.wires.map(w=>({a:w.a,b:w.b}))};
+  else file.mechanics={lesson,schemaVersion:2,...data.settings,gravityZ:-data.settings.gravityZ,
+    parts:data.parts.map(p=>mirror({...copy(p,fields),kind:mechanics.indexOf(p.kind)}))};
+  return JSON.stringify(file,null,2)
+}
+export function decodeDesign(text){
+  valid(typeof text==='string'&&text.length<=1048576);
+  // Read only our data block. Never render or execute content from an imported drawing.
+  const embedded=text.match(/<metadata id="fieldlab">([^<]*)<\/metadata>/);
+  if(embedded)text=embedded[1];
+  const file=JSON.parse(text.replace(/^\uFEFF/,''));
+  valid(file?.format==='Fieldlab'&&file.version===1&&['mechanics','circuits'].includes(file.workspace));
+  const electric=file.workspace==='circuits';
+  const input=electric?file.circuit:file.mechanics;
+  valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?40:80)&&integer(input.lesson,0,electric?4:12));
+  const ids=new Set(),lesson=input.lesson;
+  for(const p of input.parts){
+    valid(p&&integer(p.id,1)&&!ids.has(p.id)&&integer(p.kind,0,electric?6:31));
+    ids.add(p.id)
+  }
+  if(electric){
+    const parts=input.parts.map(p=>{
+      const kind=devices[p.kind];
+      valid(bool(p.closed)&&integer(p.yaw,0,359)&&p.yaw%90===0);
+      check(p,{x:[-.8,.8],z:[-.43,.43],value:[0,1000]});
+      valid(Math.abs(p.x)+(p.yaw%180?.075:.135)<=.801&&Math.abs(p.z)+(p.yaw%180?.135:.075)<=.431);
+      if(['Battery','Resistor','Lamp','Rheostat'].includes(kind))
+        valid(p.value>=1&&p.value<=(kind==='Battery'?12:kind==='Rheostat'?500:1000));
+      return {...copy(p,dFields),kind}
+    });
+    const seen=new Set();
+    valid(Array.isArray(input.wires)&&input.wires.length<=240);
+    const wires=input.wires.map(({a,b})=>{
+      const pair=[a,b].sort((x,y)=>x-y).join('/');
+      valid([a,b].every(k=>integer(k,2,2000001)&&ids.has(Math.floor(k/2)))&&a!==b&&!seen.has(pair));
+      seen.add(pair);return {a,b}
+    });
+    const c={lesson,parts,wires};solve(c);
+    return {electric,data:c}
+  }
+  check(input,environment);valid(bool(input.rails));
+  const settings=copy(input,[...Object.keys(environment),'rails']);settings.gravityZ*=-1;
+  const parts=input.parts.map(p=>{
+    check(p,limits);valid(['yaw','locks','a','b','mount'].every(k=>integer(p[k]))&&bool(p.free)&&bool(p.locked));
+    const q=Object.assign(make(mechanics[p.kind],p.id),mirror(copy(p,fields)));
+    if(moving(q))valid(q.mass>0);
+    if(!link(q)&&!['Ramp','Mat','Platform','Wall','Bumper','Steps','Wedge','Trampoline','Conveyor','Ice','Sand'].includes(q.kind))q.length=make(q.kind,q.id).length;
+    q._laid=true;return q
+  });
+  const find=id=>parts.find(q=>q.id===id);
+  for(const p of parts){
+    if(p.mount)valid(p.kind==='Mass'&&['Cart','Block'].includes(find(p.mount)?.kind));
+    if(link(p))valid(p.length>0&&p.a!==p.b&&[p.a,p.b].every(id=>find(id)&&!link(find(id))&&find(id).kind!=='Gate'))
+  }
+  layout(parts);
+  return {electric,data:{parts,settings,lesson,selected:parts[0]?.id??null,sensor:parts.find(moving)?.id??null}}
+}
+
+export function editableDiagram(svg,text){
+  // All design fields are typed numbers, booleans or fixed workspace names.
+  const safe=text.replaceAll('&','\\u0026').replaceAll('<','\\u003c').replaceAll('>','\\u003e');
+  return svg.replace('</svg>','<metadata id="fieldlab">'+safe+'</metadata></svg>')
+}

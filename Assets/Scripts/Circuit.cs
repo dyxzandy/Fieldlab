@@ -1,0 +1,357 @@
+using System;
+using System.Collections.Generic;
+
+namespace Fieldlab
+{
+    public enum DeviceKind { Battery, Resistor, Rheostat, Ammeter, Voltmeter, Switch, Lamp }
+
+    [Serializable]
+    public sealed class Device
+    {
+        public int id, yaw;
+        public DeviceKind kind;
+        public float x, z, value;
+        public bool closed;
+        [NonSerialized] public double voltage, current, power;
+        [NonSerialized] public bool floating;
+        public string Title => kind.ToString() + " " + id.ToString("00");
+        public bool Load => kind == DeviceKind.Resistor || kind == DeviceKind.Rheostat || kind == DeviceKind.Lamp;
+        public float HalfX => yaw % 180 == 0 ? .135f : .075f;
+        public float HalfZ => yaw % 180 == 0 ? .075f : .135f;
+
+        public Device() { }
+        public Device(int id, DeviceKind kind, float x = 0, float z = 0, int yaw = 0)
+        {
+            this.id = id;
+            this.kind = kind;
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+            switch (kind)
+            {
+                case DeviceKind.Battery: value = 6; break;
+                case DeviceKind.Resistor: value = 100; break;
+                case DeviceKind.Rheostat: value = 50; break;
+                case DeviceKind.Lamp: value = 60; break;
+            }
+        }
+    }
+
+    [Serializable]
+    public sealed class Lead
+    {
+        // The red terminal is 2 * device ID. The black terminal is 2 * ID + 1.
+        public int a, b;
+    }
+
+    /// <summary>
+    /// Steady-state DC. Leads share a node, meters are ideal, and lamps use a
+    /// fixed resistance. A positive battery current means power is delivered.
+    /// </summary>
+    [Serializable]
+    public sealed class Circuit
+    {
+        public List<Device> parts = new List<Device>();
+        public List<Lead> wires = new List<Lead>();
+        public int lesson;
+        [NonSerialized] public bool fault;
+        [NonSerialized] public string status;
+        public static readonly string[] Names = {
+            "Ohm’s law", "Series circuit", "Parallel circuit", "Lamp dimmer", "Blank circuit"
+        };
+
+        public static Circuit Preset(int lesson)
+        {
+            var c = new Circuit { lesson = lesson };
+            if (lesson >= 0 && lesson < 4)
+            {
+                bool pair = lesson == 1 || lesson == 3, parallel = lesson == 2, dimmer = lesson == 3;
+                float x = pair ? .012f : .045f, z = parallel ? -.205f : -.115f;
+                c.parts.Add(new Device(1, DeviceKind.Battery, -.545f, z, 90));
+                c.parts.Add(new Device(2, dimmer ? DeviceKind.Rheostat : DeviceKind.Resistor, x, .245f));
+                c.parts.Add(new Device(3, DeviceKind.Ammeter, .50f, z - .108f, 180));
+                c.parts.Add(new Device(4, DeviceKind.Voltmeter, dimmer ? .35f : x, parallel ? -.166f : .015f));
+                c.parts.Add(new Device(5, DeviceKind.Switch, -.315f, .245f) { closed = true });
+                if (lesson != 0)
+                {
+                    var p = new Device(6, dimmer ? DeviceKind.Lamp : DeviceKind.Resistor,
+                        parallel ? x : .35f, parallel ? .04f : .245f);
+                    if (!dimmer) p.value = 200;
+                    c.parts.Add(p);
+                }
+                void Join(int a, int b) => c.wires.Add(new Lead { a = a, b = b });
+                Join(2, 10);
+                Join(11, 4);
+                if (pair) Join(5, 12);
+                if (parallel) { Join(4, 12); Join(5, 13); }
+                Join(lesson == 0 ? 5 : 13, 6);
+                Join(7, 3);
+                int measured = dimmer || parallel ? 12 : 4;
+                Join(measured, 8);
+                Join(measured + 1, 9);
+            }
+            c.Solve();
+            return c;
+        }
+
+        public Device Find(int id) => parts.Find(p => p.id == id);
+
+        public Device Add(DeviceKind kind)
+        {
+            int id = 1;
+            foreach (var other in parts) id = Math.Max(id, other.id + 1);
+            var p = new Device(id, kind);
+            foreach (float gap in new[] { .035f, .004f })
+            foreach (int yaw in new[] { 0, 90 })
+            {
+                p.yaw = yaw;
+                if (!Place(p, gap)) continue;
+                parts.Add(p);
+                Solve();
+                return p;
+            }
+            return null;
+        }
+
+        // Look for an empty area at the centre or beside any existing piece.
+        bool Place(Device p, float gap)
+        {
+            float mx = .785f - p.HalfX, mz = .415f - p.HalfZ;
+            var xs = new List<float> { 0, -mx, mx };
+            var zs = new List<float> { 0, -mz, mz };
+            foreach (var q in parts)
+            {
+                float dx = p.HalfX + q.HalfX + gap, dz = p.HalfZ + q.HalfZ + gap;
+                xs.Add(q.x - dx); xs.Add(q.x + dx);
+                zs.Add(q.z - dz); zs.Add(q.z + dz);
+            }
+            float best = float.PositiveInfinity;
+            foreach (float x in xs)
+            foreach (float z in zs)
+            {
+                float score = x*x + z*z;
+                if (Math.Abs(x) > mx + 1e-6 || Math.Abs(z) > mz + 1e-6 || score >= best) continue;
+                bool clear = true;
+                foreach (var q in parts)
+                {
+                    if (Math.Abs(x - q.x) >= p.HalfX + q.HalfX + gap - 1e-6 ||
+                        Math.Abs(z - q.z) >= p.HalfZ + q.HalfZ + gap - 1e-6) continue;
+                    clear = false;
+                    break;
+                }
+                if (!clear) continue;
+                best = score;
+                p.x = x; p.z = z;
+            }
+            return !float.IsInfinity(best);
+        }
+
+        public void Remove(int id)
+        {
+            parts.RemoveAll(p => p.id == id);
+            wires.RemoveAll(w => w.a / 2 == id || w.b / 2 == id);
+            Solve();
+        }
+
+        public bool Connect(int a, int b)
+        {
+            if (a == b || a < 2 || b < 2 || Find(a / 2) == null || Find(b / 2) == null ||
+                wires.Exists(w => w.a == a && w.b == b || w.a == b && w.b == a)) return false;
+            wires.Add(new Lead { a = a, b = b });
+            Solve();
+            return true;
+        }
+
+        public void Disconnect(int index)
+        {
+            if (index >= 0 && index < wires.Count) wires.RemoveAt(index);
+            Solve();
+        }
+
+        sealed class Sets
+        {
+            readonly int[] parent;
+            public Sets(int n)
+            {
+                parent = new int[n];
+                for (int i = 0; i < n; ++i) parent[i] = i;
+            }
+            public int Root(int x)
+            {
+                while (x != parent[x]) x = parent[x] = parent[parent[x]];
+                return x;
+            }
+            public bool Join(int a, int b)
+            {
+                a = Root(a); b = Root(b);
+                if (a == b) return false;
+                parent[b] = a;
+                return true;
+            }
+        }
+
+        sealed class Branch
+        {
+            public Device p;
+            public int a, b, row = -1;
+        }
+
+        void Fail(string message)
+        {
+            fault = true;
+            status = message;
+        }
+        static double Clean(double v) => Math.Abs(v) < 1e-10 ? 0 : v;
+
+        public void Solve()
+        {
+            fault = false;
+            status = "";
+            int n = parts.Count * 2;
+            var terminal = new Dictionary<int, int>();
+            foreach (var p in parts)
+            {
+                p.voltage = p.current = p.power = 0;
+                p.floating = false;
+            }
+            for (int i = 0; i < parts.Count; ++i)
+            {
+                var p = parts[i];
+                if (p.id < 1 || p.id > int.MaxValue / 2 || terminal.ContainsKey(2*p.id) ||
+                    !Enum.IsDefined(typeof(DeviceKind), p.kind))
+                { Fail("Check components"); return; }
+                if ((p.Load || p.kind == DeviceKind.Battery) &&
+                    (float.IsNaN(p.value) || float.IsInfinity(p.value) || p.value <= 0))
+                { Fail("Check component values"); return; }
+                terminal.Add(2*p.id, 2*i);
+                terminal.Add(2*p.id + 1, 2*i + 1);
+            }
+
+            // Separate equivalence relations for copper, conducting islands
+            // and ideal voltage constraints. The voltmeter never joins nodes.
+            var copper = new Sets(n);
+            var islands = new Sets(n);
+            var ideal = new Sets(n);
+            foreach (var w in wires)
+            {
+                if (!terminal.TryGetValue(w.a, out int a) || !terminal.TryGetValue(w.b, out int b))
+                { Fail("Check connections"); return; }
+                copper.Join(a, b);
+            }
+            var branches = new List<Branch>();
+            for (int i = 0; i < parts.Count; ++i)
+            {
+                var d = new Branch { p = parts[i], a = copper.Root(2*i), b = copper.Root(2*i+1) };
+                branches.Add(d);
+                if (d.p.Load) islands.Join(d.a, d.b);
+            }
+
+            // Closed switches and ammeters impose zero volts. A redundant
+            // ideal switch has no effect. A bypassed meter has no unique current.
+            var sources = new List<Branch>();
+            foreach (var kind in new[] { DeviceKind.Switch, DeviceKind.Ammeter })
+            foreach (var d in branches)
+            {
+                if (d.p.kind != kind || kind == DeviceKind.Switch && !d.p.closed) continue;
+                if (!ideal.Join(d.a, d.b))
+                {
+                    if (kind == DeviceKind.Ammeter) { Fail("Ammeter bypassed"); return; }
+                    continue;
+                }
+                islands.Join(d.a, d.b);
+                sources.Add(d);
+            }
+            foreach (var d in branches)
+                if (d.p.kind == DeviceKind.Battery && ideal.Root(d.a) == ideal.Root(d.b))
+                { Fail("Short circuit"); return; }
+            foreach (var d in branches)
+            {
+                if (d.p.kind != DeviceKind.Battery) continue;
+                if (!ideal.Join(d.a, d.b)) { Fail("Ideal source loop"); return; }
+                islands.Join(d.a, d.b);
+                sources.Add(d);
+            }
+
+            // Modified nodal analysis. Each island gets one reference
+            // potential. Each independent ideal source adds one current.
+            int size = 0;
+            var node = new Dictionary<int, int>();
+            var grounds = new HashSet<int>();
+            void Register(int t)
+            {
+                if (!node.ContainsKey(t)) node.Add(t, grounds.Add(islands.Root(t)) ? -1 : size++);
+            }
+            foreach (var d in branches) { Register(d.a); Register(d.b); }
+            foreach (var d in sources) d.row = size++;
+            var matrix = new double[size, size + 1];
+            void Stamp(int i, int j, double value)
+            {
+                if (i >= 0 && j >= 0) matrix[i,j] += value;
+            }
+            foreach (var d in branches)
+            {
+                int i = node[d.a], j = node[d.b], row = d.row;
+                if (d.p.Load)
+                {
+                    double g = 1.0 / d.p.value;
+                    Stamp(i,i,g); Stamp(j,j,g); Stamp(i,j,-g); Stamp(j,i,-g);
+                }
+                else if (row >= 0)
+                {
+                    Stamp(i,row,1); Stamp(row,i,1); Stamp(j,row,-1); Stamp(row,j,-1);
+                    if (d.p.kind == DeviceKind.Battery) matrix[row,size] = d.p.value;
+                }
+            }
+            double[] values = Eliminate(matrix);
+            if (values == null) { Fail("Check circuit"); return; }
+            double Volts(int t) => node[t] < 0 ? 0 : values[node[t]];
+            foreach (var d in branches)
+            {
+                var p = d.p;
+                p.floating = islands.Root(d.a) != islands.Root(d.b);
+                p.voltage = p.floating ? 0 : Clean(Volts(d.a) - Volts(d.b));
+                double amps = d.row >= 0 ? values[d.row] : p.Load ? p.voltage / p.value : 0;
+                p.current = Clean(p.kind == DeviceKind.Battery ? -amps : amps);
+                p.power = Clean(p.voltage * p.current);
+            }
+            status = parts.Count == 0 ? "Add a component" :
+                !parts.Exists(p => p.kind == DeviceKind.Battery) ? "Add a battery" :
+                parts.Exists(p => p.kind == DeviceKind.Voltmeter && p.floating) ? "Meter disconnected" :
+                parts.Exists(p => p.current != 0) ? "Current flowing" : "Open circuit";
+        }
+
+        // Solve the small dense augmented system by partial pivoting.
+        static double[] Eliminate(double[,] a)
+        {
+            int n = a.GetLength(0);
+            for (int col = 0; col < n; ++col)
+            {
+                int k = col;
+                for (int j = col + 1; j < n; ++j)
+                    if (Math.Abs(a[j,col]) > Math.Abs(a[k,col])) k = j;
+                if (Math.Abs(a[k,col]) < 1e-12) return null;
+                if (k != col)
+                    for (int j = col; j <= n; ++j)
+                    {
+                        double tmp = a[col,j];
+                        a[col,j] = a[k,j]; a[k,j] = tmp;
+                    }
+                for (int i = col + 1; i < n; ++i)
+                {
+                    double factor = a[i,col] / a[col,col];
+                    if (factor == 0) continue;
+                    for (int j = col + 1; j <= n; ++j) a[i,j] -= factor * a[col,j];
+                }
+            }
+            var result = new double[n];
+            for (int i = n-1; i >= 0; --i)
+            {
+                double v = a[i,n];
+                for (int j = i+1; j < n; ++j) v -= result[j] * a[i,j];
+                result[i] = v / a[i,i];
+                if (double.IsNaN(result[i]) || double.IsInfinity(result[i])) return null;
+            }
+            return result;
+        }
+    }
+}

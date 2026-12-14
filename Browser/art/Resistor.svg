@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="resistor-soft" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.45"/></filter>
+<filter id="resistor-contact" x="-60%" y="-80%" width="220%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.86"/></filter>
+<linearGradient id="resistor-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#667E91"/><stop offset=".06" stop-color="#B3C4CC"/><stop offset=".20" stop-color="#F6FFFE"/><stop offset=".32" stop-color="#D9E5E9"/><stop offset=".54" stop-color="#A3B6C2"/><stop offset=".68" stop-color="#768D9F"/><stop offset=".78" stop-color="#607A8E"/><stop offset=".91" stop-color="#97AFBD"/><stop offset=".98" stop-color="#BCCBD2"/><stop offset="1" stop-color="#6A7B89"/></linearGradient>
+<linearGradient id="resistor-bright" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#849BA8"/><stop offset=".05" stop-color="#CBDFE7"/><stop offset=".18" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#F0F7F9"/><stop offset=".55" stop-color="#CED4DD"/><stop offset=".77" stop-color="#8FA6B6"/><stop offset=".90" stop-color="#C2D7E2"/><stop offset="1" stop-color="#E6F0F5"/></linearGradient>
+<linearGradient id="resistor-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B3D50"/><stop offset=".2" stop-color="#687C8F"/><stop offset=".52" stop-color="#354A5C"/><stop offset=".76" stop-color="#142D44"/><stop offset=".96" stop-color="#395567"/><stop offset="1" stop-color="#5B7484"/></linearGradient>
+<linearGradient id="resistor-g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9BFCE"/><stop offset="0.333" stop-color="#E4EFF2"/><stop offset="0.667" stop-color="#FBFFFF"/><stop offset="1" stop-color="#BCCEDA"/></linearGradient>
+<linearGradient id="resistor-g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6935D"/><stop offset="0.25" stop-color="#FBE9B8"/><stop offset="0.5" stop-color="#F3D291"/><stop offset="0.75" stop-color="#DFA868"/><stop offset="1" stop-color="#B4783E"/></linearGradient>
+<linearGradient id="resistor-g7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#71321d"/><stop offset="0.25" stop-color="#b4806e"/><stop offset="0.5" stop-color="#8d3f24"/><stop offset="0.75" stop-color="#74341e"/><stop offset="1" stop-color="#421e11"/></linearGradient>
+<linearGradient id="resistor-g8" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1823"/><stop offset="0.25" stop-color="#616a74"/><stop offset="0.5" stop-color="#101e2c"/><stop offset="0.75" stop-color="#0d1924"/><stop offset="1" stop-color="#080e15"/></linearGradient>
+<linearGradient id="resistor-g9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bb2e2b"/><stop offset="0.25" stop-color="#f17c7a"/><stop offset="0.5" stop-color="#ea3936"/><stop offset="0.75" stop-color="#c02f2c"/><stop offset="1" stop-color="#6e1b19"/></linearGradient>
+<linearGradient id="resistor-g10" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a37612"/><stop offset="0.25" stop-color="#ddb866"/><stop offset="0.5" stop-color="#cc9417"/><stop offset="0.75" stop-color="#a77913"/><stop offset="1" stop-color="#60460b"/></linearGradient>
+</defs>
+<path d="M9 31L68 52L93 46L30 27Z" fill="#233949" opacity="0.21" filter="url(#resistor-soft)"/>
+<g transform="matrix(1 .233 0 1 5 23.5)">
+<path d="M2 6V1Q2 0 4 0H86Q88 0 88 2V7" fill="none" stroke="#4F657A" stroke-width="4.2"/>
+<path d="M2 5V1Q2 0 4 0H86Q88 0 88 2V5" fill="none" stroke="#C9D8DD" stroke-width="2.92"/>
+<path d="M2 -.8H87" fill="none" stroke="#FFFFFF" stroke-width="0.83"/>
+<path d="M15 -1.2Q15 -12 25 -12Q29 -12 31 -10.4H59Q62 -12 65 -12Q75 -12 75 0Q75 12 65 12Q62 12 59 10.4H31Q28 12 25 12Q15 12 15 -1.2Z" fill="url(#resistor-g6)" stroke="#AC733F" stroke-width="0.72"/>
+<ellipse cx="15.3" cy="-0.5" rx="1.04" ry="3.84" fill="#AA743F"/>
+<ellipse cx="74.6" cy="-0.5" rx="0.82" ry="3.85" fill="#93572F"/>
+<path d="M22 -11.5q-2.9 11.5 0 23.0h5.45q-2.9 -11.5 0 -23.0Z" fill="url(#resistor-g7)"/>
+<path d="M32 -10.38q-2.9 10.38 0 20.76h5.45q-2.9 -10.38 0 -20.76Z" fill="url(#resistor-g8)"/>
+<path d="M41 -10.38q-2.9 10.38 0 20.76h5.45q-2.9 -10.38 0 -20.76Z" fill="url(#resistor-g9)"/>
+<path d="M60.5 -11.2q-2.9 11.2 0 22.4h5.45q-2.9 -11.2 0 -22.4Z" fill="url(#resistor-g10)"/>
+<path d="M21 -6Q23 -7.95 31 -5.8H58Q65 -7.9 70 -6.8" fill="none" stroke="#FFFFFF" stroke-width="1.21" opacity="0.48"/>
+</g>
+</svg>

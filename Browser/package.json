@@ -1,0 +1,20 @@
+{
+  "name": "fieldlab-companion",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test test.mjs circuit.test.mjs design.test.mjs diagrams.test.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  },
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "three": "0.170.0",
+    "esbuild": "0.25.5",
+    "lucide": "0.468.0",
+    "@fontsource-variable/inter": "5.2.5"
+  }
+}

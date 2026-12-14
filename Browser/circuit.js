@@ -1,0 +1,199 @@
+// Steady-state DC. Leads share a node, meters are ideal and lamps are
+// modelled at constant resistance. Positive battery current is delivered.
+export const names=['Ohm’s law','Series circuit','Parallel circuit','Lamp dimmer','Blank circuit'];
+export const title=p=>p.kind+' '+String(p.id).padStart(2,'0');
+const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0};
+const load=p=>['Resistor','Rheostat','Lamp'].includes(p.kind);
+function device(id,kind,x=0,z=0,yaw=0){
+  return {id,kind,x,z,yaw,value:defaults[kind],closed:false,
+    voltage:0,current:0,power:0,floating:false};
+}
+
+export function preset(i){
+  const c={lesson:i,parts:[],wires:[],fault:false,status:''};
+  if(i>=0&&i<4){
+    const pair=i===1||i===3, parallel=i===2, dimmer=i===3;
+    const pos=pair ? .012 : .045,base=parallel ? -.205 : -.115;
+    c.parts.push(device(1,'Battery',-.545,base,90),
+      device(2,dimmer?'Rheostat':'Resistor',pos,.245),
+      device(3,'Ammeter',.50,base-.108,180),
+      device(4,'Voltmeter',dimmer ? .35 : pos,parallel ? -.166 : .015),
+      device(5,'Switch',-.315,.245));
+    c.parts[4].closed=true;
+    if(i!==0){
+      const extra=device(6,dimmer?'Lamp':'Resistor',parallel ? pos : .35,parallel ? .04 : .245);
+      if(!dimmer)extra.value=200;
+      c.parts.push(extra);
+    }
+    // Terminal keys are 2 * ID for the red post and 2 * ID + 1 for black.
+    const join=(a,b)=>c.wires.push({a,b});
+    join(2,10);join(11,4);
+    if(pair)join(5,12);
+    if(parallel){join(4,12);join(5,13);}
+    join(i===0?5:13,6);join(7,3);
+    const measured=dimmer||parallel?12:4;
+    join(measured,8);join(measured+1,9);
+  }
+  solve(c);
+  return c;
+}
+
+function span(p){
+  return p.yaw%180 ? [.075,.135] : [.135,.075];
+}
+// Try the centres and edges of unused rectangles without moving a design.
+function place(c,p,gap){
+  const [hx,hz]=span(p),X=.785-hx,Z=.415-hz;
+  const xs=[0,-X,X],zs=[0,-Z,Z],blocked=[];
+  for(const q of c.parts){
+    const [w,d]=span(q),dx=w+hx+gap,dz=d+hz+gap;
+    xs.push(q.x-dx,q.x+dx);zs.push(q.z-dz,q.z+dz);
+    blocked.push({x:q.x,z:q.z,dx,dz});
+  }
+  let best=Infinity;
+  for(const x of xs)for(const z of zs){
+    const score=x*x+z*z;
+    if(Math.abs(x)>X+1e-6||Math.abs(z)>Z+1e-6||score>=best)continue;
+    if(blocked.some(q=>Math.abs(x-q.x)<q.dx-1e-6&&Math.abs(z-q.z)<q.dz-1e-6))continue;
+    best=score;p.x=x;p.z=z;
+  }
+  return best<Infinity;
+}
+
+export function add(c,kind){
+  if(!Object.hasOwn(defaults,kind))return null;
+  const p=device(1+Math.max(0,...c.parts.map(q=>q.id)),kind);
+  for(const gap of [.035,.004])for(const yaw of [0,90]){
+    p.yaw=yaw;
+    if(place(c,p,gap)){c.parts.push(p);solve(c);return p;}
+  }
+  return null;
+}
+export function remove(c,id){
+  c.parts=c.parts.filter(p=>p.id!==id);
+  c.wires=c.wires.filter(w=>Math.floor(w.a/2)!==id&&Math.floor(w.b/2)!==id);
+  solve(c);
+}
+export function connect(c,a,b){
+  const valid=t=>Number.isInteger(t)&&c.parts.some(p=>p.id===Math.floor(t/2));
+  if(a===b||!valid(a)||!valid(b)||c.wires.some(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a)))return false;
+  c.wires.push({a,b});solve(c);return true;
+}
+export function disconnect(c,index){
+  if(Number.isInteger(index)&&index>=0&&index<c.wires.length)c.wires.splice(index,1);
+  solve(c);
+}
+
+// Separate equivalence relations for copper, conducting islands and ideal
+// voltage constraints. No arbitrary ground connection across an open meter.
+class Sets {
+  constructor(n){this.parent=Array.from({length:n},(_,i)=>i);}
+  root(x){
+    while(x!==this.parent[x])x=this.parent[x]=this.parent[this.parent[x]];
+    return x;
+  }
+  join(a,b){
+    a=this.root(a);b=this.root(b);
+    if(a===b)return false;
+    this.parent[b]=a;
+    return true;
+  }
+}
+
+function eliminate(matrix){
+  const n=matrix.length;
+  for(let col=0;col<n;col++){
+    let k=col;
+    for(let j=col+1;j<n;j++)if(Math.abs(matrix[j][col])>Math.abs(matrix[k][col]))k=j;
+    if(Math.abs(matrix[k][col])<1e-12)return null;
+    [matrix[k],matrix[col]]=[matrix[col],matrix[k]];
+    const row=matrix[col];
+    for(let j=col+1;j<n;j++){
+      const factor=matrix[j][col]/row[col];
+      if(factor)for(let x=col+1;x<=n;x++)matrix[j][x]-=factor*row[x];
+    }
+  }
+  const result=new Float64Array(n);
+  for(let i=n-1;i>=0;i--){
+    let v=matrix[i][n];
+    for(let j=i+1;j<n;j++)v-=result[j]*matrix[i][j];
+    result[i]=v/matrix[i][i];
+    if(!Number.isFinite(result[i]))return null;
+  }
+  return result;
+}
+
+const clean=x=>Math.abs(x)<1e-10?0:x;
+export function solve(c){
+  const parts=c.parts,n=parts.length*2, terminals=new Map();
+  c.fault=false;c.status='';
+  const fail=message=>{c.fault=true;c.status=message;};
+  for(const p of parts){p.voltage=p.current=p.power=0;p.floating=false;}
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];
+    if(!Number.isInteger(p.id)||p.id<1||terminals.has(2*p.id)||!Object.hasOwn(defaults,p.kind))
+      return fail('Check components');
+    if((load(p)||p.kind==='Battery')&&(!Number.isFinite(p.value)||p.value<=0))
+      return fail('Check component values');
+    terminals.set(2*p.id,2*i);terminals.set(2*p.id+1,2*i+1);
+  }
+  const copper=new Sets(n),islands=new Sets(n),ideal=new Sets(n);
+  for(const w of c.wires){
+    if(!terminals.has(w.a)||!terminals.has(w.b))return fail('Check connections');
+    copper.join(terminals.get(w.a),terminals.get(w.b));
+  }
+  const branches=parts.map((p,i)=>({p,a:copper.root(i*2),b:copper.root(i*2+1),row:-1}));
+  for(const {p,a,b} of branches)if(load(p))islands.join(a,b);
+  const sources=[];
+  // Closed switches and ammeters enforce zero voltage. A redundant ideal
+  // switch has no effect. A bypassed meter has no unique current reading.
+  for(const kind of ['Switch','Ammeter'])for(const d of branches){
+    const {p,a,b}=d;
+    if(p.kind!==kind||(kind==='Switch'&&!p.closed))continue;
+    if(!ideal.join(a,b)){
+      if(kind==='Ammeter')return fail('Ammeter bypassed');
+      continue;
+    }
+    islands.join(a,b);sources.push(d);
+  }
+  if(branches.some(d=>d.p.kind==='Battery'&&ideal.root(d.a)===ideal.root(d.b)))return fail('Short circuit');
+  for(const d of branches)if(d.p.kind==='Battery'){
+    if(!ideal.join(d.a,d.b))return fail('Ideal source loop');
+    islands.join(d.a,d.b);sources.push(d);
+  }
+
+  // Modified nodal analysis. One voltage reference per connected island,
+  // one additional branch current for each independent ideal source.
+  const node=new Map(),grounds=new Set();
+  let size=0;
+  for(const {a,b} of branches)for(const t of [a,b])if(!node.has(t)){
+    const group=islands.root(t);
+    node.set(t,grounds.has(group)?size++:-1);grounds.add(group);
+  }
+  for(const d of sources)d.row=size++;
+  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
+  const stamp=(i,j,value)=>{if(i>=0&&j>=0)matrix[i][j]+=value;};
+  for(const {p,a,b,row} of branches){
+    const i=node.get(a),j=node.get(b);
+    if(load(p)){
+      const g=1/p.value;
+      stamp(i,i,g);stamp(j,j,g);stamp(i,j,-g);stamp(j,i,-g);
+    } else if(row>=0){
+      stamp(i,row,1);stamp(row,i,1);stamp(j,row,-1);stamp(row,j,-1);
+      if(p.kind==='Battery')matrix[row][size]=p.value;
+    }
+  }
+  const values=eliminate(matrix);
+  if(!values)return fail('Check circuit');
+  const volts=t=>values[node.get(t)]??0;
+  for(const {p,a,b,row} of branches){
+    p.floating=islands.root(a)!==islands.root(b);
+    p.voltage=p.floating?0:clean(volts(a)-volts(b));
+    const amps=row>=0?values[row]:load(p)?p.voltage/p.value:0;
+    p.current=clean(p.kind==='Battery'?-amps:amps);
+    p.power=clean(p.voltage*p.current);
+  }
+  c.status=!parts.length?'Add a component':!parts.some(p=>p.kind==='Battery')?'Add a battery':
+    parts.some(p=>p.kind==='Voltmeter'&&p.floating)?'Meter disconnected':
+    parts.some(p=>p.current!==0)?'Current flowing':'Open circuit';
+}
