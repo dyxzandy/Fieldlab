@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#182533">
 <title>Fieldlab · Physics classroom</title>
 <link rel="icon" href="data:image/svg+xml;base64,LOGO">
 <style>STYLEHERE</style>
@@ -16,7 +16,7 @@
     <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
     <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
   </div>
-  <button id="experiments" class="ghost" title="Choose an experiment"><i data-icon="FlaskConical"></i><span>Free fall</span><i data-icon="ChevronDown"></i></button>
+  <button id="experiments" class="ghost" title="Choose an experiment"><i data-icon="FlaskConical"></i><b>Experiments</b><span>Free fall</span><i data-icon="ChevronDown"></i></button>
   <div class="edits"><button class="ghost" id="undo" title="Undo (Ctrl Z)"><i data-icon="Undo2"></i></button><button class="ghost" id="redo" title="Redo (Ctrl Shift Z)"><i data-icon="Redo2"></i></button></div>
   <nav>
     <button id="diagram" class="primary" title="Show diagram"><i data-icon="CircuitBoard"></i><span>Diagram</span></button>
@@ -37,8 +37,8 @@
 <main>
   <section id="scene">
     <canvas id="world" aria-label="3D experiment canvas. Drag to pan and right-drag to orbit. Press F to frame the selection."></canvas>
-    <div id="error" hidden>WebGL 2 is unavailable. Open the lab in a browser with hardware acceleration enabled or download the Unity project.</div>
-    <div id="aim"><h1></h1><button id="inquiry" title="Open experiment guide"><p></p><i data-icon="ChevronRight"></i></button></div>
+    <div id="error" hidden>The canvas could not start. Reload this page or open the lab in another browser.</div>
+    <div id="aim"><div id="experimentHead"><strong id="experimentTitle"></strong><h1></h1></div><button id="inquiry" title="Open experiment guide"><p></p><i data-icon="BookOpen"></i></button></div>
     <div id="camera" class="float" role="group" aria-label="Canvas tools">
       <button id="cursor" data-mode="select" title="Select and move (V)" aria-pressed="true"><i data-icon="MousePointer2"></i></button>
       <button id="pan" data-mode="pan" title="Pan (H or hold Space)" aria-pressed="false"><i data-icon="Hand"></i></button>
@@ -71,6 +71,7 @@
       <button id="focus" title="Frame selection (F)"><i data-icon="ScanSearch"></i></button>
       <button id="home" title="Fit all (0)"><i data-icon="Focus"></i></button>
     </div>
+    <div id="scaleBar" hidden title="Approximate horizontal scale at the camera focus"></div>
     <div id="directions"><span><i data-icon="Move"></i>Drag to pan · right-drag to orbit</span></div>
     <div id="selectionBar" class="float" hidden>
       <b></b>

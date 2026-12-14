@@ -6,7 +6,9 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 
 ## First run
 
-**Browser** · [Open Fieldlab](https://fieldlab-physics.dyxzan.chatgpt.site/) or open the downloaded `Fieldlab.html` in a WebGL 2 browser. It starts in **Circuits** and works offline. Select the experiment name to change setups. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+**Browser** · [Open Fieldlab](https://fieldlab-physics.dyxzan.chatgpt.site/) or open the downloaded `Fieldlab.html` in a modern browser. It starts in **Circuits**. Select **Experiments** to change setups. On a small screen, tap the experiment name. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+
+The browser draws the lab with WebGL 2 where available. It switches to Canvas 2D when WebGL 2 is unavailable. The simulation, camera controls and measurements are shared. Reflections, shadows and frame rates can differ. On wider screens the scale at the lower left shows horizontal distance at the camera focus. Use **Measure** for exact distances between points.
 
 **Unity** · Use this version for camera tracking and placement on real surfaces.
 
@@ -72,7 +74,7 @@ Select the ruler or press **M**. Tap two points or drag from A to B. Drag either
 
 ![The Ohm’s law circuit with a 6 V source and a 100 Ω resistor](images/circuit.png)
 
-Choose the experiment name to try **Ohm’s law**, **Electric power**, **Series circuits** or **Parallel circuits**. Use **Blank circuit** to wire your own design. Select a battery, switch, resistor, rheostat, lamp, ammeter or voltmeter from the equipment shelf. Select a placed component to set its value. The supply ranges from 1 to 12 V. Resistors and lamps range from 1 to 1,000 Ω, and rheostats from 1 to 500 Ω.
+Open **Experiments** or select the experiment name to try **Ohm’s law**, **Electric power**, **Series circuits** or **Parallel circuits**. Use **Blank circuit** to wire your own design. Select a battery, switch, resistor, rheostat, lamp, ammeter or voltmeter from the equipment shelf. Select a placed component to set its value. The supply ranges from 1 to 12 V. Resistors and lamps range from 1 to 1,000 Ω, and rheostats from 1 to 500 Ω.
 
 **Drag from one terminal to another** to add a wire. Alternatively, tap the terminals in sequence. Several leads may share a terminal. To remove a wire, tap the middle of it. Undo restores it. Where wires cross or are hard to reach, choose **Wires** and pick the named endpoints or remove the desired connection from the list.
 
@@ -119,7 +121,7 @@ An imported file opens its workspace. Undo recovers the previous setup. Import a
 
 ![The cart, ramp, and photogate in the energy experiment](images/ramp.png)
 
-Open the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
+Open **Experiments** or select the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
 
 Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 27 tools** to open the library. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
 

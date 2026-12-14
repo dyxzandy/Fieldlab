@@ -1,6 +1,6 @@
 # Sixteen investigations
 
-Choose **Mechanics** for the first twelve setups or **Circuits** for the last four. Open the experiment name to choose a setup. Work in pairs. One person makes a prediction and the other records a measurement. Swap roles after each trial. Use the same simulator for every run in a comparison.
+Choose **Mechanics** for the first twelve setups or **Circuits** for the last four. Select **Experiments** to choose a setup. On small screens or in Unity, select the experiment name. Work in pairs. One person makes a prediction and the other records a measurement. Swap roles after each trial. Use the same simulator for every run in a comparison.
 
 In the browser, click the question above the canvas or open **… → Experiment guide**. Follow **Set up** and **Measure**, then expand **Check your prediction** after recording your result. On a phone, use **Data** to find the graph or meter readings. The [manual](docs/Manual.md) explains the browser controls and Unity alternatives.
 

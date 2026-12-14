@@ -141,7 +141,10 @@ try{
   view=new View($('#world'),{
     editable:()=>electrical||edit(),
     toggle:()=>{if(!electrical)toggle()},
-    camera({zoom,x,z,mode}){
+    camera({zoom,x,z,mode,scale}){
+      const bar=$('#scaleBar');
+      bar.hidden=!scale;
+      if(scale){bar.style.width=scale.pixels+'px';bar.textContent=scale.label}
       $('#scene').classList.toggle('measuring',mode==='measure');
       $('#percent').textContent=zoom+'%';
       $('#percent').title='Fit all (0) · X '+x.toFixed(2)+' m, Z '+z.toFixed(2)+' m';
@@ -372,7 +375,7 @@ function render(){
   if(selected!=null)selection.add(selected);
   mark(selection);
   $('main').classList.toggle('run',running());
-  $('#experiments span').textContent=mechanics[lesson][0];
+  $('#experimentTitle').textContent=$('#experiments span').textContent=mechanics[lesson][0];
   $('#aim h1').textContent=edit()?'Design':running()?'Running':'Paused';
   $('#aim p').textContent=mechanics[lesson][1];
   $('#reset').title=edit()?'Fit all (0)':'Reset trial (R)';
@@ -458,7 +461,7 @@ function updateSubtitle(p){
   if(!$('#subtitle'))return;
   const s=get(p.support),m=get(p.mount);
   $('#subtitle').textContent=p.overlap?'Overlapping · adjust pose':link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
-    m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':s?'On '+title(s):p.lift?'Raised '+fmt(p.lift)+' m':p.kind==='Gate'?'Non-contact sensor':moving(p)?'On table':'Fixed to table';
+    m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':p.lift?(s?fmt(p.lift)+' m above '+title(s):'Raised '+fmt(p.lift)+' m'):s?'On '+title(s):p.kind==='Gate'?'Non-contact sensor':moving(p)?'On table':'Fixed to table';
   $('#subtitle').classList.toggle('warn',!!p.overlap);
 }
 function tabs(labels,active,cls='sections'){
@@ -701,7 +704,7 @@ function chooseExperiment(electric,current,load){
     const [title,question,kind]=setups[id],active=current===id;
     return '<button class="option lessonCard" data-lesson="'+id+'"'+(active?' aria-current="true"':'')+'>'+
       '<span class="setupArt">'+pic(kind)+'</span><span class="setupText"><b>'+title+'</b><small>'+question+'</small></span>'+
-      icon(active?'Check':'ChevronRight')+'</button>'
+      (active?icon('Check'):'')+'</button>'
   });
   dialog(electric?'Choose a circuit':'Choose an experiment',
     '<div class="presets setupList">'+cards.join('')+'</div>','wide setupDialog');

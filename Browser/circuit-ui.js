@@ -342,7 +342,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     $('#aim').classList.toggle('wiring',pending>=0);
     $('#aim').classList.toggle('fault',!!c.fault);
     $('#aim p').textContent=pending>=0?'Tap a second red or black terminal.':c.fault?c.status:circuits[c.lesson][1];
-    if(p)$('#branch').innerHTML=[['voltage','V'],['current','A'],['power','W']].map(([k,u])=>'<span>'+reading(p,k)+' <small>'+u+'</small></span>').join('');
+    if(p)$('#branch').innerHTML=[['voltage','V'],['current','A'],['power','W']].map(([k,u])=>'<span><em>'+k+'</em><b>'+reading(p,k)+' <small>'+u+'</small></b></span>').join('');
     const meters=c.parts.filter(isMeter).sort((a,b)=>a.kind.localeCompare(b.kind));
     const cards=meters.map(m=>{
       const amp=m.kind==='Ammeter', key=amp?'current':'voltage';
@@ -374,7 +374,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   function render(){
     if(!selection.has(id))selection.clear();
     if(id!=null)selection.add(id);
-    $('#experiments span').textContent=dc.names[c.lesson];
+    $('#experimentTitle').textContent=$('#experiments span').textContent=dc.names[c.lesson];
     $('#tabs button:first-child').innerHTML=icon('Plus')+'Equipment';
     $('#count').hidden=!records.length;$('#count').textContent=records.length;
     toolbox();editButtons();inspector();dock();readings()

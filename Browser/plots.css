@@ -11,54 +11,77 @@
 .plotKey span {display:inline-flex;align-items:center;gap:5px}
 .plotKey span:before {content:'';width:12px;border-top:2px solid #235be6}
 .plotKey span+span:before {border-top:2px dashed #008274}
-dialog.plotDialog {max-width:930px;width:95vw;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-dialog.plotDialog #contents {gap:14px;grid-template-columns:minmax(0,1fr)}
-.plotControls,#plotReadings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.plotControls label {display:grid;gap:6px;font-size:12px;color:var(--muted);font-weight:590}
-.plotControls select {font-size:13px;font-weight:570;width:100%;min-width:0;height:37px;padding:0 8px}
-.plotControls select:hover {border-color:#9eb9e6}
-.plotControls select:disabled {background:var(--cloud);cursor:default}
+
+/* Expanded graph. Match the legend samples to the canvas line styles. */
+dialog.plotDialog {
+  --ink:#192532;--muted:#526173;--line:#dce1e6;--blue:#2454c6;
+  width:min(930px,95vw);max-height:94dvh;padding:18px 24px 20px;
+  color:var(--ink);background:#fff;border-radius:10px;overflow:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;font-variant-numeric:tabular-nums
+}
+dialog.plotDialog #contents {grid-template-columns:minmax(0,1fr);gap:14px}
+.plotDialog button,.plotDialog select {border-radius:5px}
+.plotControls,#plotReadings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.plotControls {gap:16px}
+.plotControls label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--muted);font-size:12px;font-weight:600}
+.plotControls select {font-size:14px;font-weight:500;width:100%;height:38px;padding:0 8px;border-color:#c9d1da}
+.plotControls select:hover {border-color:#8998aa}
+.plotControls select:disabled {background:#f6f7f9;color:var(--muted);border-color:var(--line);cursor:default}
 #plotReadings:empty {display:none}
-#plotReadings>div {padding:12px 14px;background:#f1f6ff;border-radius:11px;display:grid;gap:5px 10px;align-items:center;grid-template-columns:1fr auto;color:#184cce}
+#plotReadings {border-block:1px solid var(--line);padding-block:12px}
+/* Keep the chart still while scrubbing between short and long values. */
+#plotReadings>div {display:grid;gap:4px 10px;align-items:center;grid-template-columns:minmax(0,1fr) min(46%,166px);overflow-wrap:anywhere}
 #plotReadings>div:only-child {grid-column:1/-1}
-#plotReadings>div+div {color:#007363;background:#ecfaf7}
-#plotReadings b {font-size:13px;font-weight:640;display:flex;align-items:center;gap:7px}
-#plotReadings b:before {content:'';display:inline-block;flex:none;width:19px;border-top:3px solid #235be6}
+#plotReadings>div:first-child:not(:only-child) {padding-right:16px}
+#plotReadings>div+div {padding-left:16px;border-left:1px solid var(--line)}
+#plotReadings b {font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+#plotReadings b:before {content:'';flex:none;width:20px;border-top:3px solid #235be6}
 #plotReadings>div+div b:before {border-top:3px dashed #008274}
-#plotReadings small {font-size:11.5px;color:#576d84;line-height:1.3}
-#plotReadings strong {grid-column:2;grid-row:1/3;font-size:18px;font-weight:680;letter-spacing:-.025em;overflow-wrap:anywhere}
-#plotCanvas {display:block;width:100%;height:clamp(158px,34vh,340px);cursor:crosshair;touch-action:none}
-.plotCursor,.plotActions {display:flex;align-items:center;gap:10px}
-.plotCursor {font-size:12px;color:var(--muted);gap:15px;white-space:nowrap}
-.plotCursor #plotTime {margin:0;min-width:0;height:28px}
-#plotStamp {min-width:71px;font-weight:650;color:#244573;background:#f2f6fb;text-align:center;border-radius:6px;padding:6px}
-.plotActions {padding-top:13px;border-top:1px solid var(--line)}
-.plotActions button {font-size:13px;gap:7px}
+#plotReadings small {font-size:12px;color:var(--muted);line-height:1.35}
+#plotReadings strong {grid-column:2;grid-row:1/3;text-align:right;font-size:19px;font-weight:640;letter-spacing:-.02em}
+#plotCanvas {display:block;width:100%;height:clamp(158px,34dvh,340px);cursor:crosshair;touch-action:none}
+.plotCursor,.plotActions {display:flex;align-items:center;gap:8px}
+.plotCursor {font-size:12px;color:var(--muted);gap:14px;white-space:nowrap}
+.plotCursor #plotTime {margin:0;min-width:0;height:30px}
+#plotStamp {min-width:72px;font-size:14px;font-weight:600;color:var(--ink)}
+.plotActions {padding-top:14px;border-top:1px solid var(--line)}
+.plotActions button {font-size:14px;gap:7px}
 .plotActions svg {width:16px;height:16px}
-#plotCsv {margin-left:auto}
-#unpinPlot {color:#ba3554}
+#pinPlot,#unpinPlot {color:var(--ink);background:#fff;border:1px solid #c9d1da}
+#pinPlot:hover,#unpinPlot:hover {background:#f6f7f9;border-color:#8998aa}
+#unpinPlot {color:var(--muted);padding:0}
+#unpinPlot:hover {color:#ab3444}
+#plotCsv {margin-left:auto;box-shadow:none}
 #plotTip {margin:0;color:var(--muted);line-height:1.45;font-size:12px}
+
 @media(max-width:760px){
-  dialog.plotDialog {padding:16px;max-height:95dvh}
+  dialog.plotDialog {padding:14px 16px 16px}
   dialog.plotDialog #contents {gap:10px}
-  .plotControls, #plotReadings {gap:7px}
-  .plotControls select {font-size:12px;padding-inline:5px}
-  #plotReadings>div {padding:11px;grid-template-columns:minmax(0,1fr)}
-  #plotReadings b {font-size:12px;gap:5px}
-  #plotReadings b:before {width:12px}
-  #plotReadings small {font-size:11px}
-  #plotReadings strong {grid-column:auto;grid-row:auto;font-size:16px}
+  .plotControls {gap:10px}
+  .plotControls select {font-size:13px;padding-inline:6px}
+  #plotReadings {grid-template-columns:minmax(0,1fr);padding:0}
+  #plotReadings>div,#plotReadings>div:first-child:not(:only-child) {padding:9px 0;gap:3px 8px}
+  #plotReadings>div+div {border-left:0;border-top:1px solid var(--line);padding-left:0}
+  #plotReadings strong {font-size:17px}
   #plotCanvas {height:clamp(145px,30dvh,290px)}
-  .plotActions {gap:5px}
-  .plotActions button {padding:0 9px;font-size:12px;gap:5px}
+  .plotActions {gap:6px;padding-top:10px}
+  .plotActions button {padding:0 9px;font-size:13px;gap:5px}
   .plotCursor {gap:10px}
 }
-@media(max-width:410px){
+@media(max-width:500px){
   dialog.plotDialog {padding-inline:12px}
-  .plotActions button {padding:0 8px}
-  .plotCursor span {display:none}
+  .plotControls {grid-template-columns:minmax(0,1fr);gap:7px}
+  .plotControls label {grid-template-columns:88px minmax(0,1fr);align-items:center}
+  #plotReadings b {font-size:13px;gap:6px}
+  #plotReadings b:before {width:14px}
+  #plotReadings strong {font-size:16px}
 }
-@media(max-width:360px){
-  .plotActions :is(#plotCsv, #pinPlot) svg {display:none}
+@media(max-width:380px){
+  .plotActions button {padding:0 7px;font-size:12px}
+  .plotActions :is(#plotCsv,#pinPlot) svg {display:none}
   #plotReadings strong {font-size:14px}
+}
+@media(max-height:550px){
+  dialog.plotDialog {padding-block:10px}
+  dialog.plotDialog #contents {gap:8px;margin-top:6px}
 }

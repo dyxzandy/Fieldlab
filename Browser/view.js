@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equipment } from './equipment.js';
 import { CircuitArt } from './circuit-art.js';
+import {CanvasRenderer,scaleAtFocus} from './canvas-renderer.js';
 import { Ruler } from './ruler.js';
 
 // All dimensions and contact points are in metres. The camera looks toward -Z.
@@ -115,8 +116,8 @@ function workPlane(scene) {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       origin:{value:new THREE.Vector2()}, span:{value:1}, unit:{value:.01},
       dpi:{value:1}, range:{value:1}, gridStyle:{value:0},
-      paperColor:{value:new THREE.Color('#f4f7fb')},
-      inkColor:{value:new THREE.Color('#85a7c8')}
+      paperColor:{value:new THREE.Color('#f6f8fa')},
+      inkColor:{value:new THREE.Color('#a2b4c6')}
     },
     vertexShader:`
       #include <common>
@@ -665,9 +666,12 @@ export class View {
   constructor(canvas,handlers) {
     this.canvas=canvas; this.h=handlers;
     this.scene=new THREE.Scene();
-    this.scene.background=new THREE.Color('#f4f7fb');
+    this.scene.background=new THREE.Color('#f6f8fa');
     this.camera=new THREE.PerspectiveCamera(19,1,.12,100);
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    const options={antialias:true,alpha:false,powerPreference:'high-performance'};
+    let gl;
+    try{gl=canvas.getContext('webgl2',options)}catch{}
+    this.renderer=gl?new THREE.WebGLRenderer({canvas,context:gl,...options}):new CanvasRenderer(this);
     this.renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1));
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=this.renderer.extensions.has('EXT_color_buffer_float')
@@ -696,7 +700,11 @@ export class View {
     this.table.visible=false;
     this.mode='select';
     this.ruler=new Ruler(this);
-    this.guideLayer=guideLayer(this.scene);
+    const drawGuides=guideLayer(this.scene);
+    this.guideLayer=(x,y,z,alignedX,alignedZ,...args)=>{
+      this.guideState=Number.isFinite(x)&&Number.isFinite(z)?{x,y,z,alignedX,alignedZ}:null;
+      drawGuides(x,y,z,alignedX,alignedZ,...args)
+    };
     this.arrow=group(this.scene);
     this.arrow.visible=false;
     const paint=new THREE.MeshBasicMaterial({color:'#0761ff',depthTest:false,depthWrite:false});
@@ -763,7 +771,7 @@ export class View {
   }
   publishCamera() {
     this.zoomPercent=Math.max(1,Math.round(100*this.baseDistance/this.distance));
-    this.h.camera?.({...this.center(),zoom:this.zoomPercent,mode:this.mode});
+    this.h.camera?.({...this.center(),zoom:this.zoomPercent,mode:this.mode,scale:scaleAtFocus(this)});
   }
   corners(ids) {
     const models=(this.electrical||this).models;
@@ -972,6 +980,7 @@ export class View {
       this.arrow.visible=false;this.setTable(false);this.guideLayer();
       this.electrical=new CircuitArt(this.scene,{mesh,box,disk,skin,material,contact,group,bake,ink,satin,steel,selection,release});
     }
+    this.electrical.fault=!!c.fault;
     this.electrical.sync(c,selectedId,pendingTerminal);
     if(entering)this.home();
     this.resetMarkers(selectedId);
