@@ -3,3 +3,6 @@
 /Fieldlab.html linguist-generated=true
 /Browser/icons.json linguist-generated=true
 /examples/*.svg linguist-generated=true
+/PWA/** linguist-generated=true
+# The hosted HTML duplicates the compiled standalone bundle, including vendor shaders.
+/PWA/index.html -diff

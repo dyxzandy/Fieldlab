@@ -1,0 +1,21 @@
+@media (display-mode:standalone){
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:white;overscroll-behavior:none}
+  #tabs{padding-bottom:6px}
+}
+#extra{max-height:calc(100dvh - var(--top) - 16px);overflow-y:auto}
+#extra #appInstall{color:#2055ce;font-weight:640}
+#extra #appInstall svg{color:currentColor}
+dialog.installDialog{width:min(438px,94vw);padding:22px}
+.installDialog #contents{gap:17px;grid-template-columns:minmax(0,1fr)}
+.installBrand{display:flex;align-items:center;gap:12px}
+.installBrand svg{width:54px;height:54px}
+.installBrand strong,.installBrand span{display:block}
+.installBrand strong{font-size:20px;font-weight:720;letter-spacing:-.04em}
+.installBrand span{margin-top:3px;color:#536a84;font-size:14px}
+.installDialog #installHint{font-size:16px;line-height:1.55;color:#293f5a}
+.installDialog .offlinePanel{padding:15px;background:#f2f6fb;border-radius:12px}
+#installState{display:flex;align-items:center;gap:7px;font-size:14px;color:#4c617b}
+#installState[data-state=ready]{color:#06765d}
+#installState[data-state=failed]{color:#984511}
+#installNote{font-size:14px;line-height:1.48;margin:6px 0 0;color:#435972}
+@media (max-width:420px){dialog.installDialog{padding:16px}}

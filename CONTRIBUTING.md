@@ -13,7 +13,7 @@ npm test
 npm run build
 ```
 
-Open the rebuilt `Fieldlab.html` in the project root. Run one mechanics trial and one circuit, then try importing an [example SVG](examples). Make browser changes in [Browser](Browser) and include the rebuilt HTML with changes to the app.
+Open the rebuilt `Fieldlab.html` in the project root. Run one mechanics trial and one circuit, then try importing an [example SVG](examples). Make browser changes in [Browser](Browser) and include the rebuilt HTML and [PWA](PWA) directory with changes to the app. Serve the PWA directory from localhost or HTTPS to test installation. Confirm **Ready offline**, disconnect, reopen the lab and run a trial before reconnecting.
 
 ## Unity
 

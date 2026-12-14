@@ -1,3 +1,4 @@
+import {enableInstall} from './install.js';
 import {createPlots} from './plots.js';
 import {openLibrary} from './library.js';
 import {openActivity} from './activities.js';
@@ -900,3 +901,5 @@ $('#diagram').onclick=()=>{
   draw();
   $('#exportSvg').onclick=()=>saveText(editableDiagram(svg,currentDesign()),'image/svg+xml;charset=utf-8','Fieldlab-'+(electrical?'circuit':'free-body-'+body.id)+'.svg')
 };
+
+enableInstall({$,icon,dialog,notify});

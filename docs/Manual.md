@@ -6,7 +6,7 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 
 ## First run
 
-**Browser** · Open `Fieldlab.html` in a WebGL 2 browser. It starts in **Circuits** and works offline. Select the experiment name to change setups. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+**Browser** · [Open Fieldlab](https://fieldlab-physics.dyxzan.chatgpt.site/) or open the downloaded `Fieldlab.html` in a WebGL 2 browser. It starts in **Circuits** and works offline. Select the experiment name to change setups. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
 
 **Unity** · Use this version for camera tracking and placement on real surfaces.
 
@@ -14,6 +14,20 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 2. Open **Assets → Scenes → Classroom**. The scene contains a single controller. It creates the camera, lighting, apparatus and controls when you press **Play**. Use a landscape Game view.
 3. Start **Free fall** at quarter speed. Press **Run** and compare the landing times of the two balls. Reset, change one mass and repeat. Open the experiment name to choose another setup.
 4. Choose **Circuits** in the upper left. Select the 100 Ω resistor in **Ohm’s law**. Try 200 Ω and check the current. Use **Diagram** for the circuit schematic, or switch to **Mechanics** to inspect forces on a body.
+
+## Install the web app
+
+[Open the install guide](https://fieldlab-physics.dyxzan.chatgpt.site/?install=1) in a regular browser, or scan this code. The virtual lab works without a camera or a sign-in.
+
+<a href="https://fieldlab-physics.dyxzan.chatgpt.site/?install=1"><img src="images/install.png" width="180" alt="Scan to open the Fieldlab install guide"></a>
+
+- **iPhone or iPad** · In Safari, tap **Share → Add to Home Screen**. Turn on **Open as Web App** if offered, then tap **Add**.
+- **Android** · Open the link in Chrome. Tap **Install Fieldlab** if available, or use the browser menu and choose **Add to Home screen → Install**.
+- **Computer** · In Chrome or Edge, use the install icon in the address bar or the browser's app installation menu. Safari on macOS Sonoma or later has **File → Add to Dock**.
+
+Launch the new app once while online. Open **… → App & offline use** (or **Install Fieldlab** in a browser). Wait for **Ready offline** before disconnecting. The 16 setups, equipment and analysis tools run locally. The Unity download requires internet access.
+
+Saved designs stay in the current browser or app on this device. Existing files and hosted versions can have separate storage. To move a setup, choose **Designs → Export JSON** in the old copy, then **Designs → Import JSON / SVG** in the new app. Back up your designs before clearing site data. The browser checks for updates when you reopen the lab online. An update leaves open trials running.
 
 ## Navigate the canvas
 
@@ -215,6 +229,7 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
 | Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |
 | Assets/Editor | Platform setup and verification menus |
-| Browser | Optional browser companion source, tests and build instructions |
+| Browser | Browser source, PWA manifest, offline worker, tests and build instructions |
+| PWA | Generated files for HTTPS hosting, including the install icons and versioned service worker |
 
 Inter, Lucide, Cannon-es and Three.js notices are in [Notices](../Notices). The browser file includes its dependency notices.
