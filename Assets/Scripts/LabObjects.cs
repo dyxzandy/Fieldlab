@@ -103,6 +103,7 @@ namespace Fieldlab
                     b.Coil(center, .076f, .0165f, Mint, stripe: new Finish(0xD1FFF7));
                     break;
                 case Kind.Beam:
+                    int ticks = Mathf.FloorToInt(l * 50f + .0001f) - 1;
                     b.Box(center, V(l,h,w), Violet, .005f, .002f);
                     b.Box((h - .00045f) * Y, V(l - .013f, .001f, w - .012f), 0x633ACE, .003f, .0002f);
                     foreach (int s in Sides)
@@ -110,13 +111,13 @@ namespace Fieldlab
                         var n = s * Z;
                         b.Dot(center + (w * .5f + .0003f) * n, n, .012f, Lilac, 24);
                         b.Dot(center + (w * .5f + .0005f) * n, n, .006f, Navy, 16);
-                        for (int k = -24; k <= 24; ++k)
+                        for (int k = -ticks; k <= ticks; ++k)
                         {
                             var tick = V(k * .01f, h + .0004f, s * .034f);
                             b.Line(tick, tick - n * (k % 5 == 0 ? .017f : .008f), .0017f, Y, Lilac);
                         }
                     }
-                    for (int j = -4; j <= 4; ++j)
+                    for (int j = -(ticks-1)/5; j <= (ticks-1)/5; ++j)
                         b.Label((j * 5).ToString(), V(j * .05f, h + .0004f, 0), X, Z, .012f, White);
                     break;
             }

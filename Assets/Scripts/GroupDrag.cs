@@ -82,7 +82,7 @@ namespace Fieldlab
                     if (!origin.TryGetValue(d.id,out var start)) continue;
                     var target = start+delta;
                     foreach (var q in circuit.parts)
-                        if (!moving.Contains(q.id) && q.Overlaps(target.x,target.y,d.yaw)) return false;
+                        if (!moving.Contains(q.id) && q.Overlaps(target.x,target.y,d.yaw,d)) return false;
                 }
                 foreach (var d in circuit.parts)
                 {

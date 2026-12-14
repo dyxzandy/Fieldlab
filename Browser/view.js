@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { equipment } from './equipment.js';
 import { CircuitArt } from './circuit-art.js';
 import {CanvasRenderer,scaleAtFocus} from './canvas-renderer.js';
+import {make,stretch,cartGeometry} from './catalog.js';
+import {resizeHandles} from './resize-handles.js';
 import { Ruler } from './ruler.js';
 
 // All dimensions and contact points are in metres. The camera looks toward -Z.
@@ -279,8 +281,12 @@ function bench(scene,style) {
   return stops;
 }
 
-function cart(g, p, kg) {
+function cart(frame, p, kg, actual) {
   const {length:l,width:d,height:h} = p;
+  const {sx,sy,wheel:tyreScale,bottom}=cartGeometry(actual);
+  const g=group(frame);
+  g.scale.y=(actual.height-bottom)/(.052*sy);
+  g.position.y=h*(1-g.scale.y);
   box(g,ink,0,.033,0,l-.029,.022,d-.041,.007);
   box(g,blue,0,.055,0,l-.009,.038,d-.002,.006);
   box(g,'#5389f9',0,.072,0,l-.012,.009,d-.007,.004);
@@ -293,8 +299,10 @@ function cart(g, p, kg) {
     skin(g,tag,0,.054,s*(d/2-.00065),.067,.022,0,s===1?0:Math.PI);
     for(const t of [-1,1]) {
       disk(g,satin,s*(l/2-.013),h-.001,t*(d/2-.013),.003,.0025,12);
-      const wheel=group(g,s*(l/2-.031),.022,t*(d/2-.008));
-      g.userData.wheels.push(wheel);
+      const hub=group(frame,s*(l/2-.031),.022*tyreScale/sy,t*(d/2-.008));
+      hub.scale.set(tyreScale/sx,tyreScale/sy,1);
+      const wheel=group(hub);
+      frame.userData.wheels.push(wheel);
       disk(wheel,graphite,0,0,0,.022,.0155,32,HALF);
       disk(wheel,'#33465c',0,0,t*.0075,.0175,.0012,32,HALF);
       disk(wheel,amber,0,0,t*.008,.013,.002,28,HALF);
@@ -306,7 +314,8 @@ function cart(g, p, kg) {
       bake(wheel);
     }
   }
-  contact(g,l*.87,d*.86,.22,.0005,0,0,.44);
+  bake(g);
+  contact(frame,l*.87,d*.86,.22,.0005,0,0,.44);
 }
 function block(g,p,kg) {
   const {length:l,width:d,height:h} = p;
@@ -713,6 +722,7 @@ export class View {
     for(const m of this.arrow.children){
       m.castShadow=m.receiveShadow=false;m.renderOrder=9;
     }
+    this.resizeHandles=resizeHandles(this);
     this.home(); this.input();
     this.observer=new ResizeObserver(()=>this.resize());
     this.observer.observe(canvas);
@@ -931,6 +941,7 @@ export class View {
       }
       this.renderer.render(this.scene,this.camera);
       this.ruler.render();
+      this.resizeHandles();
     });
   }
   guides(x,y,z,alignedX,alignedZ){
@@ -957,7 +968,7 @@ export class View {
     const ids=[],v=new THREE.Vector3();
     for(const [id,m] of (this.electrical||this).models){
       if(m.userData.link||!m.visible)continue;
-      if(this.electrical)v.copy(m.position).setY(.04);
+      if(this.electrical)v.copy(m.position).setY(.04*m.scale.y);
       else v.copy(m.userData.center);
       v.project(this.camera);
       if(v.z<=-1||v.z>=1)continue;
@@ -1010,8 +1021,24 @@ export class View {
         model=group(this.scene);
         model.userData={id:p.id,key,wheels:[],shades:[],center:new THREE.Vector3()};
         const kg=+(p.mass || 0).toFixed(2)+' kg';
-        build[p.kind](model,p,kg);
-        bake(model);
+        if(links.has(p.kind)){
+          build[p.kind](model,p,kg);
+          bake(model)
+        }else{
+          // Keep authored trim, labels and moving details in the original
+          // coordinate system. Scale only the art, leaving the true extents
+          // for the camera, measurement, selection and physics.
+          const shape=make(p.kind,p.id);
+          const template={...p,length:stretch(p)?p.length:shape.length,width:shape.width,
+            height:p.kind==='Ramp'?p.height:shape.height};
+          const art=group(model);
+          art.userData.wheels=model.userData.wheels;
+          build[p.kind](art,template,kg,p);
+          bake(art);
+          art.scale.set(p.length/template.length,template.height?p.height/template.height:1,p.width/template.width);
+          model.userData.belt=art.userData.belt;
+          model.userData.light=art.userData.light;
+        }
         model.traverse(m=>{if(m.userData.contact)model.userData.shades.push(m);});
         model.userData.marker=links.has(p.kind)?linkMarker(model):selection(model,p);
         this.models.set(p.id,model);
@@ -1086,7 +1113,8 @@ export class View {
       if(m.userData.wheels.length && this.h.editable && !this.h.editable()) {
         const dir=this.forward.set(1,0,0).applyQuaternion(q);
         const dx=(x-m.position.x)*dir.x+(y-m.position.y)*dir.y+(z-m.position.z)*dir.z;
-        for(const wheel of m.userData.wheels)wheel.rotation.z-=dx/(.022*scale);
+        const turn=dx/(cartGeometry(p).radius*scale);
+        for(const wheel of m.userData.wheels)wheel.rotation.z-=turn;
       }
       // Grounding shadows are valid only when the bottom face rests on a surface.
       for(const s of m.userData.shades)s.visible=y<.006 && Math.abs(q.x)+Math.abs(q.z)<.04;

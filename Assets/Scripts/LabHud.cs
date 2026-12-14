@@ -369,7 +369,8 @@ namespace Fieldlab
             {
                 if(Application.isMobilePlatform)
                 {
-                    Tool("ScanLine",lab.ar.StartPlacement,isAR);
+                    Button(cursor,h-65,78,44,"AR","ScanLine",lab.ar.StartPlacement,isAR?Blue:White,isAR?White:Ink,14);
+                    cursor+=82;
                     if(isAR) Button(cursor,h-65,146,44,"Virtual canvas","Box",lab.ar.DesktopMode,White,Ink,14);
                     if(isAR) cursor+=154;
                 }

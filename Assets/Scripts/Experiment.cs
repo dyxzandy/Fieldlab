@@ -18,7 +18,7 @@ namespace Fieldlab
     {
         public int id, yaw, locks, a, b;
         public Kind kind;
-        public float x, z, mass, angle = 18, length, mu, speed, force;
+        public float x, z, mass, angle = 18, length, width, height, mu, speed, force;
         public float tilt, roll, lift, scale = 1;
         public float upSpeed, sideSpeed, upForce, sideForce, spinX, spinY, spinZ;
         public float gravityScale = 1, drag, bounce = -1;
@@ -81,9 +81,35 @@ namespace Fieldlab
         internal bool Coating => kind == Kind.Ice || kind == Kind.Mat || kind == Kind.Sand;
         internal bool Surface => Coating || kind == Kind.Ramp || kind == Kind.Platform ||
             kind == Kind.Conveyor || kind == Kind.Trampoline;
-        public float Width => Catalog[(int)kind].width;
-        public float Length => Stretch || Link ? length : Catalog[(int)kind].length;
-        public float Height => kind == Kind.Ramp ? Length * Mathf.Tan(angle * Mathf.Deg2Rad) : Catalog[(int)kind].height;
+        // Saved dimensions are local metres, before applying the uniform scale.
+        // JsonUtility supplies zero for newly added fields on older designs.
+        internal bool RoundBase => kind == Kind.Ball || kind == Kind.Marble || kind == Kind.Mass ||
+            kind == Kind.Cylinder || kind == Kind.Puck || kind == Kind.Cone || kind == Kind.Post || kind == Kind.Anchor;
+        internal bool RoundSide => kind == Kind.Ball || kind == Kind.Marble || kind == Kind.Wheel || kind == Kind.Hoop;
+        internal float MinLength => Stretch ? .15f : Catalog[(int)kind].length * .5f;
+        internal float MaxLength => Stretch ? 1.5f : Catalog[(int)kind].length * 3;
+        internal float BaseWidth => Catalog[(int)kind].width;
+        internal float BaseHeight => Catalog[(int)kind].height;
+        public float Length => length;
+        public float Width => RoundBase ? length : width;
+        public float Height => kind == Kind.Ramp ? Length * Mathf.Tan(angle * Mathf.Deg2Rad) : RoundSide ? length : height;
+
+        // Keep the four wheels circular and within the chassis footprint, even
+        // if a cart is stretched on only one axis. The art and contacts share
+        // this geometry so neither the tyres nor the deck floats off the floor.
+        internal float WheelScale => Mathf.Min(Length / .16f, Mathf.Min(Height / .078f, Width / .105f));
+        internal float WheelRadius => .0235f * WheelScale;
+        internal float AxleOffset => .047f * (Length / .16f);
+        internal float ChassisBottom => .026f * WheelScale;
+        internal float ChassisBalance => ChassisBottom + (Height - ChassisBottom) * (.021f / .052f);
+
+        internal void ResetSize()
+        {
+            scale = 1;
+            length = Catalog[(int)kind].length;
+            width = BaseWidth;
+            height = kind == Kind.Ramp ? Height : BaseHeight;
+        }
         public Vector3 Position => new Vector3(x, y, z);
         public Quaternion Rotation => Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(0, 0, pitch) * Quaternion.Euler(roll, 0, 0);
         public Vector3 Center => Position + Rotation * (Vector3.up * (Height * scale * .5f));
@@ -97,7 +123,7 @@ namespace Fieldlab
         {
             this.kind = kind; this.id = id; this.x = x; this.z = z;
             mass = Catalog[(int)kind].mass;
-            length = Catalog[(int)kind].length;
+            ResetSize();
             mu = kind == Kind.Mat ? .36f : kind == Kind.Ice ? .015f :
                 kind == Kind.Sand ? .72f : kind == Kind.Conveyor ? .6f :
                 kind >= Kind.Platform && kind <= Kind.Anchor ? .3f : .18f;
@@ -118,9 +144,14 @@ namespace Fieldlab
             scale = Link ? 1 : Mathf.Clamp(scale, .25f, 3f);
             gravityScale = Mathf.Clamp(gravityScale, 0, 2);
             if (Moving) mass = Mathf.Max(.001f, mass);
-            if (Stretch) length = Mathf.Clamp(length, .15f, 1.5f);
-            else if (!Link) length = Catalog[(int)kind].length;
-            if (kind == Kind.Ramp) angle = Mathf.Clamp(angle, 0, 80);
+            if (!Link)
+            {
+                if (kind == Kind.Ramp) angle = Mathf.Clamp(angle, 0, 80);
+                length = length > 0 ? Mathf.Clamp(length, MinLength, MaxLength) : Catalog[(int)kind].length;
+                width = RoundBase ? length : width > 0 ? Mathf.Clamp(width, .5f * BaseWidth, 3 * BaseWidth) : BaseWidth;
+                height = kind == Kind.Ramp || RoundSide ? Height :
+                    height > 0 ? Mathf.Clamp(height, .5f * BaseHeight, 3 * BaseHeight) : BaseHeight;
+            }
         }
 
         internal void ClampToCanvas(bool rails)

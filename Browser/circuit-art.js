@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {halfX,halfZ} from './circuit.js';
 
 // Circuit coordinates follow the Unity table convention. The browser camera
 // looks down -Z, so the handedness conversion happens once at the model root.
@@ -19,8 +20,10 @@ function meterValue(v,amps) {
 
 // Canvas textures are updated in place. Only a change to the reading paints
 // the LCD, so dragging a complete branch reuses all instrument geometry.
-function display(parent,w,h,y,kit) {
-  const surface=kit.group(parent,0,y,0);
+function display(parent,w,h,y,kit,labels) {
+  const plate=kit.group(parent,0,y,0);
+  labels.push(plate);
+  const surface=kit.group(plate);
   const canvas=document.createElement('canvas');
   canvas.width=512;canvas.height=Math.round(512*h/w);
   const ctx=canvas.getContext('2d');
@@ -45,6 +48,7 @@ function display(parent,w,h,y,kit) {
 function buildDevice(root,d,k){
   const {ink,box,group,disk,mesh,material,satin,steel,contact,bake}=k;
   const data=root.userData;
+  data.labels=[];
   box(root,ink,0,.009,0,.27,.018,.15,.008);
   box(root,'#e3edf6',0,.019,0,.269,.015,.149,.007);
   for(const s of [-1,1]){
@@ -69,7 +73,7 @@ function buildDevice(root,d,k){
     const mark=mesh(t,new THREE.TorusGeometry(.027,.0037,8,40),
       material('#139cff'),0,.044,0,HALF);
     mark.castShadow=mark.receiveShadow=false;mark.visible=false;
-    data.posts.push({mark,symbol,point:vector(),out:vector()});
+    data.posts.push({mount:t,mark,symbol,point:vector(),top:vector(),out:vector()});
   }
 
   let update=()=>{};
@@ -80,8 +84,8 @@ function buildDevice(root,d,k){
     box(panel,ink,0,.051,0,.139,.009,.085,.004);
     box(panel,'#0d2332',0,.055,0,.13,.003,.075,.0014);
     box(panel,current?'#fac958':'#78b4ff',0,.0528,-.056,.087,.001,.003);
-    const digits=display(panel,.124,.044,.0569,k);
-    const title=display(panel,.108,.018,.0535,k);
+    const digits=display(panel,.124,.044,.0569,k,data.labels);
+    const title=display(panel,.108,.018,.0535,k,data.labels);
     // Position the engraved legend on the lower lip of the meter.
     panel.children[panel.children.length-1].position.z=.054;
     title(current?'AMMETER':'VOLTMETER',current?'#4e3012':'#ffffff');
@@ -99,7 +103,7 @@ function buildDevice(root,d,k){
     box(root,'#2c2f39',-.058,.0701,0,.005,.0008,.022);
     box(root,'#dde5f2',.066,.0699,0,.014,.0008,.004);
     const plate=group(root,.013,.0701,0);
-    const digits=display(plate,.076,.044,0,k);
+    const digits=display(plate,.076,.044,0,k,data.labels);
     update=p=>digits(tidy(p.value)+' V','#ffffff',p.yaw*RAD);
   }else if(d.kind==='Resistor'){
     disk(root,satin,0,.049,0,.005,.195,16).rotation.z=HALF;
@@ -114,7 +118,7 @@ function buildDevice(root,d,k){
       disk(root,paint,x,.049,0,.0226,.009,32).rotation.z=HALF;
     }
     const read=group(root,0,.027,.048);
-    const digits=display(read,.104,.029,0,k);
+    const digits=display(read,.104,.029,0,k,data.labels);
     update=p=>{
       const exp=Math.floor(Math.log10(Math.max(p.value,1)))-2;
       const n=String(Math.round(p.value/10**exp)).padStart(3,'0');
@@ -132,7 +136,7 @@ function buildDevice(root,d,k){
     box(slider,RED,0,.088,0,.027,.012,.036,.004);
     box(slider,'#ffffff',0,.094,0,.005,.0008,.024);
     const read=group(root,0,.027,.048);
-    const digits=display(read,.106,.029,0,k);
+    const digits=display(read,.106,.029,0,k,data.labels);
     update=p=>{
       slider.position.x=.118*((p.value-1)/499-.5);
       digits(tidy(p.value)+' Ω',ink,legendAngle(p.yaw));
@@ -147,7 +151,7 @@ function buildDevice(root,d,k){
     box(pivot,ink,.086,.005,0,.043,.022,.037,.005);
     disk(root,satin,-.06,.05,0,.009,.040,18,HALF);
     const caption=group(root,0,.027,.049);
-    const digits=display(caption,.092,.027,0,k);
+    const digits=display(caption,.092,.027,0,k,data.labels);
     update=p=>{
       pivot.rotation.z=p.closed?0:.74;
       digits(p.closed?'ON':'OFF',p.closed?'#0c756a':'#c83735',legendAngle(p.yaw));
@@ -188,7 +192,7 @@ function intersects(a,b,rect){
   const {co,si}=rect;
   let lo=0,hi=1;
   for(let axis=0;axis<2;axis++){
-    const size=axis?.084:.144, pos=axis?az*co-ax*si:ax*co+az*si;
+    const size=axis?rect.hz:rect.hx, pos=axis?az*co-ax*si:ax*co+az*si;
     const diff=axis?dz*co-dx*si:dx*co+dz*si;
     if(Math.abs(diff)<1e-7){if(Math.abs(pos)>=size)return false;continue;}
     const t=(-size-pos)/diff,u=(size-pos)/diff;
@@ -198,11 +202,12 @@ function intersects(a,b,rect){
   return true;
 }
 function exits(post) {
-  const a=post.point,d=post.out;
+  const {point:a,out:d,scale}=post;
+  const end=.027*scale.x+.028,side=.075*scale.z+.028;
   return [
-    vector(a.x+.055*d.x,.037,a.z+.055*d.z),
-    vector(a.x-.103*d.z,.035,a.z+.103*d.x),
-    vector(a.x+.103*d.z,.035,a.z-.103*d.x)
+    vector(a.x+end*d.x,.037*scale.y,a.z+end*d.z),
+    vector(a.x-side*d.z,.035*scale.y,a.z+side*d.x),
+    vector(a.x+side*d.z,.035*scale.y,a.z-side*d.x)
   ];
 }
 function route(a,b,rects) {
@@ -234,8 +239,8 @@ function route(a,b,rects) {
   if(first.distanceTo(second)>.015)path.push(second);
   path.push(b.point.clone());
   // A short direct bridge between closely adjacent sockets is clearer.
-  if(a.point.distanceTo(b.point)<.137){
-    const pt=a.point.clone().lerp(b.point,.5);pt.y=.060;
+  if(a.mount.parent!==b.mount.parent&&a.point.distanceTo(b.point)<.137){
+    const pt=a.point.clone().lerp(b.point,.5);pt.y=.060*Math.max(a.scale.y,b.scale.y);
     return [a.point.clone(),pt,b.point.clone()];
   }
   // Keep bends near their sockets, even for leads spanning several metres.
@@ -269,11 +274,12 @@ function lead(parent,k) {
     // Geometry is local so a small lead keeps its shape far from (0, 0).
     // Picking samples remain in the world frame.
     wire.position.copy(a.point);
+    const maxHeight=.064*Math.max(1,a.scale.y,b.scale.y);
     for(let i=0;i<=n;i++){
       path.getPoint(i/n,pt);path.getTangent(i/n,dir);
       u.crossVectors(dir,up).normalize();
       v.crossVectors(dir,u).normalize();
-      pt.y=clamp(pt.y,.008,.064);
+      pt.y=clamp(pt.y,.008,maxHeight);
       samples[i].copy(pt);
       pt.sub(wire.position);
       for(let j=0;j<=sides;j++){
@@ -319,13 +325,21 @@ export class CircuitArt {
       const m=g.userData;
       m.part=d;m.update(d,c.fault);
       m.marker.visible=selected===d.id;
-      if(g.position.x!==d.x || g.position.z!==-d.z || g.rotation.y!==-d.yaw*RAD)reroute=true;
+      const sx=d.scaleX??1,sy=d.scaleY??1,sz=d.scaleZ??1,face=Math.min(sx,sz);
+      if(g.position.x!==d.x || g.position.z!==-d.z || g.rotation.y!==-d.yaw*RAD ||
+         g.scale.x!==sx || g.scale.y!==sy || g.scale.z!==sz)reroute=true;
       g.position.set(d.x,0,-d.z);g.rotation.y=-d.yaw*RAD;
+      g.scale.set(sx,sy,sz);
       g.updateMatrix();
-      rects.push({x:d.x,z:-d.z,co:Math.cos(d.yaw*RAD),si:Math.sin(d.yaw*RAD)});
+      rects.push({x:d.x,z:-d.z,co:Math.cos(d.yaw*RAD),si:Math.sin(d.yaw*RAD),hx:halfX(d)+.009,hz:halfZ(d)+.009});
+      // Keep sockets round and lettering legible even on long, narrow devices.
+      for(const label of m.labels)label.scale.set(face/sx,1,face/sz);
       for(let i=0;i<2;i++){
         const key=2*d.id+i,t=m.posts[i],sign=i?1:-1;
+        t.scale=g.scale;
+        t.mount.scale.set(face/sx,1,face/sz);
         t.point.set(sign*.108,.041,0).applyMatrix4(g.matrix);
+        t.top.set(sign*.108,.049,0).applyMatrix4(g.matrix);
         t.out.set(sign,0,0).applyQuaternion(g.quaternion);
         t.mark.visible=key===pending;
         t.symbol.rotation.y=d.yaw*RAD;
@@ -367,7 +381,7 @@ export class CircuitArt {
   socket(key,camera,bounds){
     const post=this.posts.get(key);
     if(!post)return null;
-    const v=post.point.clone();v.y=.049;v.project(camera);
+    const v=post.top.clone().project(camera);
     return {x:(v.x+1)*.5*bounds.width+bounds.left,y:(1-v.y)*.5*bounds.height+bounds.top};
   }
   // Screen-space tolerance makes even thin leads tappable at low zoom.
@@ -420,14 +434,14 @@ export class CircuitArt {
     let target=null;
     const v=vector(),w=vector();
     for(const [key,post] of this.posts){
-      v.copy(post.point);v.y=.049;
+      v.copy(post.top);
       const dist=v.distanceTo(camera.position);
       if(body && body.object.userData.id!==(key>>1) && body.distance<dist-.024)continue;
       w.copy(v).project(camera);if(w.z>=1||w.z<=-1)continue;
       const dx=(w.x+1)*.5*bounds.width+bounds.left-x;
       const dy=(1-w.y)*.5*bounds.height+bounds.top-y;
       const d=Math.hypot(dx,dy);
-      const physical=.026*bounds.height/(2*dist*Math.tan(camera.fov*RAD*.5));
+      const physical=.026*Math.min(post.scale.x,post.scale.z)*bounds.height/(2*dist*Math.tan(camera.fov*RAD*.5));
       let radius=Math.max(touch?13:8,physical);
       if(d<=radius&&body&&physical<radius){
         // At low zoom keep a draggable area between the two terminals.

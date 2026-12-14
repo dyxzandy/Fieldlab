@@ -106,11 +106,11 @@ function foundation(d){
 function terminals(d){
   const {c,s,project,model,tilt}=d;
   model.userData.posts.forEach((post,index)=>{
-    const p=project(post.point.clone().setY(.049));
+    const p=project(post.top);
     if(!valid(p))return;
     const r=22*s;
     const disk=(height,ratio,color)=>{
-      const q=project(post.point.clone().setY(height));
+      const q=project(post.point.clone().setY(height*model.scale.y));
       ellipse(c,q,r*ratio,r*ratio*tilt,color);
     };
     disk(.028,1.13,metal);
@@ -146,7 +146,7 @@ function meter(d,readouts){
     text(mid,angle);
   }else{
     // Lift the face-on display clear of the projected terminals in side views.
-    const y=Math.min(mid.y,...d.model.userData.posts.map(post=>d.project(post.point.clone().setY(.049)).y));
+    const y=Math.min(mid.y,...d.model.userData.posts.map(post=>d.project(post.top).y));
     readouts.push({mid,x:mid.x,y:y-47*s,s,color:shell[1],text});
   }
 }
@@ -189,7 +189,9 @@ function bands(value){
 }
 function resistor(d,rheostat){
   const {at,c,s,angle,p}=d;
-  const a=at(-64,0,49),b=at(64,0,49),w=dist(a,b),h=(rheostat?21:22)*s;
+  const a=at(-64,0,49),b=at(64,0,49),w=dist(a,b);
+  const normal=q=>((q.y-a.y)*(b.x-a.x)-(q.x-a.x)*(b.y-a.y))/Math.max(.001,w);
+  const h=Math.max(.01,Math.hypot(normal(at(0,22,49)),normal(at(0,0,71))));
   stroke(c,[at(-100,0,48),at(100,0,48)],'#597289',s*10);
   stroke(c,[at(-100,0,51),at(100,0,51)],'#cedee8',s*5);
   c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(b.y-a.y,b.x-a.x));
@@ -239,14 +241,36 @@ function toggle(d){
   ellipse(c,a,4*s,4*s,'#7f93ac');
   label(c,at(0,49,28),p.closed?'ON':'OFF',22*s,83*s,p.closed?'#007667':'#b82d3c',angle);
 }
+// Local circles and spheres can become ellipses after a nonuniform stretch.
+// Project their radii to get the two principal axes on the screen.
+function roundShape(c,at,y,sphere,paint){
+  const origin=at(0,0,y),axes=[at(1,0,y),at(0,1,y)];
+  if(sphere)axes.push(at(0,0,y+1));
+  let xx=0,xy=0,yy=0;
+  for(const p of axes){
+    const x=p.x-origin.x,v=p.y-origin.y;
+    xx+=x*x;xy+=x*v;yy+=v*v
+  }
+  const delta=Math.hypot(xx-yy,2*xy);
+  const sx=Math.sqrt((xx+yy+delta)/2),sy=Math.sqrt(Math.max(0,(xx+yy-delta)/2));
+  c.save();
+  c.translate(origin.x,origin.y);
+  c.rotate(.5*Math.atan2(2*xy,xx-yy));
+  c.scale(sx,Math.max(sy,sx*.1));
+  paint();c.restore()
+}
 function lamp(d){
-  const {at,c,s,p,tilt}=d;
+  const {at,c,p}=d;
   const power=d.fault||p.floating?0:Math.max(0,p.power||0);
   const brightness=Math.min(1,Math.sqrt(power/1.6));
-  ellipse(c,at(0,0,31),52*s,52*s*tilt,ink);
-  ellipse(c,at(0,0,42),46*s,46*s*tilt,['#fff','#efeee7','#c7c9c9']);
-  for(let i=0;i<3;i++)ellipse(c,at(0,0,50+i*7),27*s,27*s*tilt,metal);
-  const a=at(0,0,101),r=47*s;
+  const a={x:0,y:0};
+  const ring=(y,r,color)=>roundShape(c,at,y,false,()=>ellipse(c,a,r,r,color));
+  ring(31,52,ink);
+  ring(42,46,['#fff','#efeee7','#c7c9c9']);
+  for(let i=0;i<3;i++)ring(50+i*7,27,metal);
+  roundShape(c,at,101,true,()=>bulb(c,a,47,brightness));
+}
+function bulb(c,a,r,brightness){
   if(brightness){
     const glow=blend(c.createRadialGradient(a.x,a.y,0,a.x,a.y,2.35*r),['#ffeb94','#ffbf33a0','#ffa50200']);
     c.save();c.globalAlpha=brightness;ellipse(c,a,2.35*r,2.35*r,glow);c.restore();
@@ -260,8 +284,8 @@ function lamp(d){
     ellipse(c,a,r*.88,r*.88,['#fffff4','#fffccc','#ffef81']);c.restore();
   }
   stroke(c,[-2,-1,0,1,2].map(i=>({x:a.x+i*r*.2,y:a.y+(i%2===0?.13:-.06)*r})),
-    brightness>.1?'#fffbf2':'#698aa5',4*s);
-  c.beginPath();c.arc(a.x,a.y,r*.75,3.58,4.48);c.strokeStyle='#ffffffd9';c.lineWidth=6*s;c.stroke();
+    brightness>.1?'#fffbf2':'#698aa5',4);
+  c.beginPath();c.arc(a.x,a.y,r*.75,3.58,4.48);c.strokeStyle='#ffffffd9';c.lineWidth=6;c.stroke();
 }
 function cable(c,lead,project,scale,hover){
   const points=lead.userData.samples.map(v=>project(v));
@@ -298,9 +322,10 @@ export function drawCircuit(ctx,view,project){
     const at=(x,z,height)=>project(new Vector3(x/1000,height/1000,z/1000).applyMatrix4(model.matrix));
     const origin=at(0,0,30);
     if(!valid(origin))continue;
-    const s=scale(model.position);
-    if(!Number.isFinite(s)||s<=0)continue;
-    const radius=240*s;
+    const unit=scale(model.position);
+    if(!Number.isFinite(unit)||unit<=0)continue;
+    const s=unit*Math.min(model.scale.x,model.scale.z);
+    const radius=240*unit*Math.max(model.scale.x,model.scale.y,model.scale.z);
     if(origin.x < -radius||origin.x>canvas.clientWidth+radius||origin.y < -radius||origin.y>canvas.clientHeight+radius)continue;
     const a=at(-50,0,30),b=at(50,0,30);
     const raw=Math.atan2(b.y-a.y,b.x-a.x);

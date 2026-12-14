@@ -96,9 +96,23 @@ namespace Fieldlab
         public static void Item(Transform parent, Part part)
         {
             var b = new Builder();
+            if (part.Link) return;
+            if (part.kind == Kind.Cart)
+            {
+                Cart(b, part, parent);
+                return;
+            }
+            // Fixtures generate their own rails and markings along X. Keep
+            // those measured spans and stretch each remaining axis once, on
+            // the artwork only. Colliders use the real dimensions directly.
+            var actual = part;
+            part = actual.Copy();
+            part.ResetSize();
+            if (part.Stretch || part.kind == Kind.Beam) part.length = actual.Length;
+            parent.localScale = V(actual.Length / part.Length,
+                part.kind == Kind.Ramp ? 1 : actual.Height / part.Height, actual.Width / part.Width);
             switch (part.kind)
             {
-                case Kind.Cart: Cart(b, part, parent); break;
                 case Kind.Block: Block(b, part); break;
                 case Kind.Mass: Mass(b, part); break;
                 case Kind.Ramp: Ramp(b, part); break;
@@ -197,8 +211,13 @@ namespace Fieldlab
                     axle.Disk(d * .053f, .0038f, .001f, Steel, .00035f, 12, true);
                     axle.Line(d * .0529f + .008f * Y, d * .0529f + .0127f * Y, .002f, d, Dark);
                 }
-                axle.Bake(parent, s < 0 ? "Axle A" : "Axle B", V(s * .047f, .0235f, 0));
+                var wheel = axle.Bake(parent, s < 0 ? "Axle A" : "Axle B", V(s * p.AxleOffset, p.WheelRadius, 0));
+                wheel.localScale = V(p.WheelScale, p.WheelScale, p.Width / .105f);
             }
+            var chassis = b.Bake(parent, "Cart shell");
+            var heightFactor = (p.Height - p.ChassisBottom) / .052f;
+            chassis.localScale = V(p.Length / .16f, heightFactor, p.Width / .105f);
+            chassis.localPosition = (p.ChassisBottom - .026f * heightFactor) * Y;
         }
 
         static void Block(Builder b, Part p)
@@ -519,7 +538,7 @@ namespace Fieldlab
                 }
             }
 
-            public void Bake(Transform parent, string name, Vector3 offset = default, bool cast = true)
+            public Transform Bake(Transform parent, string name, Vector3 offset = default, bool cast = true)
             {
                 var mesh = new Mesh { name = name };
                 mesh.SetVertices(points);
@@ -540,6 +559,7 @@ namespace Fieldlab
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                     renderer.receiveShadows = false;
                 }
+                return child.transform;
             }
         }
     }

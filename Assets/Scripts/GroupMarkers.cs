@@ -55,7 +55,7 @@ namespace Fieldlab
                 foreach (Device d in devices)
                 {
                     if (d == null) continue;
-                    Place(default,new Vector3(.27f,.02f,.15f),new Vector3(d.x,0,d.z),
+                    Place(default,new Vector3(.27f*d.scaleX,.02f*d.scaleY,.15f*d.scaleZ),new Vector3(d.x,0,d.z),
                         Quaternion.AngleAxis(d.yaw,Vector3.up),true);
                 }
             }

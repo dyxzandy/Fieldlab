@@ -5,7 +5,8 @@ import {openActivity} from './activities.js';
 import {mechanics,mechanicsOrder,circuits,circuitsOrder,environment} from './lessons.js';
 import {matchesTool,setupShelf} from './shelf.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
-import {WORLD_LIMIT} from './catalog.js';
+import {WORLD_LIMIT,resetSize} from './catalog.js';
+import {sizePanel,bindSize} from './size-editor.js';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
 import {schematic,freeBody} from './diagrams.js';
 import {circuitLab} from './circuit-ui.js';
@@ -146,6 +147,7 @@ try{
       bar.hidden=!scale;
       if(scale){bar.style.width=scale.pixels+'px';bar.textContent=scale.label}
       $('#scene').classList.toggle('measuring',mode==='measure');
+      view?.resizeHandles?.();
       $('#percent').textContent=zoom+'%';
       $('#percent').title='Fit all (0) · X '+x.toFixed(2)+' m, Z '+z.toFixed(2)+' m';
       for(const el of $$('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode);
@@ -214,7 +216,7 @@ function shortcuts(){
     ['Pan the canvas','Drag empty space'],['Pan over equipment','Space + drag'],['Orbit the view','Right-drag'],['Select · Pan · Orbit','V · H · O'],
     ['Ruler · Exit tool','M · Esc'],['My designs','Ctrl / ⌘ + S'],['Search equipment','/'],['Notebook','N'],['Frame selection · Fit all','F · 0'],['Show or hide panels','Z'],['Toggle guides · Snap','G · B'],
     ['Select multiple','Shift + click or drag'],['Move 1 cm · 10 cm','Arrows · Shift + arrows'],
-    ['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
+    ['Resize a selected piece','S'],['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
     ['Undo · Redo','Ctrl / ⌘ + Z · Shift + Z'],
     ...(electrical?[['Connect terminals','Drag or tap two'],['Remove wire','Click wire']]:[['Lift a piece','Alt + drag'],['Run or pause','Space'],['Reset a trial','R']])
   ];
@@ -395,7 +397,7 @@ const ctrl=(key,label,unit,min,max,step=.01)=>[key,label,unit,min,max,step];
 const common={
   scale:ctrl('scale','Scale','×',.25,3),mass:ctrl('mass','Mass','kg',.01,10),
   mu:ctrl('mu','Friction (μ)','',0,1,.005),bounce:ctrl('bounce','Restitution','',0,1),
-  length:ctrl('length','Length','m',.15,1.5),speed:ctrl('speed','Initial speed X','m/s',-4,4),
+  length:ctrl('length','Length','m',.15,1.5,.001),speed:ctrl('speed','Initial speed X','m/s',-4,4),
   force:ctrl('force','Force X','N',-10,10,.05),
   lift:ctrl('lift','Lift Y','m',0,20,.005)
 };
@@ -407,7 +409,7 @@ function controls(obj,defs){
   }).join('')+'</div>'
 }
 function connect(obj,scope){
-  for(const input of $$(scope+' input[type=range]')){
+  for(const input of $$(scope+' input[type=range][data-key]')){
     const key=input.dataset.key, num=input.parentElement.querySelector('input[type=number]');
     // A slider handles nearby edits. Typing a value moves that window anywhere
     // on the canvas while preserving precise centimetre and millimetre steps.
@@ -505,17 +507,22 @@ function inspector(){
       content=controls(p,[rest,...(p.kind==='Spring'?[ctrl('stiffness','Stiffness','N/m',1,120,1),ctrl('damping','Damping','Ns/m',0,6,.05)]:[])])+
         row(mini('match','Match current separation',false,'Ruler'));
     }
-  }else if(p.mount){
-    content=controls(p,[d.mass])+'<p class="info">Drag this mass away from its host to unload it.</p>';
   }else{
-    const labels=moving(p)?['Setup','Pose','Motion','Body']:['Setup','Pose',...(p.kind==='Gate'?[]:['Surface'])];
+    const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size',...(p.kind==='Gate'?[]:['Surface'])];
     if(tab>=labels.length)tab=sub=0;
     content+=tabs(labels,tab);
     switch(labels[tab]){
+      case 'Size':
+        content+=sizePanel(p,mini('resetSize','Reset size',false,'RotateCcw'));
+        break;
       case 'Setup':{
+        if(p.mount){
+          content+=controls(p,[d.mass])+'<p class="info">Drag this mass away from its host to unload it.</p>';
+          break
+        }
         const fields=moving(p)?[d.mass,d.speed,d.force]:[stretch(p)?d.length:d.lift,d.scale];
         if(!moving(p)&&p.kind!=='Gate'){
-          fields.push(p.kind==='Ramp'?ctrl('angle','Ramp angle','°',1,75,1):p.kind==='Conveyor'?ctrl('speed','Belt speed','m/s',-2,2):p.kind==='Bumper'||p.kind==='Trampoline'?d.bounce:d.mu)
+          fields.push(p.kind==='Ramp'?ctrl('angle','Ramp angle','°',1,75,.01):p.kind==='Conveyor'?ctrl('speed','Belt speed','m/s',-2,2):p.kind==='Bumper'||p.kind==='Trampoline'?d.bounce:d.mu)
         }
         content+=controls(p,fields);
         if(p.kind==='Gate')content+='<p class="info">Place across a path to measure crossing times and speeds.</p>';
@@ -554,7 +561,26 @@ function inspector(){
   box.innerHTML=head('Properties','<button class="small" id="env" title="Edit environment">'+icon('Settings2')+'Environment</button>')+
     '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+content+actions;
   connect(p,'#inspect');updateSubtitle(p);
-  $$('.sections button').forEach((b,i)=>b.onclick=()=>{tab=i;sub=0;inspector()});
+  if($('#shapeSize')){
+    bindSize(box,p,{
+      begin:()=>undoPoint(),
+      apply:()=>{
+        layout(parts,p.id);updateSubtitle(p);
+        view?.sync(parts,selected,settings);mark(selection);updateData()
+      },
+      end:()=>{
+        view?.ensureVisible([p.id]);
+        if(p.overlap)notify('Separate overlapping pieces or lift one before running.')
+      }
+    });
+    $('#resetSize').onclick=()=>{
+      change(()=>resetSize(p));view?.ensureVisible([p.id])
+    }
+  }
+  $$('.sections button').forEach((b,i)=>b.onclick=()=>{
+    if(b.textContent==='Size')view?.setMode('select');
+    tab=i;sub=0;inspector()
+  });
   $$('.sub button').forEach((b,i)=>b.onclick=()=>{sub=i;inspector()});
   function change(fn){undoPoint();fn();layout(parts,p.id);render()}
   $('#pick').onclick=()=>picker(false);
@@ -754,12 +780,14 @@ $('#book').onclick=()=>{
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build.</b> Try a starter experiment or choose Blank table. Scroll the left shelf to browse all 27 tools or open the library to search. Click a piece or pick it in the layers list. Drop a mass on a block or cart to load it.</p>'+
+  '<p><b>Resize.</b> Select a piece and open Properties → Size or press S. Drag an axis handle or type the final measurement in centimetres. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
   '<p><b>Measure.</b> Use the ruler (M) to check distances. Tap two points or drag. Teal dots follow equipment centers. Front and side views show vertical distances. Space runs or pauses. Step forward 1/60 s when paused. Expand the chart to compare bodies or pin a trace. Change the graph quantity to inspect position, velocity, or energy. Export CSV before resetting with R.</p>'+
   '<p><b>Navigate.</b> Drag empty space to pan. Right-drag to orbit. Use F to frame your selection and 0 to fit all. Shift-click to select multiple pieces or hold Shift and drag a box around them. Move or delete the group as one edit. Scroll or pinch to zoom. Ctrl or Cmd + Z undoes edits, and Shift + Ctrl or Cmd + Z redoes them.</p>'+
-  '<p>The browser uses Cannon for 3D motion. The Unity project uses PhysX and adds camera AR. Results may differ between engines.</p>');
+  '<p><b>Augmented reality.</b> The web app uses a virtual canvas. In a native Unity mobile build, allow camera access, scan a level surface and tap Place lab. To return to AR while editing, tap AR next to View.</p>'+
+  '<p>The browser uses Cannon for 3D motion. Unity uses PhysX. Results may differ between engines.</p>');
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){
     e.preventDefault();
@@ -779,6 +807,14 @@ document.addEventListener('keydown',e=>{
       const input=$('#findEquipment');
       if(input?.offsetWidth){input.focus();input.select()}
       else {$('#tabs button:first-child').click();$('.search input')?.focus()}
+      return
+    }
+    if(e.code==='KeyS'){
+      const size=$$('#inspect .sections button').find(b=>b.textContent.trim()==='Size');
+      if(size){
+        if($('main').classList.contains('zen'))$('#zen').click();
+        view?.setMode('select');panel('inspect');size.click()
+      }else notify('Select a piece in edit mode to change its size.');
       return
     }
     const action={KeyN:'book',KeyM:'measure',Digit0:'home',Home:'home',KeyF:'focus',KeyV:'cursor',KeyH:'pan',KeyO:'orbit',KeyZ:'zen',KeyB:'grid',Equal:'in',Minus:'out'}[e.code];

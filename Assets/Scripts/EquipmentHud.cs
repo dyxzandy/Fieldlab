@@ -204,7 +204,7 @@ namespace Fieldlab
             for(int i=0;i<labels.Length;i++)
             {
                 int n=i;
-                Button(x+i*step,y,step-3,36,labels[i],"",()=>select(n),current==n?Pale:Bg,current==n?Blue:Sub,13);
+                Button(x+i*step,y,step-3,36,labels[i],"",()=>select(n),current==n?Pale:Bg,current==n?Blue:Sub,labels.Length>4?12:13);
             }
         }
 
@@ -228,23 +228,24 @@ namespace Fieldlab
                 LinkPanel(p,x);
                 return;
             }
-            if (p.mount!=0)
+            string[] tabs=p.mount!=0?new[]{"Setup","Size"}:p.Moving?
+                new[]{"Setup","Size","Pose","Motion","Body"}:new[]{"Setup","Size","Pose","Surface"};
+            if (tab>=tabs.Length) tab=subset=0;
+            Tabs(x+15,148,tabs,tab,n=>Switching(n));
+            switch(tab)
             {
-                Slider(x+18,166,"Mass"," kg",.05f,10,.05f,()=>p.mass,v=>{p.mass=v;lab.Changed(p);});
-                Label("Loaded on "+lab.experiment.Find(p.mount).Title+". Move the mass away to detach it.",x+19,241,245,100,16,Sub);
-            }
-            else
-            {
-                string[] tabs=p.Moving?new[]{"Setup","Pose","Motion","Body"}:new[]{"Setup","Pose","Surface"};
-                if (tab>=tabs.Length) tab=subset=0;
-                Tabs(x+15,148,tabs,tab,n=>Switching(n));
-                switch(tab)
-                {
-                    case 0: QuickFields(p,x+18,195); break;
-                    case 1: PoseFields(p,x+18,192); break;
-                    case 2: if(p.Moving) MotionFields(p,x+18,192); else SurfaceFields(p,x+18,196); break;
-                    case 3: BodyFields(p,x+18,192); break;
-                }
+                case 0:
+                    if (p.mount==0) QuickFields(p,x+18,195);
+                    else
+                    {
+                        Slider(x+18,195,"Mass"," kg",.05f,10,.05f,()=>p.mass,v=>{p.mass=v;lab.Changed(p);});
+                        Label("Loaded on "+lab.experiment.Find(p.mount).Title+". Move the mass away to detach it.",x+19,255,245,100,16,Sub);
+                    }
+                    break;
+                case 1: SizeFields(p,x+18,190); break;
+                case 2: PoseFields(p,x+18,192); break;
+                case 3: if(p.Moving) MotionFields(p,x+18,192); else SurfaceFields(p,x+18,196); break;
+                case 4: BodyFields(p,x+18,192); break;
             }
             bool group=lab.GroupCount>1;
             if(p.mount==0) Button(x+12,396,group?83:100,40,"Rotate",group?"":"RotateCw",lab.Turn,Bg,Ink,14);
@@ -289,15 +290,41 @@ namespace Fieldlab
             else
                 Slider(x,y,"Height above"," m",Mathf.Max(0,p.lift-1.5f),Mathf.Min(Experiment.MaxLift,p.lift+1.5f),.005f,()=>p.lift,v=>{p.lift=v;lab.Changed(p,false);});
             Slider(x,y+60,"Scale","x",.25f,3f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
-            if (p.kind==Kind.Ramp) Slider(x,y+120,"Incline","°",4,50,1,()=>p.angle,v=>{p.angle=v;lab.Changed(p);});
+            if (p.kind==Kind.Ramp) Slider(x,y+120,"Incline","°",1,75,1,()=>p.angle,v=>{p.angle=v;lab.Changed(p);});
             else if (p.kind==Kind.Conveyor) Slider(x,y+120,"Belt speed"," m/s",-2,2,.05f,()=>p.speed,v=>p.speed=v);
             else if(p.kind==Kind.Gate) Label("The gate measures crossing speed and time without stopping a body.",x,y+115,251,71,14,Sub);
             else Slider(x,y+120,"Friction","",0,1,.005f,()=>p.mu,v=>{p.mu=v;lab.Changed(p);});
         }
 
+        void SizeFields(Part p,float x,float y)
+        {
+            // Read and edit final dimensions in centimetres even when the
+            // uniform scale is set to a value other than one.
+            float cm=100*p.scale;
+            void Dimension(string label, float min, float max, Func<float> get, Action<float> put)
+            {
+                int steps=Mathf.Max(200,Mathf.CeilToInt((max-min)*cm*2));
+                Slider(x,y,label," cm",min*cm,max*cm,(max-min)*cm/steps,
+                    ()=>get()*cm,v=>{put(v/cm);lab.Changed(p);});
+                y+=54;
+            }
+            Dimension(p.RoundBase||p.RoundSide?"Diameter":"Length X",p.MinLength,p.MaxLength,()=>p.Length,v=>p.length=v);
+            if (!p.RoundBase) Dimension("Width Z",.5f*p.BaseWidth,3*p.BaseWidth,()=>p.Width,v=>p.width=v);
+            if (p.kind==Kind.Ramp)
+                Dimension("Rise Y",p.Length*Mathf.Tan(Mathf.Deg2Rad),p.Length*Mathf.Tan(75*Mathf.Deg2Rad),
+                    ()=>p.Height,v=>p.angle=Mathf.Clamp(Mathf.Atan2(v,p.Length)*Mathf.Rad2Deg,1,75));
+            else if (!p.RoundSide) Dimension("Height Y",.5f*p.BaseHeight,3*p.BaseHeight,()=>p.Height,v=>p.height=v);
+            if (p.RoundBase || p.RoundSide)
+                Label("Diameter keeps the cross section round.",x,y+2,250,42,14,Sub);
+            Button(x,354,130,36,"Reset size","RotateCcw",()=>{
+                lab.Checkpoint();p.ResetSize();lab.Changed(p);lab.dirty=true;
+            },Bg,Ink,14);
+            Label("Scale  "+p.scale.ToString("0.##")+"×",x+134,354,116,36,14,Sub,false,TextAnchor.MiddleRight);
+        }
+
         void PoseFields(Part p,float x,float y)
         {
-            Tabs(x-3,y,new[]{"Move","Rotate","Options"},subset,n=>Switching(1,n));
+            Tabs(x-3,y,new[]{"Move","Rotate","Options"},subset,n=>Switching(tab,n));
             y+=41;
             if (subset==0)
             {
@@ -324,7 +351,7 @@ namespace Fieldlab
 
         void MotionFields(Part p,float x,float y)
         {
-            Tabs(x-3,y,new[]{"Velocity","Force","Spin"},subset,n=>Switching(2,n));
+            Tabs(x-3,y,new[]{"Velocity","Force","Spin"},subset,n=>Switching(tab,n));
             y+=41;
             void Put(Action apply) { apply(); lab.Changed(p,false); }
             if (subset==0)
@@ -354,7 +381,7 @@ namespace Fieldlab
 
         void BodyFields(Part p,float x,float y)
         {
-            Tabs(x-3,y,new[]{"Material","Locks"},subset,n=>Switching(3,n));
+            Tabs(x-3,y,new[]{"Material","Locks"},subset,n=>Switching(tab,n));
             y+=41;
             if (subset==0)
             {
@@ -399,6 +426,7 @@ namespace Fieldlab
                     Button(x+i*85,y+125,80,39,name,"",()=>{
                         lab.Checkpoint();
                         p.kind=kind;
+                        p.height=p.BaseHeight;
                         p.mu=kind==Kind.Mat?.36f:kind==Kind.Ice?.015f:.72f;
                         lab.Changed(p);
                         lab.dirty=true;

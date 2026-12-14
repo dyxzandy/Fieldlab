@@ -11,29 +11,44 @@ namespace Fieldlab
         public int id, yaw;
         public DeviceKind kind;
         public float x, z, value;
+        public float scaleX = 1, scaleY = 1, scaleZ = 1;
         public bool closed;
         [NonSerialized] public double voltage, current, power;
         [NonSerialized] public bool floating;
         public string Title => kind.ToString() + " " + id.ToString("00");
         public bool Load => kind == DeviceKind.Resistor || kind == DeviceKind.Rheostat || kind == DeviceKind.Lamp;
         const double Deg = Math.PI / 180;
-        static float Extent(int degrees) => (float)(.135 * Math.Abs(Math.Cos(degrees * Deg)) +
-            .075 * Math.Abs(Math.Sin(degrees * Deg)));
+        public static bool ValidScale(float scale) => scale >= .5f && scale <= 2.5f;
+        public bool ValidateSize()
+        {
+            // JsonUtility can leave absent fields at zero in older designs.
+            if (scaleX == 0 && scaleY == 0 && scaleZ == 0) scaleX = scaleY = scaleZ = 1;
+            return ValidScale(scaleX) && ValidScale(scaleY) && ValidScale(scaleZ);
+        }
+        public float Height => scaleY * (kind == DeviceKind.Lamp ? .119f :
+            kind == DeviceKind.Switch && !closed ? .107f : kind == DeviceKind.Battery ? .085f :
+            kind == DeviceKind.Ammeter || kind == DeviceKind.Voltmeter ? .051f : .068f);
+        float RadiusX => .135f * scaleX;
+        float RadiusZ => .075f * scaleZ;
+        float Extent(int degrees) => (float)(RadiusX * Math.Abs(Math.Cos(degrees * Deg)) +
+            RadiusZ * Math.Abs(Math.Sin(degrees * Deg)));
         public float HalfX => Extent(yaw);
         public float HalfZ => Extent(yaw + 90);
 
-        // Compare the two 27 x 15 cm bases along all four local axes.
+        // Compare the stretched bases along all four local axes.
         // Angled devices can sit flush together without their boxes snagging.
-        public bool Overlaps(float otherX,float otherZ,int otherYaw)
+        public bool Overlaps(float otherX,float otherZ,int otherYaw,Device other = null)
         {
             double dx = otherX - x, dz = otherZ - z;
-            if (Math.Abs(dx) > .31 || Math.Abs(dz) > .31) return false;
+            double hx = other?.RadiusX ?? .135f, hz = other?.RadiusZ ?? .075f;
             double c = Math.Cos(yaw * Deg), s = Math.Sin(yaw * Deg);
             double u = Math.Cos(otherYaw * Deg), v = Math.Sin(otherYaw * Deg);
-            double across = Extent(yaw - otherYaw) + .135 - .0001;
-            double depth = Extent(yaw - otherYaw + 90) + .075 - .0001;
-            return Math.Abs(c*dx-s*dz)<across && Math.Abs(s*dx+c*dz)<depth &&
-                Math.Abs(u*dx-v*dz)<across && Math.Abs(v*dx+u*dz)<depth;
+            double along = Math.Abs(c*u+s*v), across = Math.Abs(c*v-s*u);
+            const double tolerance = .000001;
+            return Math.Abs(c*dx-s*dz) < RadiusX + hx*along + hz*across - tolerance &&
+                Math.Abs(s*dx+c*dz) < RadiusZ + hx*across + hz*along - tolerance &&
+                Math.Abs(u*dx-v*dz) < hx + RadiusX*along + RadiusZ*across - tolerance &&
+                Math.Abs(v*dx+u*dz) < hz + RadiusX*across + RadiusZ*along - tolerance;
         }
 
         public Device() { }
@@ -146,14 +161,40 @@ namespace Fieldlab
             return null;
         }
 
+        // A slider gesture always starts from the original center. Move just the
+        // edited component to an open spot if it outgrows the available space.
+        public bool Resize(Device p, float sx, float sy, float sz, float centerX, float centerZ)
+        {
+            if (p == null || !parts.Contains(p) || !Device.ValidScale(sx) ||
+                !Device.ValidScale(sy) || !Device.ValidScale(sz) ||
+                !(Math.Abs(centerX)<=CanvasLimit && Math.Abs(centerZ)<=CanvasLimit)) return false;
+            float oldX = p.scaleX, oldZ = p.scaleZ;
+            p.scaleX = sx; p.scaleZ = sz;
+            if (!parts.Exists(q => q != p && q.Overlaps(centerX,centerZ,p.yaw,p)))
+            {
+                p.x = centerX; p.z = centerZ;
+            }
+            else if (!Place(p,.008f,centerX,centerZ))
+            {
+                p.scaleX = oldX; p.scaleZ = oldZ;
+                return false;
+            }
+            p.scaleY = sy;
+            return true;
+        }
+
         // Look for an empty area at the centre or beside any existing piece.
         bool Place(Device p, float gap, float centerX, float centerZ)
         {
             var xs = new List<float> { centerX };
             var zs = new List<float> { centerZ };
+            var blocked = new List<(float x,float z,float dx,float dz)>();
+            float hx=p.HalfX, hz=p.HalfZ;
             foreach (var q in parts)
             {
-                float dx = p.HalfX + q.HalfX + gap, dz = p.HalfZ + q.HalfZ + gap;
+                if (q == p) continue;
+                float dx = hx + q.HalfX + gap, dz = hz + q.HalfZ + gap;
+                blocked.Add((q.x,q.z,dx,dz));
                 xs.Add(q.x - dx); xs.Add(q.x + dx);
                 zs.Add(q.z - dz); zs.Add(q.z + dz);
             }
@@ -164,10 +205,10 @@ namespace Fieldlab
                 float score = (x-centerX)*(x-centerX) + (z-centerZ)*(z-centerZ);
                 if (Math.Abs(x) > CanvasLimit || Math.Abs(z) > CanvasLimit || score >= best) continue;
                 bool clear = true;
-                foreach (var q in parts)
+                foreach (var q in blocked)
                 {
-                    if (Math.Abs(x - q.x) >= p.HalfX + q.HalfX + gap - .001 ||
-                        Math.Abs(z - q.z) >= p.HalfZ + q.HalfZ + gap - .001) continue;
+                    if (Math.Abs(x - q.x) >= q.dx - .000001 ||
+                        Math.Abs(z - q.z) >= q.dz - .000001) continue;
                     clear = false;
                     break;
                 }

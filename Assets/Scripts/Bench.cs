@@ -208,10 +208,12 @@ namespace Fieldlab
             switch (p.kind)
             {
                 case Kind.Cart:
-                    Box(t,new Vector3(0,.052f,0),new Vector3(.16f,.052f,.096f),m);
-                    foreach (float x in new[]{-.047f,.047f})
-                    foreach (float z in new[]{-.029f,.029f})
-                        Sphere(t,new Vector3(x,.0235f,z),.0235f,m);
+                    float bottom=p.ChassisBottom, radius=p.WheelRadius;
+                    Box(t,Vector3.up*((h+bottom)*.5f),new Vector3(l,h-bottom,w*(.096f/.105f)),m);
+                    float track=w*.5f-radius;
+                    foreach (float x in new[]{-p.AxleOffset,p.AxleOffset})
+                    foreach (float z in new[]{-track,track})
+                        Sphere(t,new Vector3(x,radius,z),radius,m);
                     break;
                 case Kind.Ball:
                 case Kind.Marble:
@@ -240,7 +242,7 @@ namespace Fieldlab
                 case Kind.Hoop:
                     // The center is physically empty. Small objects pass through.
                     const int n=24;
-                    float r=l*.5f, band=.012f;
+                    float r=l*.5f, band=.012f*(l/.185f);
                     for(int i=0;i<n;i++)
                     {
                         var segment=Child(t,"Rim");
@@ -259,9 +261,10 @@ namespace Fieldlab
                 case Kind.Gate:
                     // Design and selection targets only. Crossing detection uses
                     // the swept centre of each body, including very fast bodies.
+                    float upright=.016f*(w/p.BaseWidth), bridge=.024f*(h/p.BaseHeight);
                     foreach(int sign in new[]{-1,1})
-                        Box(t,new Vector3(0,h*.5f,sign*(w-.016f)*.5f),new Vector3(l,h,.016f),m).isTrigger=true;
-                    Box(t,new Vector3(0,h-.012f,0),new Vector3(l,.024f,w),m).isTrigger=true;
+                        Box(t,new Vector3(0,h*.5f,sign*(w-upright)*.5f),new Vector3(l,h,upright),m).isTrigger=true;
+                    Box(t,new Vector3(0,h-bridge*.5f,0),new Vector3(l,bridge,w),m).isTrigger=true;
                     break;
                 default:
                     Box(t,mid,new Vector3(l,h,w),m);
@@ -496,7 +499,7 @@ namespace Fieldlab
         static Vector3 DesignBalance(Piece obj)
         {
             var p=obj.part;
-            float y=p.kind==Kind.Cart ? .047f : p.kind==Kind.Cone ? p.Height*.28f : p.Height*.5f;
+            float y=p.kind==Kind.Cart ? p.ChassisBalance : p.kind==Kind.Cone ? p.Height*.28f : p.Height*.5f;
             var center=obj.root.TransformPoint(Vector3.up*y);
             if(obj.load==null) return center;
             return (center*p.mass + obj.load.Center*p.payload)/(p.mass+p.payload);
@@ -510,7 +513,7 @@ namespace Fieldlab
             var load=obj.load.part;
             float l=host.Length*host.scale, h=host.Height*host.scale, w=host.Width*host.scale;
             float r=.5f*load.Length*load.scale, t=load.Height*load.scale;
-            float hostY=host.kind==Kind.Cart ? .047f*host.scale : .5f*h;
+            float hostY=host.kind==Kind.Cart ? host.ChassisBalance*host.scale : .5f*h;
             float dy=hostY-obj.body.centerOfMass.y;
             float loadDy=h+.5f*t-obj.body.centerOfMass.y;
             float transverse=host.mass*dy*dy+load.mass*(loadDy*loadDy+(3*r*r+t*t)/12f);
@@ -705,7 +708,7 @@ namespace Fieldlab
                 obj.previous=center;
                 obj.peak=Mathf.Max(obj.peak,rb.velocity.magnitude);
                 if(obj.part.kind==Kind.Cart)
-                    obj.roll+=Vector3.Dot(ds,obj.root.right)/(.0235f*obj.part.scale)*Mathf.Rad2Deg;
+                    obj.roll+=Vector3.Dot(ds,obj.root.right)/(obj.part.WheelRadius*obj.part.scale)*Mathf.Rad2Deg;
                 if(gates.Count!=0) Sense(obj);
                 var local=table.InverseTransformPoint(center);
                 // Pause on a fall or a runaway numerical state, never for an

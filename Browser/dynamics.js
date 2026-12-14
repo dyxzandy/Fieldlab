@@ -5,11 +5,13 @@ import {
   Spring, HingeConstraint, DistanceConstraint, SAPBroadphase
 } from 'cannon-es';
 import {ContactSolver} from './contact.js';
-import {moving,link,center,rotation,launch,DEG} from './catalog.js';
+import {moving,link,center,rotation,launch,cartGeometry,DEG} from './catalog.js';
 
 const vector=(x=0,y=0,z=0)=>new Vec3(x,y,z);
 const rotZ=t=>new Quaternion().setFromAxisAngle(vector(0,0,1),t);
 const box=(l,h,w)=>new Box(vector(l/2,h/2,w/2));
+// Tyres spin about local Z. Narrow carts keep the correct track width.
+const axle=new Quaternion().setFromEuler(Math.PI/2,0,0);
 const shell=(l,h,w,peak)=>{
   // Local origin at the geometric midpoint. Side faces follow the right
   // hand rule. The ridge can be centred (wedge) or at -X (ramp).
@@ -23,22 +25,24 @@ function collider(b,p,m){
   const s=p.scale,l=p.length*s,h=p.height*s,w=p.width*s;
   const add=(shape,x=0,y=0,z=0,q)=>b.addShape(shape,vector(x,y-b._offset,z),q);
   switch(p.kind){
-    case 'Cart':
-      add(box(l,.052*s,.096*s),0,.013*s);
+    case 'Cart':{
+      const {sx,sz,radius,bottom}=cartGeometry(p);
+      add(box(l,h-bottom*s,.096*sz*s),0,bottom*s/2);
       for(const x of [-1,1])for(const z of [-1,1])
-        add(new Sphere(.022*s),x*.049*s,-.017*s,z*.044*s);
+        add(new Cylinder(radius*s,radius*s,.0155*sz*s,32),x*.049*sx*s,radius*s-h/2,z*.0445*sz*s,axle);
       break;
+    }
     case 'Ramp':case 'Wedge':add(shell(l,h,w,p.kind==='Ramp'?-1:0));break;
     case 'Ball':case 'Marble':add(new Sphere(l/2));break;
     case 'Mass':case 'Puck':case 'Cylinder':case 'Post':
       add(new Cylinder(l/2,l/2,h,16));break;
-    case 'Cone':add(new Cylinder(.009*s,l/2,h,16));break;
+    case 'Cone':add(new Cylinder(.09*l,l/2,h,16));break;
     case 'Wheel':add(new Cylinder(l/2,l/2,w,32),0,0,0,new Quaternion().setFromEuler(Math.PI/2,0,0));break;
     case 'Hoop':{
-      const n=20, r=l/2-.006*s;
+      const n=20, band=l*(.012/.185), r=(l-band)/2;
       for(let i=0;i<n;i++){
         const theta=2*Math.PI*i/n;
-        add(box(.012*s,2*r*Math.tan(Math.PI/n),w),r*Math.cos(theta),r*Math.sin(theta),0,rotZ(theta));
+        add(box(band,2*r*Math.tan(Math.PI/n),w),r*Math.cos(theta),r*Math.sin(theta),0,rotZ(theta));
       }
       break;
     }
@@ -99,6 +103,10 @@ function createBody(world,p,payload,settings){
   if(p.kind==='Conveyor')b._belt=q.vmult(vector(p.speed));
   collider(b,p,payload);
   if(dynamic){
+    // Shorter steps keep a shrunken item from crossing a thin surface in
+    // a single update. Preserve the normal step limit on full-size pieces.
+    const thin=p.kind==='Hoop'?p.length*(.012/.185):p.length;
+    b._maxTravel=Math.min(.009,.75*p.scale*Math.min(thin,p.height,p.width));
     b._lockedAxes=p.locks;
     b.linearFactor.set(p.locks&1?0:1,p.locks&2?0:1,p.locks&4?0:1);
     b.angularFactor.set(p.locks&8?0:1,p.locks&16?0:1,p.locks&32?0:1);
@@ -201,7 +209,7 @@ export function advance(sim,dt){
   // changing the 240 Hz sample clock.
   for(const b of mobile){
     const p=b._p,acceleration=Math.hypot(p.force,p.sideForce,p.upForce)*b.invMass;
-    subdivisions=Math.max(subdivisions,Math.ceil((b.velocity.length()+dt*acceleration)*dt/.009));
+    subdivisions=Math.max(subdivisions,Math.ceil((b.velocity.length()+dt*acceleration)*dt/b._maxTravel));
   }
   for(const s of springs){
     const invMass=s.bodyA.invMass+s.bodyB.invMass;

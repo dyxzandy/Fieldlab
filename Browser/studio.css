@@ -316,3 +316,26 @@ dialog :is(.search,.filters button,.library button){box-shadow:none}
   header #experiments span{display:none}
   header #experiments svg:first-child{display:block}
 }
+
+/* Physical size tools appear only for the active Size tab. */
+#side .sections:has(button:nth-child(5)) button{font-size:12px;padding-inline:2px}
+#side .sizeFooter{margin:8px 0;gap:5px;justify-content:space-between}
+#side .sizeHint{font-size:12px;color:var(--muted)}
+#side :is(#resetSize,#resetSizeDC){font-size:12px;padding-inline:9px;min-height:32px;gap:5px}
+#side :is(#resetSize,#resetSizeDC) svg{width:14px;height:14px}
+#side #circuitSize>.row{justify-content:flex-end;margin-top:8px}
+#side #circuitSize .info{margin:8px 0}
+#side #shapeSize .quantity input{width:67px}
+#resizeHandles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#resizeHandles .axisGrip{
+  position:absolute;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);
+  padding:0;width:24px;height:24px;min-height:0;min-width:0;border-radius:4px;
+  background:white;color:#1e4cb6;font-size:12px;font-weight:650;
+  border:1.5px solid #2254bc;box-shadow:0 0 0 1px white
+}
+#resizeHandles .axisGrip:before{content:'';position:absolute;right:50%;top:50%;height:1.5px;
+  width:var(--stem);transform:rotate(var(--rotation));transform-origin:right;
+  background:linear-gradient(to left,transparent 13px,#2254bc 13px);pointer-events:none}
+#resizeHandles .axisGrip:is(:hover,.resizing,:focus-visible){color:white;background:var(--blue)}
+#resizeHandles .axisGrip:after{content:'';position:absolute;inset:-5px}
+@media(pointer:coarse){#resizeHandles .axisGrip{width:29px;height:29px}}

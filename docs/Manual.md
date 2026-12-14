@@ -135,6 +135,17 @@ Scroll inside the left equipment shelf to move from bodies to structures, surfac
 
 Select a friction mat and open **Surface** for ice, mat and sand presets. The compact shelf uses the ball, block and ramp in place of the separate marble, crate and wedge entries. Older designs and starter layouts retain their original pieces.
 
+### Resize equipment
+
+Select one item in edit mode and open **Properties → Size**. On a phone, tap **Properties** at the bottom of the web app. In the browser, **S** opens Size for the selected piece. Drag an X, Z or Y handle along its axis or edit the matching field. The handles follow the orientation of the item. In edge-on views, use the slider or rotate the view to expose a hidden axis.
+
+- Mechanics dimensions are in centimetres and include any uniform scale. Length runs along local X, width along Z and height along Y. A diameter controls linked axes on round equipment. Mass stays fixed when dimensions change.
+- A ramp keeps its angle as you change length. Set **Rise Y** to adjust the angle for a given horizontal run. Set width to change the lane. A cart resting on the incline follows the deck as it changes.
+- Circuit components resize independently from 50% to 250% per axis. Connected leads follow the terminals. The component may shift to make room. Voltage and resistance settings stay fixed.
+- **Reset size** restores the equipment dimensions and uniform scale. A ramp retains its angle. With multiple pieces selected, Size edits the active piece. Select just one for canvas handles. Springs, ropes and rods have separate length settings. A hinge connects two points.
+
+Saved designs and editable SVG diagrams retain these measurements. Older designs use the original dimensions for any missing fields.
+
 ### Control motion in three dimensions
 
 - **Setup** changes frequently used values such as mass, initial speed and applied force. Select a ramp to change length and incline, or a conveyor to set belt speed and direction. Scale changes dimensions and leaves mass unchanged.
@@ -205,7 +216,9 @@ The Unity Editor and desktop builds use the virtual canvas. Camera AR needs an A
 
 ### Place and check the lab
 
-Allow camera access and move the device slowly across a well-lit, textured table or floor. Point the center of the screen at the intended center of the lab. The outline shows a 1.60 m × 0.86 m reference area around the chosen view center. In AR the grid is replaced by a local tabletop. With rails off, the simulation floor extends beyond it. The app does not detect real obstacles or the edges of your furniture. Keep experiments in reach and use the virtual view for large layouts. Check that the outline fits the real surface before placing the lab. The scanner tests only the center point against a detected upward-facing plane. A single AR anchor keeps the lab registered as you move around it. Tracking corrections move the camera coordinate system so they do not disturb the experiment.
+The native Android and iOS builds open in placement mode automatically. The browser and installed PWA have a virtual canvas only. If you chose **Virtual table** or **Virtual canvas** in the mobile build, return to edit mode and tap **AR** beside **View** on the bottom toolbar. Older mobile builds show a scan-frame icon at this location. During a mechanics trial, reset to edit before opening AR.
+
+Allow camera access and move the device slowly across a well-lit, textured table or floor. Point the center of the screen at the intended center of the lab. The outline shows a 1.60 m × 0.86 m reference area around the chosen view center. In AR the grid is replaced by a local tabletop. With rails off, the simulation floor extends beyond it. The app does not detect real obstacles or the edges of your furniture. Keep experiments in reach and use the virtual view for large layouts. Check that the outline fits the real surface, then tap **Place lab** when the button becomes active. The scanner tests only the center point against a detected upward-facing plane. A single AR anchor keeps the lab registered as you move around it. Tracking corrections move the camera coordinate system so they do not disturb the experiment.
 
 Try walking a short distance sideways while keeping the lab in view. Check that its feet stay on the selected surface, drag a block to the ramp, then run and reset a trial. If tracking is lost, point back toward the same area or place the table again. AR placement lasts for the current session. The virtual view remains available if AR services or camera access are unavailable.
 

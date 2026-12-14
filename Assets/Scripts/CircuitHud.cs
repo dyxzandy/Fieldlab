@@ -14,6 +14,7 @@ namespace Fieldlab
             DeviceKind.Ammeter,DeviceKind.Voltmeter,DeviceKind.Lamp
         };
         static readonly Color RedPost=C(0xc93440), BlackPost=C(0x25354a), Mint=C(0xe4f6f2), Blush=C(0xffeaec);
+        bool circuitSize;
 
         static string Quantity(double value,string unit)
         {
@@ -111,20 +112,30 @@ namespace Fieldlab
             {
                 Icon(d.kind.ToString(),x+9,102,57,40,White);
                 SelectedTitle(d.Title,x+69,162);
-                Area(x+16,151,254,1,Line);
-                DeviceSettings(x+18,161,d);
-                Area(x+16,267,254,1,Line);
-                Slider(x+18,273,"Rotation","°",0,359,1,()=>d.yaw,v=>lab.RotateSelection((int)v-d.yaw,true));
-                for(int i=0;i<2;i++)
+                void Tab(bool size)
                 {
-                    int key=2*d.id+i;
-                    bool activePost=key==lab.terminal;
-                    Button(x+17+130*i,329,122,36,activePost?"Cancel":i==0?"+   Red":"−   Black","",
-                        ()=>SelectTerminal(activePost?-1:key),i==0?RedPost:BlackPost,White,16);
+                    bool active=circuitSize==size;
+                    Button(x+(size?147:17),147,122,34,size?"Size":"Setup","",
+                        ()=>{circuitSize=size;lab.dirty=true;},active?Pale:Bg,active?Blue:Sub,15);
                 }
-                Button(x+17,371,76,36,"+90°","",lab.Turn,Bg,Ink);
-                Button(x+100,371,72,36,"Copy","",lab.Duplicate,Bg,Ink);
-                Button(x+179,371,90,36,lab.GroupCount>1?"Delete "+lab.GroupCount:"Delete","",lab.DeleteDevice,Blush,Danger,14);
+                Tab(false);
+                Tab(true);
+                if(circuitSize) DeviceSize(x+18,190,d);
+                else
+                {
+                    DeviceSettings(x+18,186,d);
+                    Slider(x+18,285,"Rotation","°",0,359,1,()=>d.yaw,v=>lab.RotateSelection((int)v-d.yaw,true));
+                    for(int i=0;i<2;i++)
+                    {
+                        int key=2*d.id+i;
+                        bool activePost=key==lab.terminal;
+                        Button(x+17+130*i,341,122,33,activePost?"Cancel":i==0?"+   Red":"−   Black","",
+                            ()=>SelectTerminal(activePost?-1:key),i==0?RedPost:BlackPost,White,16);
+                    }
+                    Button(x+17,378,76,33,"+90°","",lab.Turn,Bg,Ink);
+                    Button(x+100,378,72,33,"Copy","",lab.Duplicate,Bg,Ink);
+                    Button(x+179,378,90,33,lab.GroupCount>1?"Delete "+lab.GroupCount:"Delete","",lab.DeleteDevice,Blush,Danger,14);
+                }
             }
 
             Panel(x,432,286,h-449);
@@ -158,6 +169,18 @@ namespace Fieldlab
             if(status=="Ammeter bypassed") return "Remove the lead across the ammeter. Connect it in series.";
             if(status=="Ideal source loop") return "Break the loop of ideal sources or meters. Add resistance.";
             return "Check the wiring and component values before measuring.";
+        }
+
+        void DeviceSize(float x,float y,Device d)
+        {
+            float startX=d.x, startZ=d.z;
+            void Resize(float sx,float sy,float sz) => lab.ResizeDevice(d,sx,sy,sz,startX,startZ);
+            Slider(x,y,"Length X","%",50,250,1,()=>d.scaleX*100,v=>Resize(v/100,d.scaleY,d.scaleZ));
+            Slider(x,y+59,"Width Z","%",50,250,1,()=>d.scaleZ*100,v=>Resize(d.scaleX,d.scaleY,v/100));
+            Slider(x,y+118,"Height Y","%",50,250,1,()=>d.scaleY*100,v=>Resize(d.scaleX,v/100,d.scaleZ));
+            Button(x,y+181,250,38,"Reset size","",()=>{
+                lab.Checkpoint(); Resize(1,1,1); lab.dirty=true;
+            },Bg,Ink,15).interactable=d.scaleX!=1 || d.scaleY!=1 || d.scaleZ!=1;
         }
 
         void DeviceSettings(float x,float y,Device d)
@@ -221,7 +244,7 @@ namespace Fieldlab
                     "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Turn off Multi-select to wire on the table. Tap two terminals or drag between them. Tap a wire to remove it.",
                     "Connect an ammeter in series and a voltmeter in parallel. Tap the switch to open or close it.",
-                    "Change a resistance or source voltage for live readings. Choose Diagram to see the circuit schematic.",
+                    "Select Size to stretch a component without changing its readings. Choose Diagram to see the schematic.",
                     "Use the save menu to import or export circuit designs. Choose Export for a CSV of the readings."
                 };
                 for(int i=0;i<tips.Length;i++)

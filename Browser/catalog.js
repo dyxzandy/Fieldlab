@@ -74,6 +74,66 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const spherical=p=>p.kind==='Ball'||p.kind==='Marble';
 const drum=p=>['Cylinder','Puck','Post','Mass'].includes(p.kind);
 const rim=p=>p.kind==='Wheel'||p.kind==='Hoop';
+const circular=p=>drum(p)||p.kind==='Cone'||p.kind==='Anchor';
+const axesOfSize=['length','width','height'];
+// Parts keep dimensions in metres before the uniform scale. A diameter is
+// one physical input even if it defines two or three axes of a collider.
+export function sizeAxes(p){
+  if(link(p))return [];
+  if(spherical(p))return ['length'];
+  if(rim(p))return ['length','width'];
+  if(circular(p))return ['length','height'];
+  return axesOfSize
+}
+export function sizeLimits(p,key){
+  if(key==='length'&&stretch(p))return [.15,1.5];
+  if(key==='height'&&p.kind==='Ramp')return [p.length*Math.tan(DEG),p.length*Math.tan(75*DEG)];
+  const initial=sizes[p.kind][axesOfSize.indexOf(key)];
+  return [initial*.5,initial*3]
+}
+// A cart stretches its chassis and axle spacing. Tyres keep a circular
+// cross-section and the chassis meets each axle even on narrow carts.
+export function cartGeometry(p){
+  const sx=p.length/.16,sy=p.height/.078,sz=p.width/.105;
+  const wheel=Math.min(sx,sy,sz);
+  return {sx,sy,sz,wheel,radius:.022*wheel,bottom:.026*wheel}
+}
+export function resetSize(p){
+  if(link(p))return;
+  [p.length,p.width,p.height]=sizes[p.kind];
+  p.scale=1;
+  applyDimensions(p)
+}
+export function applyDimensions(p){
+  if(link(p))return;
+  const defaults=sizes[p.kind];
+  for(const key of axesOfSize){
+    if(key==='height'&&p.kind==='Ramp')continue;
+    const [min,max]=sizeLimits(p,key);
+    const val=p[key]||defaults[axesOfSize.indexOf(key)];
+    p[key]=clamp(val,min,max)
+  }
+  if(spherical(p)||circular(p))p.width=p.length;
+  if(spherical(p)||rim(p))p.height=p.length;
+  if(p.kind==='Ramp')p.height=p.length*Math.tan(p.angle*DEG)
+}
+// Size controls show the final physical dimensions, including uniform scale.
+export function sizeFields(p){
+  const units=p.scale*100,keys=sizeAxes(p);
+  return keys.map(key=>{
+    const [low,high]=sizeLimits(p,key);
+    const label=key==='length'?(keys.length<3?'Diameter':'Length X'):key==='width'?'Width Z':p.kind==='Ramp'?'Rise Y':'Height Y';
+    return {key,label,min:low*units,max:high*units,value:p[key]*units}
+  })
+}
+export function setSizeCm(p,key,value){
+  if(!Number.isFinite(value)||!sizeAxes(p).includes(key))return;
+  const [min,max]=sizeLimits(p,key);
+  const metres=clamp(value/(100*p.scale),min,max);
+  if(key==='height'&&p.kind==='Ramp')p.angle=Math.atan2(metres,p.length)/DEG;
+  else p[key]=metres;
+  applyDimensions(p)
+}
 
 // Projection onto a candidate support normal. Round solids use their radius
 // so balls do not hover on an incline.
@@ -180,7 +240,7 @@ function overlap(A,B){
     const {p,q}=shape;
     if(p.kind==='Hoop'){
       const d=q.conjugate().vmult(delta);
-      const inside=(p.length/2-.012)*p.scale;
+      const inside=p.length*(.5-.012/.185)*p.scale;
       const clearance=spherical(other.p)?half(other.p,'length'):
         Math.hypot(other.p.length,other.p.height,other.p.width)*other.p.scale/2;
       if(Math.hypot(d.x,d.y)+clearance<=inside+.001)return false;
@@ -212,8 +272,7 @@ export function arrange(parts,edited=0){
     p.distance=p.velocity=p.vx=p.vy=p.vz=p.wx=p.wy=p.wz=p.payload=0;
     p.gateTime=p.gateSpeed=p.gateCount=p.beltTravel=0;
     p.outOfBounds=p.crowded=p.overlap=p.buried=false;
-    if(stretch(p))p.length=clamp(p.length,.15,1.5);
-    if(p.kind==='Ramp')p.height=p.length*Math.tan(p.angle*DEG);
+    applyDimensions(p);
     if(!moving(p))seat(p,[],edited);
   }
   // Restore existing attachments before placing any new loads. A steep

@@ -149,7 +149,7 @@ namespace Fieldlab
                 {
                     Vector3 to=Target(d.x,d.z);
                     if (Mathf.Abs(to.x)>Circuit.CanvasLimit || Mathf.Abs(to.z)>Circuit.CanvasLimit ||
-                        circuit.parts.Exists(q=>!IsGrouped(q.id) && q.Overlaps(to.x,to.z,Angle(d.yaw))))
+                        circuit.parts.Exists(q=>!IsGrouped(q.id) && q.Overlaps(to.x,to.z,Angle(d.yaw),d)))
                     {
                         Notify("Move the selection to give it room to rotate.");
                         return;
@@ -221,7 +221,7 @@ namespace Fieldlab
                 {
                     float x=d.x+shift.x,z=d.z+shift.y;
                     if(Mathf.Abs(x)>Circuit.CanvasLimit || Mathf.Abs(z)>Circuit.CanvasLimit ||
-                        circuit.parts.Exists(q=>q.Overlaps(x,z,d.yaw))) return false;
+                        circuit.parts.Exists(q=>q.Overlaps(x,z,d.yaw,d))) return false;
                 }
                 return true;
             }
@@ -237,7 +237,9 @@ namespace Fieldlab
                 foreach(var d in group)
                 {
                     while(circuit.Find(id)!=null) id++;
-                    var q=new Device(id++,d.kind,d.x+shift.x,d.z+shift.y,d.yaw){closed=d.closed,value=d.value};
+                    var q=new Device(id++,d.kind,d.x+shift.x,d.z+shift.y,d.yaw) {
+                        closed=d.closed,value=d.value,scaleX=d.scaleX,scaleY=d.scaleY,scaleZ=d.scaleZ
+                    };
                     clones.Add(d.id,q);
                     circuit.parts.Add(q);
                 }

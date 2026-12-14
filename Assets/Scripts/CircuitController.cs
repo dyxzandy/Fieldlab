@@ -141,6 +141,17 @@ namespace Fieldlab
             DrawCircuit(false);
         }
 
+        public void ResizeDevice(Device d, float sx, float sy, float sz, float startX, float startZ)
+        {
+            if (!circuits || d != device) return;
+            if (!circuit.Resize(d,sx,sy,sz,startX,startZ))
+            {
+                Notify("Move this component to make room for the new size.");
+                return;
+            }
+            DrawCircuit(false);
+        }
+
         void DrawCircuit(bool rebuildHud = true)
         {
             circuitArt.Sync(circuit, device?.id ?? 0, terminal);
@@ -204,7 +215,7 @@ namespace Fieldlab
             x = Mathf.Clamp(goalX,-Circuit.CanvasLimit,Circuit.CanvasLimit);
             z = Mathf.Clamp(goalZ,-Circuit.CanvasLimit,Circuit.CanvasLimit);
             foreach (var other in circuit.parts)
-                if (item!=other && other.Overlaps(x,z,yaw)) return false;
+                if (item!=other && other.Overlaps(x,z,yaw,item)) return false;
             return true;
         }
 
@@ -281,7 +292,8 @@ namespace Fieldlab
             Circuit loaded;
             try { loaded = JsonUtility.FromJson<Circuit>(PlayerPrefs.GetString(CircuitSaveKey)); }
             catch (ArgumentException) { loaded = null; }
-            if (loaded?.parts == null || loaded.wires == null || loaded.lesson < 0 ||
+            if (loaded?.parts == null || loaded.parts.Exists(d=>d==null || !d.ValidateSize()) ||
+                loaded.wires == null || loaded.lesson < 0 ||
                 loaded.lesson >= Circuit.Names.Length)
             {
                 Notify("The saved circuit could not be read.");

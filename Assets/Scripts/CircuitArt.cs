@@ -13,10 +13,10 @@ namespace Fieldlab
     {
         sealed class Unit
         {
-            public Transform root, panel;
+            public Transform root, panel, faceMount;
             public DeviceKind kind;
-            public Vector3 center, right;
-            public float clearanceX, clearanceZ;
+            public Vector3 center, right, size;
+            public float clearanceX, clearanceZ, height;
             public double display = double.NaN;
             public bool fault, floating;
         }
@@ -94,26 +94,34 @@ namespace Fieldlab
                     unit = new Unit { root = Child(root,d.Title), kind = d.kind };
                     units.Add(d.id,unit);
                     LabArt.DeviceMount(unit.root,d.kind);
+                    unit.faceMount = Meter(d.kind) ? Child(unit.root,"Upright display") : unit.root;
                 }
                 unit.center = unit.root.localPosition = new Vector3(d.x,0,d.z);
                 unit.root.localRotation = Quaternion.AngleAxis(d.yaw, Vector3.up);
+                unit.size = unit.root.localScale = new Vector3(d.scaleX,d.scaleY,d.scaleZ);
+                unit.height = d.Height;
                 unit.right = unit.root.localRotation * Vector3.right;
-                unit.clearanceX = Mathf.Abs(unit.right.x)*.087f + Mathf.Abs(unit.right.z)*.071f;
-                unit.clearanceZ = Mathf.Abs(unit.right.z)*.087f + Mathf.Abs(unit.right.x)*.071f;
+                unit.clearanceX = Mathf.Abs(unit.right.x)*.087f*d.scaleX + Mathf.Abs(unit.right.z)*.071f*d.scaleZ;
+                unit.clearanceZ = Mathf.Abs(unit.right.z)*.087f*d.scaleX + Mathf.Abs(unit.right.x)*.071f*d.scaleZ;
                 double value = Display(d);
                 if (!unit.panel || !value.Equals(unit.display) || unit.fault != c.fault ||
                     unit.floating != d.floating)
                 {
                     Drop(unit.panel);
-                    unit.panel = Child(unit.root,"Instrument");
+                    unit.panel = Child(unit.faceMount,"Instrument");
                     LabArt.DeviceFace(unit.panel,d,c.fault);
                     unit.display = value;
                     unit.fault = c.fault;
                     unit.floating = d.floating;
                 }
-                // Meter faces pivot on their circular bezels. Their digits remain
-                // upright relative to the bench even when a module is reversed.
-                if (Meter(d.kind)) unit.panel.localRotation = Quaternion.Inverse(unit.root.localRotation);
+                // Undo the uneven stretch before counter-rotating a meter's
+                // digits, so their proportions stay readable at any yaw.
+                if (Meter(d.kind))
+                {
+                    float fit = Mathf.Min(d.scaleX,d.scaleZ);
+                    unit.faceMount.localScale = new Vector3(fit/d.scaleX,1,fit/d.scaleZ);
+                    unit.panel.localRotation = Quaternion.Inverse(unit.root.localRotation);
+                }
             }
 
             bool chosen = units.TryGetValue(selectedId,out var current);
@@ -122,10 +130,11 @@ namespace Fieldlab
             {
                 selection.localPosition = current.root.localPosition;
                 selection.localRotation = current.root.localRotation;
+                selection.localScale = current.size;
             }
             bool waiting = units.TryGetValue(pendingTerminal / 2,out var pending) && pendingTerminal >= 0;
             socket.gameObject.SetActive(waiting);
-            if (waiting) socket.localPosition = Port(pending,pendingTerminal);
+            if (waiting) PositionRing(socket,pending,pendingTerminal);
 
             while (leads.Count > c.wires.Count)
             {
@@ -161,7 +170,13 @@ namespace Fieldlab
         static Vector3 Outward(Unit unit,int key) =>
             (key & 1) == 0 ? -unit.right : unit.right;
         static Vector3 Port(Unit unit,int key) =>
-            unit.center + .105f * Outward(unit,key) + Vector3.up * .050f;
+            unit.center + .105f * unit.size.x * Outward(unit,key) + Vector3.up * (.050f * unit.size.y);
+        static void PositionRing(Transform ring,Unit unit,int terminal)
+        {
+            ring.localPosition = Port(unit,terminal);
+            ring.localRotation = unit.root.localRotation;
+            ring.localScale = unit.size;
+        }
 
         const int Segments = 32;
         static readonly float[] Bends = { 0,.075f,-.075f,.15f,-.15f,.24f,-.24f,.34f,-.34f };
@@ -198,28 +213,34 @@ namespace Fieldlab
                 straight[i] = a*(s*s*s) + 3*c*(s*s*t) + 3*d*(s*t*t) + b*(t*t*t);
                 straight[i].y += .020f * Mathf.Sin(Mathf.PI*t);
             }
-            float best = float.MaxValue, bend = 0;
+            float best = float.MaxValue, bend = 0, lift = 0;
             foreach (float offset in Bends)
             {
-                float cost = Mathf.Abs(offset);
+                float cost = Mathf.Abs(offset), rise = 0;
                 for (int i = 2; i < Segments-1 && cost < best; i += 2)
                 {
                     float t = i/(float)Segments;
                     Vector3 p = straight[i] + side*(16*t*t*(1-t)*(1-t)*offset);
                     foreach (var u in units.Values)
                     {
-                        if (Mathf.Abs(p.x-u.center.x) < u.clearanceX &&
-                            Mathf.Abs(p.z-u.center.z) < u.clearanceZ) cost += 1;
+                        if (Mathf.Abs(p.x-u.center.x) >= u.clearanceX ||
+                            Mathf.Abs(p.z-u.center.z) >= u.clearanceZ) continue;
+                        cost += 1;
+                        rise = Mathf.Max(rise,u.height+.012f-p.y);
                     }
                 }
-                if (cost < best) { best = cost; bend = offset; }
+                if (cost < best) { best = cost; bend = offset; lift = rise; }
                 if (best == 0) break;
             }
             for (int i = 0; i <= Segments; ++i)
             {
                 float t = i / (float)Segments;
                 path[i] = straight[i] + side * (16*t*t*(1-t)*(1-t)*bend);
-                if (best >= 1) path[i].y += .058f * Mathf.Sin(Mathf.PI*t);
+                if (best >= 1)
+                {
+                    float wave = Mathf.Sin(Mathf.PI*t);
+                    path[i].y += Mathf.Max(.058f*wave,lift*Mathf.Clamp01(3*wave));
+                }
             }
             line.SetPositions(path);
         }
@@ -275,7 +296,8 @@ namespace Fieldlab
             Vector3 start = root.InverseTransformPoint(ray.origin);
             Vector3 direction = root.InverseTransformDirection(ray.direction);
             if (Mathf.Abs(direction.y) < .00001f) { HidePreview(); return; }
-            float t = (.05f - start.y)/direction.y;
+            if (!units.TryGetValue(startTerminal/2,out var from)) { HidePreview(); return; }
+            float t = (Port(from,startTerminal).y - start.y)/direction.y;
             if (t <= 0) { HidePreview(); return; }
             DrawPreview(startTerminal,start+t*direction,end);
         }
@@ -284,12 +306,14 @@ namespace Fieldlab
         {
             float best = .035f * .035f;
             int end = -1;
-            tableLocalTarget.y = .05f;
+            if (!units.TryGetValue(startTerminal/2,out var from)) { HidePreview(); return; }
+            tableLocalTarget.y = Port(from,startTerminal).y;
             foreach (var item in units)
             for (int side = 0; side < 2; ++side)
             {
                 int key = 2*item.Key + side;
-                float square = (Port(item.Value,key)-tableLocalTarget).sqrMagnitude;
+                Vector3 delta = Port(item.Value,key)-tableLocalTarget;
+                float square = delta.x*delta.x+delta.z*delta.z;
                 if (square < best) { best = square; end = key; }
             }
             DrawPreview(startTerminal,tableLocalTarget,end);
@@ -309,7 +333,7 @@ namespace Fieldlab
             if (end >= 0 && end != start && units.TryGetValue(end/2,out Unit to))
             {
                 destination.gameObject.SetActive(true);
-                destination.localPosition = Port(to,end);
+                PositionRing(destination,to,end);
                 preview.startColor = preview.endColor = new Color32(0,181,150,88);
                 Route(preview,from,start,to,end);
                 return;
@@ -345,23 +369,28 @@ namespace Fieldlab
             foreach (var pair in units)
             {
                 Transform t = pair.Value.root;
-                var local = new Ray(t.InverseTransformPoint(ray.origin),t.InverseTransformDirection(ray.direction));
+                // Scale both the ray and its hit distance. InverseTransformDirection
+                // ignores scale and misses stretched terminals at oblique angles.
+                var direction = t.InverseTransformVector(ray.direction);
+                float toWorld = 1f/direction.magnitude;
+                var local = new Ray(t.InverseTransformPoint(ray.origin),direction.normalized);
                 var slab = new Bounds(new Vector3(0,.013f,0),new Vector3(.27f,.026f,.15f));
-                var raised = new Bounds(new Vector3(0,.046f,0),new Vector3(.145f,.064f,.125f));
-                if (slab.IntersectRay(local,out var dist) && dist < nearest)
+                float top = pair.Value.height/pair.Value.size.y;
+                var raised = new Bounds(new Vector3(0,(top+.014f)*.5f,0),new Vector3(.145f,top-.014f,.125f));
+                if (slab.IntersectRay(local,out var dist) && dist*toWorld < nearest)
                 {
-                    nearest = dist; deviceId = pair.Key; terminal = -1;
+                    nearest = dist*toWorld; deviceId = pair.Key; terminal = -1;
                 }
-                if (raised.IntersectRay(local,out dist) && dist < nearest)
+                if (raised.IntersectRay(local,out dist) && dist*toWorld < nearest)
                 {
-                    nearest = dist; deviceId = pair.Key; terminal = -1;
+                    nearest = dist*toWorld; deviceId = pair.Key; terminal = -1;
                 }
                 for (int j = 0; j < 2; ++j)
                 {
                     var socketBounds = new Bounds(new Vector3(j == 0 ? -.105f : .105f,.042f,-.010f),
                         new Vector3(.068f,.050f,.092f));
-                    if (!socketBounds.IntersectRay(local,out dist) || dist >= nearest) continue;
-                    nearest = dist; deviceId = pair.Key; terminal = 2*deviceId+j;
+                    if (!socketBounds.IntersectRay(local,out dist) || dist*toWorld >= nearest) continue;
+                    nearest = dist*toWorld; deviceId = pair.Key; terminal = 2*deviceId+j;
                 }
             }
             return deviceId != 0;

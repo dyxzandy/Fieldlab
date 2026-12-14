@@ -7,8 +7,9 @@ export const names=circuits.map(entry=>entry[0]);
 export const title=p=>p.kind+' '+String(p.id).padStart(2,'0');
 const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0};
 const load=p=>['Resistor','Rheostat','Lamp'].includes(p.kind);
+export const standardSize=Object.freeze({scaleX:1,scaleY:1,scaleZ:1});
 function device(id,kind,x=0,z=0,yaw=0){
-  return {id,kind,x,z,yaw,value:defaults[kind],closed:false,
+  return {id,kind,x,z,yaw,...standardSize,value:defaults[kind],closed:false,
     voltage:0,current:0,power:0,floating:false};
 }
 
@@ -41,21 +42,23 @@ export function preset(i){
   return c;
 }
 
-// Each device is a 27 x 15 cm rectangle. Its local X axis points along
+// Each device starts at 27 x 15 cm. Its local X axis points along
 // (cos yaw, -sin yaw) on the circuit plane.
-const halfX=.135,halfZ=.075;
-export function span(p){
-  const c=Math.abs(Math.cos(p.yaw*DEG)),s=Math.abs(Math.sin(p.yaw*DEG));
-  return [halfX*c+halfZ*s,halfX*s+halfZ*c];
+export const halfX=p=>.135*(p.scaleX??1),halfZ=p=>.075*(p.scaleZ??1);
+export function span(p,yaw=p.yaw){
+  const c=Math.abs(Math.cos(yaw*DEG)),s=Math.abs(Math.sin(yaw*DEG));
+  const x=halfX(p),z=halfZ(p);
+  return [x*c+z*s,x*s+z*c];
 }
 export function overlap(a,b,gap=0){
   // A separation on either axis of either device is sufficient.
   const dx=b.x-a.x,dz=b.z-a.z;
-  const [hx,hz]=span({yaw:b.yaw-a.yaw});
   for(const p of [a,b]){
+    const q=p===a?b:a;
+    const [hx,hz]=span(q,q.yaw-p.yaw);
     const c=Math.cos(p.yaw*DEG),s=Math.sin(p.yaw*DEG);
-    if(Math.abs(dx*c-dz*s)>=halfX+hx+gap-1e-6 ||
-       Math.abs(dx*s+dz*c)>=halfZ+hz+gap-1e-6)return false;
+    if(Math.abs(dx*c-dz*s)>=halfX(p)+hx+gap-1e-6 ||
+       Math.abs(dx*s+dz*c)>=halfZ(p)+hz+gap-1e-6)return false;
   }
   return true;
 }
@@ -76,6 +79,22 @@ function place(c,p,gap){
     best=score;p.x=x;p.z=z;
   }
   return best<Infinity;
+}
+
+// Preview each slider step from the same starting position. When a device
+// outgrows a gap move just that one, keeping the rest of the circuit still.
+export function sizedPose(c,id,patch){
+  const p=c.parts.find(q=>q.id===id);
+  if(!p)return null;
+  const size={};
+  for(const key of Object.keys(standardSize)){
+    const factor=patch[key]??p[key]??1;
+    if(!Number.isFinite(factor)||factor<.5||factor>2.5)return null;
+    size[key]=factor;
+  }
+  const candidate={...p,...size},parts=c.parts.filter(q=>q!==p);
+  if(parts.some(q=>overlap(candidate,q))&&!place({parts},candidate,.008))return null;
+  return {...size,x:candidate.x,z:candidate.z};
 }
 
 export function nextId(c){

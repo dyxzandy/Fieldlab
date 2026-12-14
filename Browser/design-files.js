@@ -14,8 +14,8 @@ const limits={
 };
 const environment={gravity:[0,20],gravityX:[-15,15],gravityZ:[-15,15],friction:[0,1],bounce:[0,1]};
 const copy=(p,keys)=>Object.fromEntries(keys.map(k=>[k,p[k]]));
-const fields=['id','free','locked',...Object.keys(limits)];
-const dFields=['id','x','z','yaw','value','closed'];
+const fields=['id','free','locked','width','height',...Object.keys(limits)];
+const dFields=['id','x','z','yaw','value','closed','scaleX','scaleY','scaleZ'];
 const valid=ok=>{if(!ok)throw Error('Invalid or unsupported Fieldlab design.')};
 const integer=(x,min=0,max=1e6)=>Number.isInteger(x)&&x>=min&&x<=max;
 const bool=v=>typeof v==='boolean';
@@ -60,7 +60,12 @@ export function decodeDesign(text){
       check(p,{x:horizontal,z:horizontal,value:[0,1000]});
       if(['Battery','Resistor','Lamp','Rheostat'].includes(kind))
         valid(p.value>=1&&p.value<=(kind==='Battery'?12:kind==='Rheostat'?500:1000));
-      return {...copy(p,dFields),kind}
+      const part={...copy(p,dFields),kind};
+      for(const k of ['scaleX','scaleY','scaleZ']){
+        if(!(k in p))part[k]=1;
+        valid(Number.isFinite(part[k])&&part[k]>=.5&&part[k]<=2.5)
+      }
+      return part
     });
     const seen=new Set();
     valid(Array.isArray(input.wires)&&input.wires.length<=MAX_WIRES);
@@ -79,7 +84,11 @@ export function decodeDesign(text){
     const q=Object.assign(make(mechanics[p.kind],p.id),mirror(copy(p,fields)));
     if(!link(q))valid(q.length<=6);
     if(moving(q))valid(q.mass>0);
-    if(!link(q)&&!['Ramp','Mat','Platform','Wall','Bumper','Steps','Wedge','Trampoline','Conveyor','Ice','Sand'].includes(q.kind))q.length=make(q.kind,q.id).length;
+    // Old v1 files omit width and height. Unity also accepts zero as a legacy default.
+    for(const [key,max] of [['width',6],['height',10]]){
+      if(key in p)valid(Number.isFinite(p[key])&&p[key]>=0&&p[key]<=max);
+      if(!q[key])q[key]=make(q.kind,q.id)[key]
+    }
     q._laid=true;return q
   });
   const find=id=>parts.find(q=>q.id===id);

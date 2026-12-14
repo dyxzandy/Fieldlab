@@ -151,7 +151,7 @@ namespace Fieldlab
             {
                 foreach (var d in circuit.parts)
                     if (!selectionOnly || IsGrouped(d.id))
-                        Include(new Vector3(d.x,.046f,d.z),new Vector3(d.HalfX,.046f,d.HalfZ));
+                        Include(new Vector3(d.x,d.Height*.5f,d.z),new Vector3(d.HalfX,d.Height*.5f,d.HalfZ));
             }
             else
             {

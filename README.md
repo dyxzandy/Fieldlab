@@ -5,7 +5,7 @@
 <p align="center">
   <strong><a href="https://fieldlab-physics.dyxzan.chatgpt.site/">Open&nbsp;Fieldlab</a></strong> &nbsp; · &nbsp;
   <a href="https://fieldlab-physics.dyxzan.chatgpt.site/?install=1">Install&nbsp;app</a> &nbsp; · &nbsp;
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.4.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.5.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -28,9 +28,15 @@
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
 3. Select **Diagram** to trace the connections, or switch to **Mechanics** and choose an experiment by name.
 
-**Download** · [Get the ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.4.zip) and extract it. Open `Fieldlab.html` for a single-file copy, or serve the contents of `PWA/` over HTTPS to host your own installable copy. The archive also includes the Unity project and two editable diagrams.
+**Download** · [Get the ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.5.zip) and extract it. Open `Fieldlab.html` for a single-file copy, or serve the contents of `PWA/` over HTTPS to host your own installable copy. The archive also includes the Unity project and two editable diagrams.
 
 **Unity** · In Unity Hub, add the extracted folder containing `Assets` and `ProjectSettings`. Use **Unity 2022.3.62f1** to open [Classroom.unity](Assets/Scenes/Classroom.unity) and press **Play**. The first import needs an internet connection. For tabletop placement on supported Android and iOS devices, follow the [mobile AR setup](docs/Manual.md#put-the-classroom-in-your-room).
+
+**Camera AR** starts in a native mobile build. Allow camera access, scan a level surface and tap **Place lab**. From the virtual canvas, tap **AR** next to **View** while editing. The browser and installed web app use the virtual canvas only.
+
+## Resize equipment
+
+Select one piece, then choose **Properties → Size**. In the browser, you can also press **S** and drag an axis handle. Try stretching a cart to 27 cm. Its wheels stay round and the mass stays fixed. Circuit components resize by percentage and keep their wires attached. **Reset size** restores the original dimensions. [Read the sizing guide](docs/Manual.md#resize-equipment).
 
 ## Measure and compare in the browser
 
@@ -58,6 +64,6 @@ Use **JSON** to transfer designs between Unity and the browser. Export **CSV** f
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.4)** · The browser build passed 101 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.5)** · The browser build passed 114 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)
