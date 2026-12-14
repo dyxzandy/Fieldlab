@@ -43,7 +43,7 @@ test('Repositioned parts and crossing leads give valid vector drawings',()=>{
   raster(schematic(c));
 });
 test('Free-body projections render for each preset before and during a trial',()=>{
-  for(let i=0;i<13;i++){
+  for(let i=0;i<19;i++){
     const a=preset(i),p=a.find(moving);
     const initial=structuredClone(a);
     for(const plane of ['XY','XZ','ZY'])valid(freeBody(a,p,g,plane));

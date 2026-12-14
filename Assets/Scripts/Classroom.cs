@@ -117,7 +117,7 @@ namespace Fieldlab
             bench = new Bench();
             alignment = new AlignGuides(bench.table);
             markers = new GroupMarkers(bench.table);
-            Load(Experiment.Preset(12));
+            Load(Experiment.Preset(Experiment.CoreLessons[0]));
             ar = gameObject.AddComponent<TabletopAR>();
             ar.Initialize(desktop, bench.table);
             hud = new LabHud(this);
@@ -557,6 +557,7 @@ namespace Fieldlab
             {
                 if (pressed) StopPointer();
                 Vector2 current=Input.mousePosition;
+                if (hud.Covers(current)) { previous=current; return; }
                 if(!Input.GetMouseButtonDown(1) && !Input.GetMouseButtonDown(2))
                 {
                     if(Input.GetMouseButton(1)) Orbit(current-previous);
@@ -571,6 +572,7 @@ namespace Fieldlab
                 if (!ar.IsAR)
                 {
                     var a=Input.GetTouch(0); var b=Input.GetTouch(1);
+                    if (hud.Covers(a.position) || hud.Covers(b.position)) return;
                     var d=a.position-b.position;
                     Vector2 center=(a.position+b.position)*.5f;
                     if (d.magnitude > 15) Navigate(center-(a.deltaPosition+b.deltaPosition)*.5f,center,
@@ -581,9 +583,9 @@ namespace Fieldlab
             bool touch=Input.touchCount == 1;
             Touch finger = touch ? Input.GetTouch(0) : default;
             Vector2 pixel = touch ? finger.position : (Vector2)Input.mousePosition;
-            bool over = EventSystem.current && (touch ? EventSystem.current.IsPointerOverGameObject(finger.fingerId) :
-                EventSystem.current.IsPointerOverGameObject());
-            if (!ar.IsAR && !over && !touch && Input.mouseScrollDelta.y!=0)
+            // Raycast at the current pointer rather than relying on last frame's
+            // event result when the pointer moves from the canvas onto a list.
+            if (!ar.IsAR && !touch && Input.mouseScrollDelta.y!=0 && !hud.Covers(pixel))
                 Navigate(pixel,pixel,Mathf.Pow(1.12f,Input.mouseScrollDelta.y));
             bool start = touch ? finger.phase == TouchPhase.Began : Input.GetMouseButtonDown(0);
             if (touch && finger.phase==TouchPhase.Canceled) { StopPointer(); return; }

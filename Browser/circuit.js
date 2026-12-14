@@ -2,7 +2,8 @@
 // modelled at constant resistance. Positive battery current is delivered.
 import {DEG, WORLD_LIMIT} from './catalog.js';
 export const MAX_COMPONENTS=40, MAX_WIRES=240;
-export const names=['Ohm’s law','Series circuit','Parallel circuit','Lamp dimmer','Blank circuit'];
+import {circuits} from './lessons.js';
+export const names=circuits.map(entry=>entry[0]);
 export const title=p=>p.kind+' '+String(p.id).padStart(2,'0');
 const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0};
 const load=p=>['Resistor','Rheostat','Lamp'].includes(p.kind);

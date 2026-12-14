@@ -260,25 +260,49 @@ namespace Fieldlab
         public const float MaxLift = 20f;
         public int lesson, schemaVersion = 2;
 
+        // Keep save IDs stable. Only these ordered IDs appear as experiments.
+        public static readonly int[] CoreLessons = { 13, 14, 3, 1, 15, 17, 2, 18, 16, 11, 7, 8 };
         public static readonly string[] Names = {
-            "Ramp run", "Friction race", "Cart collision", "Force & mass", "Blank table",
-            "Domino wave", "Bounce test", "Spring oscillator", "Pendulum",
-            "Seesaw", "Conveyor line", "Rolling race", "Chain reaction"
+            "Ramp run",
+            "Kinetic friction",
+            "1D collisions",
+            "Newton’s second law",
+            "Blank table",
+            "Domino wave",
+            "Bounce test",
+            "Spring oscillations",
+            "Simple pendulum",
+            "Seesaw",
+            "Conveyor line",
+            "Rolling motion",
+            "Chain reaction",
+            "Free fall",
+            "Projectile motion",
+            "Energy on a ramp",
+            "Torque balance",
+            "Impulse and momentum",
+            "2D collisions"
         };
         public static readonly string[] Questions = {
-            "Does a steeper ramp change the speed at impact?",
-            "Which block travels farther from the same starting speed?",
-            "How does mass affect the speed after a collision?",
-            "Which cart accelerates faster under the same force?",
-            "Add a piece of equipment to start your experiment.",
-            "How far apart can the tiles be before the wave stops?",
-            "How does restitution change the height of the first rebound?",
-            "Does a stiffer spring change the time for one oscillation?",
-            "Where along the swing is the ball fastest?",
-            "How does the load position change the beam's rotation?",
-            "Does the crate reach belt speed before it crosses the gate?",
-            "Which shape reaches the bottom of the slope first?",
-            "How does ramp angle affect the speed at the gate?"
+            "How does ramp angle affect speed at impact?",
+            "How does friction change stopping distance?",
+            "How much momentum transfers between carts?",
+            "How does mass affect acceleration at a fixed force?",
+            "Choose equipment and build your own experiment.",
+            "How does the spacing affect the wave?",
+            "How does restitution affect rebound height?",
+            "How does stiffness affect the period of a spring?",
+            "Where in its swing is the pendulum fastest?",
+            "How does the load position affect rotation?",
+            "How fast is the crate when it crosses the gate?",
+            "Which reaches the bottom first, the wheel or the ball?",
+            "How does ramp angle affect speed at the photogate?",
+            "Does mass change the time it takes to fall?",
+            "Does horizontal speed change the time in the air?",
+            "How does release height affect the cart’s speed?",
+            "Where must each load sit to balance the beam?",
+            "How does time under force change momentum?",
+            "How is momentum shared along each axis?"
         };
 
         public Part Find(int id) => parts.Find(p => p.id == id);
@@ -338,6 +362,7 @@ namespace Fieldlab
         public static Experiment Preset(int i)
         {
             var e = new Experiment { lesson = i };
+            if (i==2 || i==3 || i==17 || i==18) e.friction = 0;
             switch (i)
             {
                 case 0:
@@ -414,12 +439,58 @@ namespace Fieldlab
                         var ramp = e.Add(Kind.Ramp, -.395f, z);
                         ramp.length = .62f; ramp.mu = .55f;
                     }
+                    e.Add(Kind.Gate,.04f,.16f);
+                    e.Add(Kind.Gate,.04f,-.16f);
                     break;
                 case 12:
                     e.Add(Kind.Ball, -.62f, 0);
                     e.Add(Kind.Ramp, -.45f, 0).angle = 22;
                     e.Add(Kind.Gate, -.08f, 0);
                     for (int n = 0; n < 8; n++) e.Add(Kind.Domino, .02f + .085f*n, 0);
+                    break;
+                case 13:
+                    // Both balls start 0.55 m above the same platform.
+                    var light=e.Add(Kind.Ball,-.15f,0);
+                    var heavy=e.Add(Kind.Ball,.15f,0);
+                    light.mass=.1f;heavy.mass=.5f;
+                    light.lift=heavy.lift=.55f;
+                    light.bounce=heavy.bounce=.15f;
+                    e.Add(Kind.Platform,0,0).length=.6f;
+                    break;
+                case 14:
+                    var horizontal=e.Add(Kind.Ball,-.32f,.13f);
+                    var vertical=e.Add(Kind.Ball,-.32f,-.13f);
+                    horizontal.lift=vertical.lift=.55f;
+                    horizontal.speed=2;
+                    horizontal.bounce=vertical.bounce=.1f;
+                    e.Add(Kind.Gate,.28f,.13f);
+                    break;
+                case 15:
+                    e.Add(Kind.Cart,-.49f,0);
+                    e.Add(Kind.Ramp,-.23f,0).length=.78f;
+                    e.Add(Kind.Gate,.35f,0);
+                    break;
+                case 16:
+                    var lever=e.Add(Kind.Beam,0,0);
+                    lever.free=true; lever.lift=.239f;
+                    e.Add(Kind.Post,0,0);
+                    var left=e.Add(Kind.Block,-.18f,0);
+                    var right=e.Add(Kind.Block,.09f,0);
+                    left.free=right.free=true;
+                    left.lift=right.lift=.279f;
+                    left.mass=.2f;right.mass=.4f;
+                    e.AddLink(Kind.Hinge,1,2);
+                    break;
+                case 17:
+                    e.Add(Kind.Cart,-.45f,0).force=.8f;
+                    e.Add(Kind.Gate,-.25f,0);
+                    e.Add(Kind.Gate,.35f,0);
+                    break;
+                case 18:
+                    var firstPuck=e.Add(Kind.Puck,-.43f,.024f);
+                    var secondPuck=e.Add(Kind.Puck,.05f,-.028f);
+                    firstPuck.speed=1;
+                    firstPuck.bounce=secondPuck.bounce=.9f;
                     break;
             }
             e.Layout();

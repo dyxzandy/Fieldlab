@@ -27,6 +27,11 @@ namespace Fieldlab
         bool placing, lost, isAR, hasPose;
         float w,h,scale;
         bool fold, clearView;
+        // HUD panels are recreated after a selection or edit. Remember the
+        // independent offset of each list in logical canvas units.
+        enum ListView { Equipment, Circuit, Tracking, Experiments }
+        readonly float[] offsets=new float[4];
+        int lastTracked;
         public void TogglePanels() { clearView=!clearView;lab.dirty=true; }
         public bool Modal => modal.Length > 0;
         public float Left => (clearView ? 16 : lab.circuits || lab.Editing ? 202 : 130) * scale + safe.x;
@@ -86,6 +91,59 @@ namespace Fieldlab
         {
             Area(x-1,y+2,width+2,height+2,new Color(.08f,.17f,.29f,.09f),17);
             Area(x,y,width,height,White,16,true);
+        }
+        // Keep the header and footer outside the mask. Buttons handle clicks
+        // while their parent ScrollRect receives wheel, touch and drag input.
+        // Unity cancels the child click once a drag crosses its threshold.
+        void ScrollList(ListView list,float x,float y,float width,float height,float extent,Action<float> draw)
+        {
+            int slot=(int)list;
+            float overflow=Mathf.Max(0,extent-height);
+            float inner=width-(overflow>0?13:0);
+            var host=Area(x,y,width,height,Color.clear,0,true).rectTransform;
+            host.name=list+" list";
+            var viewport=Node("Viewport",0,0,inner,height,host);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content=Node("Content",0,0,inner,Mathf.Max(height,extent),viewport);
+            var previous=layer;
+            layer=content;
+            try { draw(inner); }
+            finally { layer=previous; }
+            float offset=offsets[slot]=Mathf.Clamp(offsets[slot],0,overflow);
+            if(overflow<=0) return;
+
+            var scroll=host.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport=viewport;
+            scroll.content=content;
+            scroll.horizontal=false;
+            scroll.vertical=true;
+            scroll.movementType=ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity=48;
+            scroll.decelerationRate=.10f;
+            var rail=Area(inner,0,13,height,Color.clear,0,true,host);
+            Area(5,0,4,height,Bg,2,false,rail.transform);
+            var handle=Node("Handle",0,0,0,0,rail.transform);
+            var thumb=Area(4,0,6,0,C(0x9aafca),3,false,handle);
+            thumb.rectTransform.anchorMin=Vector2.zero;
+            thumb.rectTransform.anchorMax=Vector2.up;
+            var bar=rail.gameObject.AddComponent<Scrollbar>();
+            bar.direction=Scrollbar.Direction.BottomToTop;
+            bar.navigation=new Navigation{mode=Navigation.Mode.None};
+            bar.targetGraphic=thumb;
+            bar.handleRect=handle;
+            bar.size=height/extent;
+            bar.value=1-offset/overflow;
+            scroll.verticalScrollbar=bar;
+            content.anchoredPosition=new Vector2(0,offset);
+            scroll.onValueChanged.AddListener(_=>offsets[slot]=Mathf.Clamp(content.anchoredPosition.y,0,overflow));
+        }
+
+        void ShelfActions(string picker)
+        {
+            float y=h-124;
+            Button(16,y,51,44,"","Undo2",()=>lab.Undo(),White,lab.CanUndo?Ink:Sub).interactable=lab.CanUndo;
+            Button(75,y,51,44,"","Redo2",()=>lab.Undo(true),White,lab.CanRedo?Ink:Sub).interactable=lab.CanRedo;
+            Button(134,y,58,44,"","Layers3",()=>Open(picker),White,Ink);
         }
         Text Label(string text, float x,float y,float width,float height,int size,Color color,bool strong=false,TextAnchor align=TextAnchor.MiddleLeft)
         {
@@ -204,6 +262,7 @@ namespace Fieldlab
         void Open(string dialog)
         {
             if (!lab.circuits && dialog!="" && lab.mode==Classroom.Mode.Running) lab.Toggle();
+            offsets[(int)ListView.Experiments]=0;
             modal=dialog; page=0; lab.dirty=true;
         }
         void Placement()
@@ -233,7 +292,8 @@ namespace Fieldlab
             bool editing=lab.Editing;
             bool running=lab.mode==Classroom.Mode.Running;
             WorkspaceHeader();
-            Button(315,15,181,43,Experiment.Names[lab.experiment.lesson],"BookOpen",()=>Open("Experiments"),Bg,Ink,14);
+            string title=Experiment.Names[lab.experiment.lesson];
+            Button(315,15,181,43,title,"BookOpen",()=>Open("Experiments"),Bg,Ink,title.Length>20?12:14);
             float start=Mathf.Max(510,w/2-(lab.mode==Classroom.Mode.Paused?145:119));
             Button(start,14,44,45,"","RotateCcw",lab.ResetTrial,Bg,Ink);
             Button(start+52,14,115,45,running?"Pause":editing?"Run":"Resume",running?"Pause":"Play",lab.Toggle,Blue,White,16);
@@ -249,26 +309,37 @@ namespace Fieldlab
 
             if (clearView) { ViewControls(editing); return; }
             if (editing) Toolbox();
-            else
-            {
-                Panel(16,91,106,456);
-                Label("TRACK",16,101,106,29,13,Sub,true,TextAnchor.MiddleCenter);
-                var bodies=lab.experiment.parts.FindAll(p=>p.Moving && !p.locked && p.mount==0);
-                int first=Mathf.Max(0,bodies.IndexOf(lab.Tracked))/5*5;
-                for(int i=first;i<Mathf.Min(first+5,bodies.Count);i++)
-                {
-                    var p=bodies[i];
-                    float y=134+(i-first)*81;
-                    Button(23,y,92,78,"","",()=>lab.Choose(p),p==lab.Tracked?Pale:White,Ink);
-                    Icon(p.kind.ToString(),36,y+3,66,46,White);
-                    Label(p.Title,18,y+49,102,25,14,Ink,true,TextAnchor.MiddleCenter);
-                }
-                if (bodies.Count>5) Button(16,555,106,42,"Next","ChevronRight",()=>lab.Choose(bodies[first+5>=bodies.Count?0:first+5]),White,Ink);
-            }
+            else TrackingShelf();
             ViewControls(editing);
             if (!editing) Button(132,91,147,43,"All pieces","Layers3",()=>Open("Pieces"),White,Ink);
             if (fold) Button(w-65,91,49,49,"","SlidersHorizontal",()=>{fold=false; lab.dirty=true;},White,Ink);
             else Inspector(w-302);
+        }
+
+        void TrackingShelf()
+        {
+            var bodies=lab.experiment.parts.FindAll(p=>p.Moving && !p.locked && p.mount==0);
+            var tracked=lab.Tracked;
+            float height=h-223;
+            Panel(16,91,106,h-171);
+            Label("TRACK",16,98,106,29,13,Sub,true,TextAnchor.MiddleCenter);
+            if(tracked!=null && tracked.id!=lastTracked)
+            {
+                lastTracked=tracked.id;
+                int slot=(int)ListView.Tracking;
+                float top=Mathf.Max(0,bodies.IndexOf(tracked))*81;
+                offsets[slot]=Mathf.Clamp(offsets[slot],top+81-height,top);
+            }
+            ScrollList(ListView.Tracking,21,134,96,height,bodies.Count*81,width=>{
+                for(int i=0;i<bodies.Count;i++)
+                {
+                    var p=bodies[i];
+                    float y=i*81;
+                    Button(0,y,width,78,"","",()=>lab.Choose(p),p==tracked?Pale:White,Ink);
+                    Icon(p.kind.ToString(),(width-64)/2,y+3,64,44,White);
+                    Label(p.Title,0,y+46,width,31,13,Ink,true,TextAnchor.MiddleCenter);
+                }
+            });
         }
 
         // Both benches use the same orbit views, placement controls and alignment aids.

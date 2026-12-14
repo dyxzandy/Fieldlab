@@ -1,6 +1,7 @@
 // Portable v1 designs use Unity's coordinate system, enum order and SI units.
 // Keep this contract in sync with DesignFiles.cs. Only design inputs travel.
 import {make,layout,moving,link} from './model.js';
+import {mechanics as setups, circuits} from './lessons.js';
 import {WORLD_LIMIT} from './catalog.js';
 import {solve,MAX_COMPONENTS,MAX_WIRES} from './circuit.js';
 const mechanics='Cart Block Mass Ramp Mat Ball Marble Cylinder Puck Domino Plank Crate Wheel Cone Hoop Beam Platform Wall Bumper Post Steps Wedge Trampoline Conveyor Ice Sand Anchor Spring Rope Rod Hinge Gate'.split(' ');
@@ -46,7 +47,7 @@ export function decodeDesign(text){
   valid(file?.format==='Fieldlab'&&file.version===1&&['mechanics','circuits'].includes(file.workspace));
   const electric=file.workspace==='circuits';
   const input=electric?file.circuit:file.mechanics;
-  valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?MAX_COMPONENTS:80)&&integer(input.lesson,0,electric?4:12));
+  valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?MAX_COMPONENTS:80)&&integer(input.lesson,0,(electric?circuits:setups).length-1));
   const ids=new Set(),lesson=input.lesson;
   for(const p of input.parts){
     valid(p&&integer(p.id,1)&&!ids.has(p.id)&&integer(p.kind,0,electric?6:31));

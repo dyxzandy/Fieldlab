@@ -10,8 +10,8 @@ namespace Fieldlab
     public sealed partial class LabHud
     {
         static readonly DeviceKind[] Instruments={
-            DeviceKind.Battery,DeviceKind.Resistor,DeviceKind.Rheostat,DeviceKind.Switch,
-            DeviceKind.Lamp,DeviceKind.Ammeter,DeviceKind.Voltmeter
+            DeviceKind.Battery,DeviceKind.Switch,DeviceKind.Resistor,DeviceKind.Rheostat,
+            DeviceKind.Ammeter,DeviceKind.Voltmeter,DeviceKind.Lamp
         };
         static readonly Color RedPost=C(0xc93440), BlackPost=C(0x25354a), Mint=C(0xe4f6f2), Blush=C(0xffeaec);
 
@@ -71,19 +71,24 @@ namespace Fieldlab
             Button(w-62,15,45,43,"","CircleHelp",()=>Open("Circuit guide"),Bg,Ink);
 
             if(clearView) { ViewControls(true); return; }
-            Panel(16,91,176,455);
+            Panel(16,91,176,h-225);
             Label("ADD COMPONENT",29,98,150,34,13,Sub,true,TextAnchor.MiddleCenter);
-            for(int i=0;i<Instruments.Length;i++)
-            {
-                DeviceKind kind=Instruments[i];
-                float y=135+i*57;
-                Button(23,y,162,52,"","",()=>{ fold=false; lab.AddDevice(kind); },Bg,Ink);
-                Icon(kind.ToString(),26,y+7,54,38,White);
-                Label(kind.ToString(),81,y,103,52,15,Ink,true);
-            }
-            Button(16,556,51,44,"","Undo2",()=>lab.Undo(),White,lab.CanUndo?Ink:Sub).interactable=lab.CanUndo;
-            Button(75,556,51,44,"","Redo2",()=>lab.Undo(true),White,lab.CanRedo?Ink:Sub).interactable=lab.CanRedo;
-            Button(134,556,58,44,"","Layers3",()=>Open("Readings"),White,Ink);
+            const float row=61;
+            ScrollList(ListView.Circuit,23,135,164,h-278,row*(Instruments.Length+1),width=>{
+                for(int i=0;i<Instruments.Length;i++)
+                {
+                    DeviceKind kind=Instruments[i];
+                    float y=i*row;
+                    Button(0,y,width,56,"","",()=>{ fold=false; lab.AddDevice(kind); },Bg,Ink);
+                    Icon(kind.ToString(),3,y+9,54,38,White);
+                    Label(kind.ToString(),59,y,width-61,56,14,Ink,true);
+                }
+                float last=Instruments.Length*row;
+                Button(0,last,width,56,"","",()=>Open("Wires"),Pale,Blue);
+                Icon("Wire",3,last+9,54,38,White);
+                Label("Wires",59,last,width-61,56,14,Blue,true);
+            });
+            ShelfActions("Readings");
             ViewControls(true);
             if(fold) Button(w-65,91,49,49,"","SlidersHorizontal",()=>{fold=false;lab.dirty=true;},White,Ink);
             else CircuitInspector(w-302);
@@ -195,31 +200,12 @@ namespace Fieldlab
         void CircuitDialog()
         {
             if(modal=="Readings" || modal=="Wires" || modal=="New wire") { CircuitList(); return; }
+            if(modal=="Circuit experiments") { ExperimentPicker(true); return; }
             float x=(w-560)/2,y=(h-510)/2;
             Panel(x,y,560,510);
             Label(modal,x+24,y+13,446,48,23,Ink,true);
             Button(x+495,y+16,44,40,"","X",()=>Open(""),Bg,Sub);
-            if(modal=="Circuit experiments")
-            {
-                string[] tasks={
-                    "Vary the voltage across a fixed resistor and measure current.",
-                    "Compare voltage drops across two resistors in series.",
-                    "Measure how the current splits between two branches.",
-                    "Adjust the rheostat and watch the lamp change brightness.",
-                    "Build your own circuit on an empty table."
-                };
-                for(int i=0;i<Circuit.Names.Length;i++)
-                {
-                    int k=i;
-                    float top=y+75+i*84;
-                    bool current=k==lab.circuit.lesson;
-                    Button(x+21,top,518,76,"","",()=>{lab.LoadCircuit(k);fold=false;Open("");},current?Pale:Bg,Ink);
-                    Label(Circuit.Names[k],x+37,top+3,451,32,18,current?Blue:Ink,true);
-                    Label(tasks[k],x+37,top+30,473,40,15,Sub);
-                    if(current) Icon("Check",x+495,top+11,21,21,Blue);
-                }
-            }
-            else if(modal=="My circuit")
+            if(modal=="My circuit")
             {
                 Label("Save one circuit on this device. Saving again replaces that circuit. Your mechanics setup has its own save.",x+28,y+65,504,66,17,Sub);
                 Button(x+28,y+137,504,53,"Save circuit","Save",()=>{lab.SaveCircuit();Open("");},Blue,White,17);

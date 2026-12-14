@@ -4,8 +4,8 @@ import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
 import {preset,make,layout,attach} from './model.js';
 import * as dc from './circuit.js';
 const design=lesson=>({lesson,settings:{gravity:9.81,gravityX:0,gravityZ:1,friction:.25,bounce:.35,rails:true},parts:preset(lesson)});
-test('Editable designs round trip all 13 mechanics and 5 DC layouts',()=>{
-  for(let i=0;i<13;i++){
+test('Editable designs round trip all 19 mechanics and 5 DC layouts',()=>{
+  for(let i=0;i<19;i++){
     const a=design(i),b=decodeDesign(encodeDesign(a,false)).data;
     assert.deepEqual(b.settings,a.settings);assert.equal(b.parts.length,a.parts.length);
     b.parts.forEach((p,j)=>{assert.equal(p.kind,a.parts[j].kind);assert.equal(p.mount,a.parts[j].mount);assert.equal(p.a,a.parts[j].a);assert.ok(!p.overlap)})

@@ -73,8 +73,21 @@ namespace Fieldlab
         public int lesson;
         [NonSerialized] public bool fault;
         [NonSerialized] public string status;
+        // Keep save IDs stable. Only these ordered IDs appear as experiments.
+        public static readonly int[] CoreLessons = { 0, 3, 1, 2 };
         public static readonly string[] Names = {
-            "Ohm’s law", "Series circuit", "Parallel circuit", "Lamp dimmer", "Blank circuit"
+            "Ohm’s law",
+            "Series circuits",
+            "Parallel circuits",
+            "Electric power",
+            "Blank circuit"
+        };
+        public static readonly string[] Questions = {
+            "How does voltage affect current at a fixed resistance?",
+            "How is voltage shared by two resistors in series?",
+            "How do the branch currents compare with the total?",
+            "How does the rheostat change the lamp’s power?",
+            "Add a battery and a load, then connect the terminals."
         };
 
         public static Circuit Preset(int lesson)

@@ -10,7 +10,7 @@ namespace Fieldlab.Editor
         [MenuItem("Fieldlab/Test experiment layouts")]
         public static void Run()
         {
-            Check(Experiment.Names.Length == 13 && Experiment.Questions.Length == Experiment.Names.Length,
+            Check(Experiment.Names.Length == 19 && Experiment.Questions.Length == Experiment.Names.Length,
                 "Every preset should have a classroom question.");
             for (int i = 0; i < Experiment.Names.Length; ++i)
             {
@@ -25,6 +25,10 @@ namespace Fieldlab.Editor
                         "Both endpoints must exist in " + Experiment.Names[i] + ".");
                 }
             }
+            var visible=new System.Collections.Generic.HashSet<int>();
+            foreach(int n in Experiment.CoreLessons)
+                Check(n!=4 && visible.Add(n) && Experiment.Preset(n).Check()==null, "Invalid experiment entry.");
+            Check(visible.Count==12,"The mechanics picker should have twelve unique setups.");
             Catalog();
             Placement();
             Connections();
@@ -104,7 +108,7 @@ namespace Fieldlab.Editor
                     Near(Mathf.Abs(trolley.pitch), slope) && weight.mount == trolley.id &&
                     setup.Check() == null, $"Unstable layout at ramp {yaw}, cart {heading}, slope {slope}.");
             }
-            Debug.Log("Fieldlab layout tests passed for 32 tools, 13 presets, links, scaling, rotations, free placement and 48 ramp configurations.");
+            Debug.Log("Fieldlab layout tests passed for 32 tools, 19 layouts, links, scaling, rotations, free placement and 48 ramp configurations.");
         }
 
         static void Catalog()

@@ -1,14 +1,9 @@
+import {setupShelf} from './shelf.js';
+import {circuits} from './lessons.js';
 import * as dc from './circuit.js';
 import {DEG, WORLD_LIMIT} from './catalog.js';
 
 const shelf=['Battery','Switch','Resistor','Rheostat','Ammeter','Voltmeter','Lamp','Wire'];
-const prompts=[
-  'How does resistance affect the current at a fixed voltage?',
-  'How is voltage shared by two resistors in series?',
-  'How do the branch currents add up?',
-  'How does the rheostat change the brightness of the lamp?',
-  'Add a battery and a load, then tap two terminals to connect them.'
-];
 const tips={
   Battery:'Set the DC supply voltage. Red is the positive terminal.',
   Resistor:'Change resistance and compare the current and voltage.',
@@ -26,7 +21,7 @@ const fixed=(v,n=3)=>!Number.isFinite(v)?'—':(+v.toFixed(n)).toFixed(n);
 const name=p=>dc.title(p);
 const find=(c,id)=>c.parts.find(p=>p.id===id);
 
-export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
+export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
   let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, memory, pose=false;
   const past=[],future=[],records=[],selection=new Set();
   const picked=()=>find(c,id);
@@ -184,15 +179,12 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     dialog('Choose a component',c.parts.length?'<div class="presets">'+c.parts.map(p=>option(pic(p.kind),name(p),describe(p))).join('')+'</div>':'<p>Add a component to start building.</p>',c.parts.length>6?'wide':'');
     $$('#contents .option').forEach((b,i)=>b.onclick=e=>{close();pick(c.parts[i].id,e.shiftKey||additive());panel('inspect');reveal()})
   }
-  function lessons(){
-    const subjects=['Resistor','Ammeter','Voltmeter','Lamp'];
-    dialog('Choose a circuit','<div class="presets">'+dc.names.map((t,i)=>option(subjects[i]?pic(subjects[i]):icon('Plus'),t,prompts[i])).join('')+'</div>');
-    $$('#contents .option').forEach((b,i)=>b.onclick=()=>{
-      close();remember();selection.clear();c=dc.preset(i);pending=-1;pose=false;
-      id=(c.parts.find(p=>p.kind===(i===3?'Rheostat':'Resistor'))||c.parts[0])?.id??null;
-      panel();render();view?.home()
-    })
+  function loadLesson(i){
+    remember();selection.clear();c=dc.preset(i);pending=-1;pose=false;
+    id=(c.parts.find(p=>p.kind===(i===3?'Rheostat':'Resistor'))||c.parts[0])?.id??null;
+    panel();render();view?.home()
   }
+  function lessons(){chooseExperiment(true,c.lesson,loadLesson)}
   function wires(){
     // The endpoint list is also a precise alternative to picking small terminals in 3D.
     const keys=c.parts.flatMap(p=>[p.id*2,p.id*2+1]);
@@ -218,11 +210,9 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     })
   }
   function toolbox(){
-    const tools=$('#tools');tools.classList.remove('run');
-    tools.innerHTML='<div class="toolhead"><strong>Components</strong><button id="list" class="small" title="Choose component">'+icon('Layers3')+c.parts.length+'</button></div>'+
-      shelf.map(k=>'<button data-dc="'+k+'" title="'+(k==='Wire'?'Manage wires':'Add '+k.toLowerCase())+'">'+pic(k)+k+'</button>').join('')+
-      '<button id="browse" class="alt">'+icon('Plus')+'Blank circuit</button>';
-    $('#list').onclick=picker;$('#browse').onclick=()=>{remember();c=dc.preset(4);id=null;pending=-1;render();view?.home()};
+    const buttons=shelf.map(k=>'<button data-dc="'+k+'" title="'+(k==='Wire'?'Manage wires':'Add '+k.toLowerCase())+'">'+pic(k)+k+'</button>').join('');
+    setupShelf('circuits','Circuit components',icon('Layers3')+c.parts.length,buttons,
+      '<button id="browse" class="alt">'+icon('Plus')+'Blank circuit</button>',picker,()=>loadLesson(4));
     $$('#tools [data-dc]').forEach(b=>b.onclick=()=>add(b.dataset.dc));
   }
   function poseFields(p){
@@ -337,7 +327,7 @@ export function circuitLab({$, $$, icon, pic, notify, panel, dialog, close, opti
     $('#aim h1').textContent=pending>=0?'Wiring':c.fault?'Check wiring':'Live';
     $('#aim').classList.toggle('wiring',pending>=0);
     $('#aim').classList.toggle('fault',!!c.fault);
-    $('#aim p').textContent=pending>=0?'Tap a second red or black terminal.':c.fault?c.status:prompts[c.lesson];
+    $('#aim p').textContent=pending>=0?'Tap a second red or black terminal.':c.fault?c.status:circuits[c.lesson][1];
     if(p)$('#branch').innerHTML=[['voltage','V'],['current','A'],['power','W']].map(([k,u])=>'<span>'+reading(p,k)+' <small>'+u+'</small></span>').join('');
     const meters=c.parts.filter(isMeter).sort((a,b)=>a.kind.localeCompare(b.kind));
     const cards=meters.map(m=>{

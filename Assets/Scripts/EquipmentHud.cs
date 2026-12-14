@@ -7,13 +7,14 @@ namespace Fieldlab
 {
     public sealed partial class LabHud
     {
-        static readonly Kind[] Quick = { Kind.Cart,Kind.Block,Kind.Mass,Kind.Ball,Kind.Ramp,Kind.Mat,Kind.Domino,Kind.Wheel,Kind.Spring,Kind.Gate };
         // Legacy shapes remain loadable in saved experiments. Mat materials share a single entry.
-        static readonly Kind[] Library = {
-            Kind.Cart, Kind.Block, Kind.Mass, Kind.Ball, Kind.Puck, Kind.Wheel, Kind.Hoop,
-            Kind.Domino, Kind.Cylinder, Kind.Plank, Kind.Beam, Kind.Cone, Kind.Ramp, Kind.Platform,
-            Kind.Steps, Kind.Mat, Kind.Conveyor, Kind.Trampoline, Kind.Bumper, Kind.Post, Kind.Wall,
-            Kind.Anchor, Kind.Spring, Kind.Rope, Kind.Rod, Kind.Hinge, Kind.Gate
+        static readonly (string title,Kind[] items)[] Shelf = {
+            ("Bodies",new[]{Kind.Cart,Kind.Block,Kind.Mass,Kind.Ball,Kind.Puck,Kind.Cylinder,
+                           Kind.Domino,Kind.Plank,Kind.Wheel,Kind.Hoop,Kind.Cone,Kind.Beam}),
+            ("Structures",new[]{Kind.Ramp,Kind.Platform,Kind.Wall,Kind.Bumper,Kind.Post,Kind.Steps,Kind.Anchor}),
+            ("Surfaces",new[]{Kind.Mat,Kind.Trampoline,Kind.Conveyor}),
+            ("Connections",new[]{Kind.Spring,Kind.Rope,Kind.Rod,Kind.Hinge}),
+            ("Sensors",new[]{Kind.Gate})
         };
         int tab, subset;
         Part active;
@@ -33,19 +34,71 @@ namespace Fieldlab
 
         void Toolbox()
         {
-            Panel(16,91,176,455);
+            Panel(16,91,176,h-225);
             Button(25,100,158,45,"All 27 tools","LayoutGrid",()=>Open("Equipment"),Blue,White,16);
-            for (int i=0;i<Quick.Length;i++)
+            const float row=76,heading=30;
+            float extent=0;
+            foreach(var section in Shelf) extent+=heading+row*((section.items.Length+1)/2);
+            ScrollList(ListView.Equipment,21,151,166,h-294,extent,width=>{
+                float y=0,cell=width/2;
+                foreach(var section in Shelf)
+                {
+                    Label(section.title,7,y,width-35,heading,14,Sub,true);
+                    Label(section.items.Length.ToString(),width-31,y,23,heading,13,Sub,false,TextAnchor.MiddleRight);
+                    y+=heading;
+                    for(int i=0;i<section.items.Length;i++)
+                    {
+                        Kind k=section.items[i];
+                        float x=i%2*cell,top=y+i/2*row;
+                        Button(x,top,cell,74,"","",()=>AddPiece(k),White,Ink);
+                        Icon(k.ToString(),x+(cell-62)/2,top+3,62,43,White);
+                        Label(Part.Name(k),x,top+45,cell,28,k==Kind.Mat||k==Kind.Gate?12:13,
+                              Ink,true,TextAnchor.MiddleCenter);
+                    }
+                    y+=row*((section.items.Length+1)/2);
+                }
+            });
+            ShelfActions("Pieces");
+        }
+
+        // Lesson IDs belong to saved designs. A change in display order must
+        // never reinterpret a previously saved setup, even for retired demos.
+        void ExperimentPicker(bool circuits)
+        {
+            var order=circuits?Circuit.CoreLessons:Experiment.CoreLessons;
+            var names=circuits?Circuit.Names:Experiment.Names;
+            var questions=circuits?Circuit.Questions:Experiment.Questions;
+            int selected=circuits?lab.circuit.lesson:lab.experiment.lesson;
+            void LoadLesson(int id)
             {
-                var k=Quick[i];
-                float x=23+i%2*82, y=151+i/2*78;
-                Button(x,y,80,75,"","",()=>AddPiece(k),White,Ink);
-                Icon(k.ToString(),x+9,y+3,62,44,White);
-                Label(Part.Name(k),x,y+46,80,26,13,Ink,true,TextAnchor.MiddleCenter);
+                if(circuits) lab.LoadCircuit(id);
+                else lab.Load(Experiment.Preset(id));
+                fold=false;
+                Open("");
             }
-            Button(16,556,51,44,"","Undo2",()=>lab.Undo(),White,lab.CanUndo?Ink:Sub);
-            Button(75,556,51,44,"","Redo2",()=>lab.Undo(true),White,lab.CanRedo?Ink:Sub);
-            Button(134,556,58,44,"","Layers3",()=>Open("Pieces"),White,Ink);
+            const float pitch=82;
+            float extent=((order.Length+1)/2)*pitch;
+            float height=Mathf.Min(h-40,extent+91);
+            float x=w/2-448,y=(h-height)/2;
+            Panel(x,y,896,height);
+            Label(circuits?"Choose a circuit":"Choose an experiment",x+25,y+10,533,52,23,Ink,true);
+            Button(x+628,y+15,185,42,names[4],"Plus",()=>LoadLesson(4),Pale,Blue,16);
+            Button(x+831,y+15,44,42,"","X",()=>Open(""),Bg,Sub);
+            ScrollList(ListView.Experiments,x+21,y+71,854,height-91,extent,width=>{
+                float cell=(width-10)/2;
+                for(int i=0;i<order.Length;i++)
+                {
+                    int id=order[i];
+                    float a=(cell+10)*(i%2),b=pitch*(i/2);
+                    bool current=id==selected;
+                    Button(a,b,cell,74,"","",()=>LoadLesson(id),current?Pale:Bg,Ink);
+                    Area(a+12,b+19,36,36,current?Blue:White,10);
+                    Label((i+1).ToString("00"),a+12,b+19,36,36,15,current?White:Blue,true,TextAnchor.MiddleCenter);
+                    Label(names[id],a+61,b+6,cell-99,26,17,current?Blue:Ink,true);
+                    Label(questions[id],a+61,b+30,cell-99,38,14,Sub);
+                    Icon(current?"Check":"ChevronRight",a+cell-30,b+27,19,19,current?Blue:Sub);
+                }
+            });
         }
 
         void PickGrid(float x,float y)
@@ -120,7 +173,8 @@ namespace Fieldlab
                 Bind(Label("",u+24,v+336,520,32,14,Teal,true),()=>lab.CanvasReading);
                 return true;
             }
-            if(modal!="Equipment" && modal!="Experiments" && modal!="Pieces" && !modal.StartsWith("Connect "))return false;
+            if(modal=="Experiments") { ExperimentPicker(false); return true; }
+            if(modal!="Equipment" && modal!="Pieces" && !modal.StartsWith("Connect "))return false;
             float x=w/2-448, y=h/2-282;
             Panel(x,y,896,564);
             Label(modal,x+26,y+8,491,52,23,Ink,true);
@@ -128,26 +182,17 @@ namespace Fieldlab
             if(modal=="Equipment")
             {
                 Label("Select to add   /   27 tools",x+491,y+12,311,43,15,Sub,true,TextAnchor.MiddleRight);
-                for(int i=0;i<Library.Length;i++)
+                int i=0;
+                foreach(var section in Shelf)
+                foreach(Kind k in section.items)
                 {
-                    Kind k=Library[i];
                     float a=x+22+122*(i%7), b=y+71+113*(i/7);
                     Button(a,b,117,104,"","",()=>AddPiece(k),IsLink(k)?Pale:Bg,Ink);
                     Icon(k.ToString(),a+16,b+9,84,59,White);
                     Label(Part.Name(k),a,b+65,117,32,14,IsLink(k)?Blue:Ink,true,TextAnchor.MiddleCenter);
+                    i++;
                 }
                 Label("Blue tiles connect two pieces. Place the pieces before choosing a connector.",x+23,y+522,850,28,14,Sub,false,TextAnchor.MiddleCenter);
-            }
-            else if (modal=="Experiments")
-            {
-                for (int i=0;i<Experiment.Names.Length;i++)
-                {
-                    int n=i;
-                    float a=x+21+430*(i%2), b=y+63+70*(i/2);
-                    Button(a,b,422,64,"","",()=>{lab.Load(Experiment.Preset(n)); fold=false; Open("");}, n==lab.experiment.lesson?Pale:Bg,Ink);
-                    Label(Experiment.Names[n],a+14,b+1,391,25,16,Ink,true);
-                    Label(Experiment.Questions[n],a+14,b+22,391,38,13,Sub);
-                }
             }
             else PickGrid(x,y);
             return true;

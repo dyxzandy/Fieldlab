@@ -1,128 +1,102 @@
 # Sixteen investigations
 
-Work in pairs. One person sets up the apparatus and one records the prediction. Swap roles after each trial. Use the same model for every run in a comparison.
+Choose **Mechanics** for the first twelve setups or **Circuits** for the last four. Open the experiment name to choose a setup. Work in pairs. One person makes a prediction and the other records a measurement. Swap roles after each trial. Use the same simulator for every run in a comparison.
 
-## 1 · Ramp run
+## 1 · Free fall
 
-**How does the angle affect speed at the bottom?**
+**Does mass affect fall time?**
 
-Start with the cart at rest. Move the block away from the cart's path for the first comparison. Set the ramp to 10°, then 18°, then 26°. Keep the horizontal length, release point, cart mass and surface settings fixed. Record the peak speed each time.
+The balls have masses of 0.10 kg and 0.50 kg. Both start 0.55 m above the platform. Predict the time to first contact with t = √(2h/g). Run at quarter speed, then use the first minimum in each ball’s Y position in the CSV to estimate its landing time. How close are the two times compared with the interval between samples?
 
-For a frictionless point mass, a vertical drop of h gives v = √(2gh). How does changing the angle at a fixed horizontal release point change h? Explain any difference between the predicted and observed speeds. Put the block back and use quarter speed to identify the instant of impact on the graph.
+## 2 · Projectile motion
 
-## 2 · Friction race
+**Does horizontal speed affect time in the air?**
+
+One ball moves horizontally at 2.00 m/s while the other drops from rest. Both start at the same height. Use the front view and pause just before landing. Compare the heights. Check the gate time against 0.60 m divided by the horizontal speed. Repeat at 3.00 m/s, keeping both release heights fixed. Compare the first landing times in the CSV.
+
+## 3 · Newton’s second law
+
+**How does mass affect acceleration at a fixed force?**
+
+One cart carries a 0.50 kg mass. Each cart experiences 0.80 N on a frictionless table. Include the attached mass when calculating a = F/m. Run at quarter speed and pause near 0.50 s. Divide each speed by the elapsed time. Compare with the predicted accelerations of 1.60 m/s² and 0.80 m/s². Move the weight to the other cart and repeat.
+
+## 4 · Kinetic friction
 
 **How far does each block travel before stopping?**
 
-Both blocks start at 1.35 m/s. The mats have friction coefficients of 0.14 and 0.56. At 9.81 m/s², predict the stopping distance with d = v₀² / (2μg). Run until both stop. Pause, select each block in turn, and record its distance.
+Both blocks start at 1.35 m/s. The mats have friction coefficients of 0.14 and 0.56. Use d = v₀²/(2μg) to predict the two stopping distances. Run until both blocks stop and read their distances. Repeat with twice the mass on one block. Check that each block stays on its mat throughout the trial.
 
-The ideal sliding predictions are about 0.66 m and 0.17 m. Why is one distance four times the other? Repeat after doubling one block's mass. Check that neither hits a stop or leaves its mat.
+## 5 · Energy on a ramp
 
-## 3 · Cart collision
+**How does release height affect speed?**
 
-**How does restitution affect a collision?**
+Run the cart past the photogate. Record the release height above the table and crossing speed. Reset and move the cart to two lower starting points along the same ramp. Plot speed squared against height. Compare each gain in kinetic energy, ½mv², with the loss of gravitational potential energy, mgh. What could account for the difference?
 
-Set table friction to zero. Keep both carts at 0.50 kg. Run twice, first with restitution 0.20 and then 0.80. Pause just before contact and step through it. Read each cart's speed before and after impact. Give rightward velocities positive signs and leftward velocities negative signs.
+## 6 · Impulse and momentum
 
-Compare total momentum, m₁v₁ + m₂v₂, before and after contact. Add each cart's kinetic energy separately. Which quantity changes more as you increase restitution? Keep rails off for a long run. Press 0 to bring both carts back into view.
+**How much momentum does a constant force add between two gates?**
 
-## 4 · Force and mass
+The 0.50 kg cart starts at rest under a 0.80 N force. Let it cross both gates. Select each gate and record the crossing time and speed. Compare F(t₂ − t₁) and m(v₂ − v₁). Move the second gate farther along the path and repeat. Keep friction at zero.
 
-**What changes when the same force acts on twice the mass?**
+## 7 · 1D collisions
 
-One cart carries a 0.50 kg mass. Both carts experience 0.80 N. Set table friction to zero and predict the accelerations using a = F / m. Run at quarter speed. Pause near 0.50 s and record each speed at the same time. Divide the speed change by elapsed time. Reset and move the weight to the other cart.
+**How much momentum transfers between carts?**
 
-At zero friction the predicted accelerations are 1.60 m/s² and 0.80 m/s². Explain why the comparison needs to end before a cart reaches the boundary.
+Keep both carts at 0.50 kg. Run twice with restitution set to 0.20 and then 0.80 on both carts. Record each cart’s signed X velocity immediately before and after the collision. Compare total momentum, m₁v₁ + m₂v₂, and total kinetic energy across each collision. Which quantity changes more when you increase restitution?
 
-## 5 · Domino wave
+## 8 · 2D collisions
 
-**How large a gap can the wave cross?**
+**How is momentum shared along each axis?**
 
-Run the row once and note the last domino that falls. Reset. Select the final domino and use **Pose → Move** to increase its X position by 1 cm. Keep the first domino's tilt and spin fixed. Repeat until the last domino stays upright.
+Choose the top view and watch the off-center collision. Export the trial and record each puck’s signed X and Z velocities just before and after impact. Add the two momenta separately for each axis. How can both pucks move sideways when the initial sideways momentum was zero? Reset, adjust the sideways offset slightly and repeat.
 
-Use the difference between the last two X positions for center spacing. Subtract the 2.5 cm domino thickness to get the clear gap at the original scale. Report the largest successful gap and the smallest failed one.
+## 9 · Torque balance
 
-## 6 · Bounce test
+**Where must each load sit to balance the beam?**
 
-**How high does each ball rebound?**
+The left block has a mass of 0.20 kg and sits 0.18 m from the pivot. The right block has a mass of 0.40 kg and sits 0.09 m from it. Compare the opposing torques using τ = mgr. Run the setup, then reset and move the right block 0.03 m farther from the pivot. Predict which way the beam will turn. Find a new position for the left block that restores balance.
 
-All three balls start at the same height. Check their restitution settings under **Body → Material**. Predict which will rise highest. Step through the first bounce and export the trial. In each ball's Y data, find its lowest center height at contact and the first peak afterward. Subtract the contact height to get the rebound height.
+## 10 · Rolling motion
 
-For an ideal bounce, the ratio of rebound height to drop height is e², where e is the coefficient of restitution. Compare your ratios with the predictions. What does a 60 Hz sampling rate mean for the accuracy of a peak height?
+**Which reaches the bottom first, the wheel or the ball?**
 
-## 7 · Spring oscillator
+Verify that the inclines and the gate positions match across the two lanes. Run and compare the first crossing times. Change both ramp friction settings by the same amount and repeat. Compare linear and angular speeds from the CSV. For rolling without slipping, the center speed is approximately the radius times the angular speed. Where do the data suggest sliding?
 
-**What happens to the period if you double the stiffness?**
+## 11 · Spring oscillations
 
-Start with the block on ice. Record the spring's rest length, stiffness and damping. For a nearly one-dimensional trial, lock the block's Z motion and all rotations. Run and export. Find two peaks of X position in the same direction, one complete cycle apart. Their time difference is the period. Repeat with double the stiffness and the same mass and damping.
+**What happens to the period if you double the spring stiffness?**
 
-For weak damping and an ideal horizontal spring, T ≈ 2π√(m/k). What period ratio does that predict? Now increase the damping while keeping stiffness constant. Explain how this affects the peak displacements.
+Record the spring’s rest length, stiffness and damping. Run and export the trial. Find two consecutive maxima in the block’s X position. Their time difference is the period. Repeat with twice the stiffness and the same mass and damping. Compare the ratio of periods with the prediction from T ≈ 2π√(m/k) for weak damping.
 
-## 8 · Pendulum
+## 12 · Simple pendulum
 
 **Where is the ball fastest?**
 
-Choose the front view. This pendulum uses a rod between the ball and a raised anchor. Run at quarter speed. Pause at a turning point and at the lowest point. Record the ball's speed at each position and compare the Y positions in the CSV.
-
-For another trial, replace the rod with a rope of the same length. Keep the ball's starting position unchanged. Under what circumstances could the rope become slack?
-
-## 9 · Seesaw
-
-**What does the distance from the pivot change?**
-
-The beam pivots on a post. Watch which end moves down first, then watch the falling ball land. Reset and move the block closer to the center of the beam, keeping the ball's release point and both masses fixed.
-
-Compare the beam's angular velocity about Z just before the ball makes contact. Use the same elapsed time for both trials. Relate the initial change to the turning effect of the block's weight and its distance from the pivot.
-
-## 10 · Conveyor line
-
-**Does the crate reach belt speed before it passes the gate?**
-
-Record the conveyor speed. Run the crate past the photogate and note the crossing time and speed. Reset, lower the belt friction and repeat. Leave the belt speed and the crate's starting point unchanged.
-
-Move the photogate along the belt and repeat at three positions. Plot crossing speed against distance from the start. What would a flat section of this graph mean?
-
-## 11 · Rolling race
-
-**Which shape reaches the bottom first?**
-
-The wheel and the ball have separate ramps. Verify that the inclines are equal. Place one photogate per lane just after the slopes, both at the same X position. Align each gate with the center of its lane. Run and compare the first crossing times.
-
-Change the ramp friction on both sides. Compare linear velocity and angular velocity from the CSV. For rolling without slipping, center speed is approximately radius times angular speed. How would your observations reveal sliding?
-
-## 12 · Chain reaction
-
-**Can the gate speed predict how many dominoes fall?**
-
-Run the starting design at quarter speed. Record the ramp angle, the speed shown by the photogate on the first crossing and the number of toppled dominoes. Reset and repeat at 10°, 16° and 22°. Keep the release position, ball mass and domino spacing fixed.
-
-Watch for a second crossing after a rebound. The gate displays the most recent crossing, so pause early to record the first one. Determine whether your trials give enough evidence for a minimum speed to start the chain.
+Choose the front view. The rod connects the ball to a raised anchor. Run at quarter speed and record the ball’s speed at a turning point and at the bottom of the swing. Use Y positions in the CSV to estimate the vertical drop. Compare the lost gravitational potential energy with the kinetic energy gained.
 
 ## 13 · Ohm’s law
 
-**How does resistance affect current?**
+**How does voltage affect current at a fixed resistance?**
 
-In Circuits, open **Ohm’s law**. Check the diagram and identify the meter in series with the resistor. Keep the supply at 6 V. Predict the current through 50 Ω, 100 Ω and 200 Ω using I = V/R. Measure each current and voltage. Why does one reading stay the same?
+Use **Diagram** to identify the ammeter in series with the resistor and the voltmeter across it. Keep the resistor at 100 Ω. Predict the current at 3 V, 6 V and 9 V using I = V/R. Measure each current and voltage. Plot voltage against current. What does the slope represent?
 
-Open the switch, record both readings, then close it again. Swap the two voltmeter leads and explain the sign of the reading.
+## 14 · Electric power
 
-## 14 · Series circuit
+**How does the rheostat change the lamp’s power?**
 
-**Where does the voltage drop?**
+Keep the lamp at 60 Ω and the battery at 6 V. Try rheostat settings of 10 Ω, 50 Ω and 150 Ω. Record current, lamp voltage, lamp power and relative brightness. Compare the reported power with P = VI. How could the resistance of a real filament change as it heats up?
 
-The resistors are 100 Ω and 200 Ω. Work out the total resistance. At 6 V the supply current should be 0.020 A. Use the voltmeter to measure the first resistor, then reconnect its leads across the second. Compare the sum of the drops with the source voltage. Predict the readings after interchanging the resistance values.
+## 15 · Series circuits
 
-## 15 · Parallel circuit
+**How is voltage shared by two resistors in series?**
 
-**Does charge take only the lower resistance path?**
+The resistors are 100 Ω and 200 Ω. Work out the total resistance. At 6 V the supply current should be 0.020 A. Measure the voltage across each resistor in turn. Compare the sum of the drops with the source voltage. Predict the readings after interchanging the resistance values.
 
-Keep both resistors at their starting values. Use **Diagram** to trace the two paths. Read the current in each resistor's properties and the total on the ammeter. Check whether their sum equals the measured total. Remove one branch lead by tapping the wire. Predict and observe the voltage across the remaining branch. Undo that change.
+## 16 · Parallel circuits
 
-## 16 · Lamp dimmer
+**How do the branch currents compare with the total?**
 
-**How does the rheostat change lamp power?**
-
-Open **Lamp dimmer**. Keep the lamp at 60 Ω and the battery at 6 V. Try rheostat settings of 10 Ω, 50 Ω and 150 Ω. For each one record current, lamp voltage, lamp power and relative brightness. Compare the power with P = VI. Why might the resistance of a physical filament lamp change when it glows?
+Use **Diagram** to trace the two paths. Read the current in each resistor’s properties and the total on the ammeter. Check whether their sum equals the measured total. Disconnect one branch by tapping its wire. Predict and observe the voltage across the remaining branch. Undo the change.
 
 ## Design your own test
 

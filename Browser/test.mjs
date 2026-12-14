@@ -15,12 +15,12 @@ function close(actual,expected,tolerance=1e-7){
 const catalog='Cart Block Mass Ramp Mat Ball Marble Cylinder Puck Domino Plank Crate Wheel Cone Hoop Beam Platform Wall Bumper Post Steps Wedge Trampoline Conveyor Ice Sand Anchor Spring Rope Rod Hinge Gate'.split(' ');
 const usable=parts=>parts.every(p=>!p.overlap&&!p.crowded);
 
-test('All 32 pieces and 13 starters are usable, including blank table',()=>{
+test('All 32 pieces and 19 layouts are usable, including blank table',()=>{
   const all=catalog.map((k,i)=>make(k,i+1));
   assert.equal(all.filter(moving).length,14);
   assert.equal(all.filter(link).length,4);
   assert.equal(all.filter(stretch).length,11);
-  for(let n=0;n<=12;n++){
+  for(let n=0;n<19;n++){
     const design=preset(n);
     assert.ok(usable(design));
     assert.ok(!design.some(p=>p.beyondRails||p.buried));

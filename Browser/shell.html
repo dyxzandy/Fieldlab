@@ -16,7 +16,7 @@
     <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
     <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
   </div>
-  <button id="experiments" class="ghost" title="Choose an experiment"><span>Chain reaction</span><i data-icon="ChevronDown"></i></button>
+  <button id="experiments" class="ghost" title="Choose an experiment"><span>Free fall</span><i data-icon="ChevronDown"></i></button>
   <div class="edits"><button class="ghost" id="undo" title="Undo (Ctrl Z)"><i data-icon="Undo2"></i></button><button class="ghost" id="redo" title="Redo (Ctrl Shift Z)"><i data-icon="Redo2"></i></button></div>
   <nav>
     <button id="diagram" class="primary" title="Show diagram"><i data-icon="CircuitBoard"></i><span>Diagram</span></button>
@@ -78,7 +78,7 @@
   <button id="compact" aria-label="Show meter readings" hidden></button>
   <div id="dcDock" class="float" hidden></div>
   </section>
-  <aside id="tools" class="float"></aside>
+  <aside id="tools" class="float" tabindex="0" aria-label="Equipment"></aside>
   <section id="side">
     <div class="float" id="inspect"></div>
     <div id="meters" class="float" hidden></div>
@@ -92,7 +92,7 @@
   <div id="tabs"><button data-tab="tools"><i data-icon="Plus"></i>Equipment</button><button data-tab="inspect"><i data-icon="SlidersHorizontal"></i>Properties</button><button data-tab="sensor"><i data-icon="ChartSpline"></i>Data</button></div>
 </main>
 <input type="file" id="openDesign" accept=".json,.svg,application/json,image/svg+xml" hidden>
-<dialog><div class="row"><h2 id="dialogtitle"></h2><button id="close" class="soft" title="Close"><i data-icon="X"></i></button></div><div id="contents"></div></dialog>
+<dialog><div class="row"><h2 id="dialogtitle"></h2><button id="blankDesign" class="alt"></button><button id="close" class="soft" title="Close"><i data-icon="X"></i></button></div><div id="contents"></div></dialog>
 <script>JSHERE</script>
 </body>
 </html>

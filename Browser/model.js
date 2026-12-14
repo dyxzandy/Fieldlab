@@ -70,10 +70,41 @@ export function preset(index) {
     case 11:
       add('Wheel',-.585,-.16);add('Ball',-.585,.16);
       for(const z of [-.16,.16])add('Ramp',-.395,z,{length:.62,mu:.55});
+      for(const z of [-.16,.16])add('Gate',.04,z);
       break;
     case 12:
       add('Ball',-.62,0);add('Ramp',-.45,0,{angle:22});add('Gate',-.08,0);
       for(let i=0;i<8;i++)add('Domino',.02+.085*i,0);
+      break;
+    case 13:
+      add('Ball',-.15,0,{mass:.1,lift:.55,bounce:.15});
+      add('Ball',.15,0,{mass:.5,lift:.55,bounce:.15});
+      add('Platform',0,0,{length:.6});
+      break;
+    case 14:
+      add('Ball',-.32,-.13,{lift:.55,speed:2,bounce:.1});
+      add('Ball',-.32,.13,{lift:.55,bounce:.1});
+      add('Gate',.28,-.13);
+      break;
+    case 15:
+      add('Cart',-.49,0);
+      add('Ramp',-.23,0,{length:.78});
+      add('Gate',.35,0);
+      break;
+    case 16:
+      add('Beam',0,0,{free:true,lift:.239});
+      add('Post',0,0);
+      add('Block',-.18,0,{mass:.2,free:true,lift:.279});
+      add('Block',.09,0,{mass:.4,free:true,lift:.279});
+      p.push(attach(layout(p),'Hinge',5,1,2));
+      break;
+    case 17:
+      add('Cart',-.45,0,{force:.8});
+      add('Gate',-.25,0);add('Gate',.35,0);
+      break;
+    case 18:
+      add('Puck',-.43,-.024,{speed:1,bounce:.9});
+      add('Puck',.05,.028,{bounce:.9});
       break;
   }
   return layout(p);
