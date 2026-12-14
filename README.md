@@ -1,175 +1,50 @@
-# Fieldlab | AR physics classroom
+<p align="center">
+  <img src="docs/images/fieldlab.jpg" width="100%" alt="Fieldlab — Mechanics and DC circuits">
+</p>
 
-Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Export diagrams and reopen the designs behind them. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
+<p align="center">
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.1.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
+  <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
+  <a href="docs/Manual.md">Manual</a>
+</p>
 
-## First run
+**Fieldlab** is a virtual physics lab for the browser and Unity. Build an experiment on a 3D canvas, change one variable, and measure the result. Start with **12 mechanics setups** and **4 DC circuits**, or build your own from a blank workspace.
 
-1. Unzip the archive. In Unity Hub choose **Add project from disk** and select the **Fieldlab** folder containing Assets, Packages and ProjectSettings. The first import requires internet access to resolve Unity packages.
-2. Open **Assets → Scenes → Classroom**. The scene contains a single controller. It creates the camera, lighting, apparatus and controls when you press **Play**. Use a landscape Game view.
-3. Start **Free fall** at quarter speed. Press **Run** and compare the landing times of the two balls. Reset, change one mass and repeat. Open the experiment name to choose another setup.
-4. Choose **Circuits** in the upper left. Select the 100 Ω resistor in **Ohm’s law**. Try 200 Ω and check the current. Use **Diagram** for the circuit schematic, or switch to **Mechanics** to inspect forces on a body.
-5. For the browser companion, open **Fieldlab.html** in a WebGL 2 browser. It opens directly to **Circuits**. The 3D simulator works offline. Camera tracking and real surface placement are available in the Unity mobile build.
+| [Mechanics](docs/Manual.md#make-a-mechanics-design) | [DC circuits](docs/Manual.md#build-a-circuit) |
+| :--- | :--- |
+| [![A cart at the top of an 18° ramp with a photogate at the bottom](docs/images/ramp.png)](docs/images/ramp.png) | [![A closed circuit with meters reading 6.00 V and 0.060 A](docs/images/circuit.png)](docs/images/circuit.png) |
+| Does a higher starting point make the cart faster at the photogate? | At 6 V, what happens to the current when you double the resistance? |
 
-## Navigate the canvas
+## Run your first experiment
 
-Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New equipment appears near the current view. In the browser the wheel zooms around the pointer, and holding a piece or the end of a wire at the canvas edge pans the view. Use **Fit all** if you lose your place. The camera menu also offers top, front and side views.
+[Download the ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.1.zip) and extract it. The same folder contains both versions and two editable diagrams.
 
-| Action in a virtual workspace | Desktop shortcut |
-| --- | --- |
-| Select, pan or orbit | V, H or O |
-| Pan over a piece | Hold Space and drag |
-| Frame the selection | F |
-| Fit the whole experiment | 0 or Home |
-| Hide or restore the panels | Z |
-| Toggle alignment guides or 1 cm snap | G or B |
-| Nudge in 1 cm or 10 cm increments | Arrows or Shift + arrows |
-| Rotate in 15° or 1° steps | [ and ] or Shift with [ and ] |
-| Rotate by a quarter turn in design mode | R |
-| Duplicate the selection | Ctrl/Cmd + D |
+**Browser** · Open `Fieldlab.html` in a WebGL 2 browser. The file works offline.
 
-In the browser, open **… → Canvas shortcuts** for a reminder. The menu also contains **Notebook**, **Lab guide** and the Unity project download on the hosted preview. The expand button hides panels. The cube button changes the camera. Unity places the camera controls at the bottom of the screen.
+1. In **Ohm’s law**, select the **100 Ω** resistor. The ammeter reads **0.060 A**.
+2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
+3. Select **Diagram** to trace the connections, or switch to **Mechanics** and choose an experiment by name.
 
-The grid and virtual floor continue as you pan. The former 1.60 m × 0.86 m bench is optional in **Mechanics → Environment**. Enabling rails restricts the trial to this bench. Select a clear area before adding equipment and switch off the rails for longer paths. Existing designs keep their saved rail setting. Design files accept X and Z positions up to 10,000 m either side of the origin, with reduced precision near the limit. Use 0–20 m for lift, 0.25×–3× for mechanical scale and whole degrees for circuit rotation. Each circuit allows up to 40 components and 240 leads.
+**Unity** · In Unity Hub, add the extracted folder containing `Assets` and `ProjectSettings`. Use **Unity 2022.3.62f1** to open [Classroom.unity](Assets/Scenes/Classroom.unity) and press **Play**. The first import needs an internet connection. For tabletop placement on supported Android and iOS devices, follow the [mobile AR setup](docs/Manual.md#put-the-classroom-in-your-room).
 
-## Select and arrange equipment
+## Save a diagram, reopen the experiment
 
-- **Shift-click** any piece to add it to the selection. Shift-click again to remove it. In the browser, Shift-drag from empty space to draw a selection rectangle. On touchscreens turn on **Multi-select** in Unity or the dotted selection icon in the browser camera controls. Turn it off again to wire circuits.
-- Drag any selected solid to move the group. Delete removes the selection and any attached links or wires. Undo restores the edit. Rotate or copy a group to keep its arrangement. A duplicate includes the wires or mechanical links between selected endpoints and attached loads. The inspector controls the primary item. Tap an empty area to clear the selection.
-- **Guides** appear while moving pieces. Blue lines follow the piece and turn green near an aligned center or table axis. The vertical line shows lift. Toggle them with **View → Guides** on the Unity virtual canvas or the crosshair button in the browser. The 1 cm grid rounds positions independently.
-- Mechanics and Circuits keep separate designs, undo histories and save slots. Save a setup to retain it when closing the app. Export motion samples before switching labs. Unity resets the trial on switching. The browser pauses it.
+Each Fieldlab SVG contains an editable copy of the starting setup. In the browser, choose **Save → Import JSON / SVG** and pick either file from the [examples](examples) folder. Move a component or change a value and run it again.
 
-## Build a circuit
+| [Forces on a ramp](examples/ramp.svg) | [Ohm’s law](examples/ohms-law.svg) |
+| :--- | :--- |
+| [![Weight, normal force, and friction on a 0.50 kg cart](examples/ramp.svg)](examples/ramp.svg) | [![Ohm’s law schematic showing current and voltage readings](examples/ohms-law.svg)](examples/ohms-law.svg) |
 
-Choose the experiment name to try **Ohm’s law**, **Electric power**, **Series circuits** or **Parallel circuits**. Use **Blank circuit** to wire your own design. Select a battery, switch, resistor, rheostat, lamp, ammeter or voltmeter from the equipment shelf. Select a placed component to set its value. The supply ranges from 1 to 12 V. Resistors and lamps range from 1 to 1,000 Ω, and rheostats from 1 to 500 Ω.
+Use **JSON** to transfer designs between Unity and the browser. Export **CSV** for motion traces or meter readings. The [classroom guide](Classroom-guide.md) includes all 16 investigations and a table for recording trials.
 
-**Drag from one terminal to another** to add a wire. Alternatively, tap the terminals in sequence. Several leads may share a terminal. To remove a wire, tap the middle of it. Undo restores it. Where wires cross or are hard to reach, choose **Wires** and pick the named endpoints or remove the desired connection from the list.
+## Explore the project
 
-For a new loop, connect the battery's red terminal to the switch. Connect the other side of the switch to the resistor, the resistor to the ammeter's red terminal and the ammeter's black terminal back to the battery's black terminal. Connect the voltmeter across the resistor. Close the switch to see the current. The model updates immediately.
+- [Equipment and controls](docs/Manual.md#select-and-arrange-equipment) · Choose from 27 mechanics tools, Shift-select groups, align pieces, and wire terminals.
+- [Simulation model](docs/Manual.md#model-and-verification) · Compare Unity PhysX and Cannon-es, including their contact approximations and the limits of the DC model.
+- [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
+- [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-- An ideal ammeter measures current **in series**. Positive current enters its red terminal. A voltmeter measures red potential minus black potential across two points. Reversing a meter reverses the sign. A dash indicates that a reading is undefined.
-- The switch changes the conducting path. The rheostat adjusts resistance, and the lamp's glow responds to power. The model assumes ideal DC sources, wires and meters, and a constant lamp resistance. It computes steady states without electrical transients or heating. Current and power for a battery are positive when it supplies the circuit.
-- A direct short, bypassed ammeter or redundant ideal source loop can leave no unique solution. Remove a lead or undo the last change. Use **Readings** and **Export** in Unity. In the browser use **Meter readings → Record** for successive snapshots or **CSV** for the current solution.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.1)** · The browser build passed 64 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
-## Diagrams and files
-
-**Circuit diagram** draws electrical symbols, connections and readings. A crossing without a junction does not join the wires. Use the switch control to compare open and closed circuits. In Unity, tap the switch symbol to select it first. In a crowded browser diagram, matching numbered node labels also represent a connection.
-
-**Free-body diagram** shows projected forces on a selected body. Switch between XY, ZY and XZ to inspect a different plane. Unity shows the starting forces. The browser shows the design state or a paused snapshot. Small arrows are enlarged to keep them visible. Read numerical values for magnitudes. Support and friction are estimates from a single contact plane. Impacts, multiple contacts and many constraint reactions are excluded. Unity also omits air drag from this diagram.
-
-| Task | Unity | Browser |
-| --- | --- | --- |
-| Keep an editable experiment | Save icon → Export design | Save → Export JSON |
-| Export a diagram with its editable setup | Diagram → Export SVG | Diagram or Free-body → Export SVG |
-| Reopen a JSON or Fieldlab SVG | Save icon → Import design | Save → Import JSON / SVG |
-| Transfer by clipboard | Import or export design → Paste or copy JSON | Save → Copy or paste design |
-
-Unity Editor opens a file picker. Built players write files under `Application.persistentDataPath`. Each workspace uses `Fieldlab-mechanics.json` or `Fieldlab-circuits.json` and `Fieldlab-free-body.svg` or `Fieldlab-circuit.svg`. Export replaces the corresponding player file. A built player's import button reads its workspace JSON file. Use the clipboard option to transfer text directly. Browser exports download to the usual downloads folder.
-
-An imported file opens its workspace. Undo recovers the previous setup. Import accepts Fieldlab designs up to 1 MB. An exported SVG contains the initial design in its metadata. External editors may remove that metadata. The image preserves the current diagram, and reopening it restores the initial experiment, including components and wiring. Measurements are separate CSV files. The shared format uses Unity table coordinates and integer component IDs. The browser converts the mechanical Z axis and related angles on transfer.
-
-## Make a mechanics design
-
-Open the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the header to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. The save button stores one design on the device. Undo and redo work while editing.
-
-Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 27 tools** to open the library. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
-
-| Category | Equipment |
-| --- | --- |
-| Moving bodies | Cart, block, mass, ball, puck, cylinder, domino, plank, wheel, hoop, cone, beam |
-| Structures | Ramp, platform, wall, bumper, post, steps, anchor |
-| Surfaces | Friction mat, trampoline, conveyor |
-| Connections | Spring, rope, rod, hinge |
-| Measurement | Photogate |
-
-Select a friction mat and open **Surface** for ice, mat and sand presets. The compact shelf uses the ball, block and ramp in place of the separate marble, crate and wedge entries. Older designs and starter layouts retain their original pieces.
-
-### Control motion in three dimensions
-
-- **Setup** changes frequently used values such as mass, initial speed and applied force. Select a ramp to change length and incline, or a conveyor to set belt speed and direction. Scale changes dimensions and leaves mass unchanged.
-- **Pose → Move** sets X, Y and Z. X runs across the table and Y points up. Z runs along its depth. Drag a piece horizontally or use Alt and drag to lift it on desktop. **Pose → Rotate** sets roll about X, yaw about Y and tilt about Z.
-- In Unity, **Pose → Options** has controls for scale, a 1 cm grid and switching **Snap** to **Free**. In the browser, use the snap button under Pose and the grid button by the camera. Snap seats objects on supports and uses Y as extra lift. Free uses the object's base position directly. Use it for stacks, hanging pieces and unsupported starts. Check that rotated pieces clear the table.
-- **Motion** sets the initial velocity, sustained force and initial spin. X and Z components of velocity and force follow the piece's orientation. Y is vertical relative to the table. Spin starts in the piece's local axes in degrees per second. The arrow shows the initial direction of travel.
-- **Body → Material** controls restitution, gravity scale and air resistance. **Body → Locks** can pin a whole piece or lock any combination of the three translations and three rotations. For a slider, lock movement in Y and Z and all rotations. Leave X free.
-- **Surface** changes friction and bounce on supports. The environment settings control the gravity vector, default restitution, table friction and edge rails. Choose the infinite floor for a trial without edge stops.
-- Place a silver mass on a cart or block in snap mode to attach it. One load fits each host. Drag it away to unload. The combined body has the total mass and shares a motion record.
-
-### Connect two pieces
-
-Place both pieces first. Choose a connector, then select two different endpoints. At least one must be an unpinned moving body. A mounted mass, photogate or connector cannot be an endpoint. Use an anchor for a fixed end.
-
-| Tool | How it works |
-| --- | --- |
-| Spring | Pulls or pushes toward its rest length. Adjust length, stiffness and damping. |
-| Rope | Allows slack up to its maximum length. |
-| Rod | Keeps the two centers a fixed distance apart while allowing a swing. |
-| Hinge | Pivots the first body about its local Z axis through its center relative to the second piece. Choose the rotating piece first. |
-
-For a spring, rope or rod, **Match distance** sets the length to the current center separation. Start with a matched rod or rope to avoid an abrupt correction. To stretch a spring, shorten the rest length after connecting it. Removing an endpoint also removes its connectors.
-
-### Inspect a trial
-
-Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. A run needs at least one unpinned body.
-
-Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets an active trial, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
-
-## Record and compare
-
-A **photogate** detects a body's center passing through its opening and reports the crossing count, latest time and speed. Size and orient the opening across the path. It does not block the body. For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
-
-**Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. The browser downloads the file directly.
-
-At 60 samples per simulated second, the CSV records each independent body's time, identity, mass, speed, distance, translational kinetic energy, position in meters, velocity in m/s and angular velocity in rad/s. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
-
-Unity writes CSV files to `Application.persistentDataPath` and logs the exact path.
-
-| Platform | Location |
-| --- | --- |
-| Unity Editor | The Console prints the full file path |
-| Android | App-specific storage under Android/data/org.fieldlab.classroom/files |
-| iOS | Documents inside the app container, accessible through Xcode Devices and Simulators |
-
-See [Sixteen investigations](Classroom-guide.md) for activities and prediction prompts.
-
-## Put the classroom in your room
-
-The Unity Editor and desktop builds use the virtual canvas. Camera AR needs an ARCore-compatible Android device or an ARKit-compatible iPhone or iPad. The app uses Unity's built-in render pipeline with AR Foundation 5.1.6. Keep the built-in pipeline selected for the camera background.
-
-### Build a mobile player
-
-1. In Unity Hub, install Unity 2022.3.62f1 with Android Build Support including the SDK, NDK and OpenJDK, or iOS Build Support for an Xcode export. Add and open the folder containing `Assets`, `Packages` and `ProjectSettings`. Allow the package download and compilation to finish.
-2. Open `Assets/Scenes/Classroom.unity`. In **Edit > Project Settings > Player > Other Settings** keep **Active Input Handling** on **Both** or **Input Manager (Old)**. The classroom controls use the legacy input API. The AR camera supports either pose driver. If Unity offers to enable the new input backend alone, decline or change this setting back and restart Unity.
-3. In **File > Build Settings**, select **Android** or **iOS** and click **Switch Platform**. Wait for the platform switch to finish. Choose **Fieldlab > Configure mobile AR** once for each target. This creates provider settings under `Assets/XR`, enables the target's loader, sets landscape orientation and lists Classroom first. Allow the editor to finish recompiling. Under **Project Settings > XR Plug-in Management** check that the active mobile tab shows the matching provider with **Initialize XR on Startup** checked.
-4. On Android, choose **Build And Run** with an authorized device connected. Configuration uses Google ARCore, OpenGL ES 3, IL2CPP, ARM64 and API 24 or higher. If prompted, install or update Google Play Services for AR.
-5. On iOS, choose **Build**, open the exported Xcode project on a Mac, select a signing team and unique bundle identifier, then run on the device. Configuration uses Apple ARKit, Metal, an iOS 13 minimum and a camera usage description. Use a higher deployment target if required by your Xcode release.
-
-### Place and check the lab
-
-Allow camera access and move the device slowly across a well-lit, textured table or floor. Point the center of the screen at the intended center of the lab. The outline shows a 1.60 m × 0.86 m reference area around the chosen view center. In AR the grid is replaced by a local tabletop. With rails off, the simulation floor extends beyond it. The app does not detect real obstacles or the edges of your furniture. Keep experiments in reach and use the virtual view for large layouts. Check that the outline fits the real surface before placing the lab. The scanner tests only the center point against a detected upward-facing plane. A single AR anchor keeps the lab registered as you move around it. Tracking corrections move the camera coordinate system so they do not disturb the experiment.
-
-Try walking a short distance sideways while keeping the lab in view. Check that its feet stay on the selected surface, drag a block to the ramp, then run and reset a trial. If tracking is lost, point back toward the same area or place the table again. AR placement lasts for the current session. The virtual view remains available if AR services or camera access are unavailable.
-
-## Model and verification
-
-- Unity advances PhysX at 180 Hz. Carts use four low-resistance spherical contacts and animated wheels. Their friction multiplier is 0.12, compared with 0.25 for pucks and 1 for other moving bodies. This approximates rolling resistance. Static and dynamic friction share a setting. Surface and body bounce combine using the larger value. Objects such as wheels, cones and hoops use simplified collision shapes.
-- The browser companion uses Three.js and the Cannon-es 3D rigid-body solver at 240 Hz with extra substeps for demanding motion. Contact and constraint approximations differ between engines. At the starting camera orientation, positive Z is away from the viewer in Unity and toward the viewer in the browser. Use one engine for a comparison, especially when studying rolling, collisions or stiff springs. Both models use finite simulation steps. Small, fast bodies or heavily constrained designs can produce larger errors.
-- **Fieldlab → Test DC circuits** checks current, voltage, power balance, reversed probes and fault recovery. **Fieldlab → Test experiment layouts** runs editor checks on the catalog, supports, links, rotations, overlaps and presets. With Classroom in Play mode and the lab in design mode, **Fieldlab → Test motion in Play mode** runs the native motion checks, then restores the design. The separate browser tests are in `Browser/`.
-- The C# source was compiler-checked against Unity 2022.3 runtime and AR package references. The editor check used a 2021.1 UnityEditor API reference alongside the XR editor packages. Layout and motion formula tests ran outside Unity with equivalent vector math. The DC solver ran independently. File transfer was tested against C# field models using .NET serialization outside Unity. Unity import, native PhysX tests, shader compilation, mobile builds and device tracking still require verification in Unity and on hardware.
-
-## Source map
-
-| File | Purpose |
-| --- | --- |
-| Assets/Scripts/Classroom.cs | Scene, input, trial states, undo, CSV and local saves |
-| Assets/Scripts/Experiment.cs | Equipment, layout rules, presets and validation |
-| Assets/Scripts/Bench.cs and MotionLaws.cs | PhysX, contacts, constraints, sensors and telemetry |
-| Assets/Scripts/LabArt*.cs, LabObjects.cs, LabFixtures.cs, LabShapes.cs and LabLinks.cs | Procedural models and animations |
-| Assets/Resources/FieldlabSurface.shader and FieldlabCanvas.shader | Surface rendering and continuous grid |
-| Assets/Scripts/LabHud.cs, EquipmentHud.cs and SpeedPlot.cs | Touch controls, equipment, inspector, readings and graph |
-| Assets/Scripts/Circuit.cs, CircuitController.cs, CircuitHud.cs and CircuitArt.cs | DC model, interaction, controls and 3D equipment |
-| Assets/Scripts/AlignGuides.cs, GroupSelection.cs, GroupDrag.cs and GroupMarkers.cs | Alignment and multi-selection |
-| Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
-| Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |
-| Assets/Editor | Platform setup and verification menus |
-| Browser | Optional browser companion source, tests and build instructions |
-
-Inter, Lucide, Cannon-es and Three.js notices are in Notices. The browser file includes its dependency notices.
+[Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

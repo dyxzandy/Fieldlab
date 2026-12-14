@@ -1,0 +1,25 @@
+name: Suggest an experiment
+description: Propose a physics question and a way to test it in Fieldlab.
+labels: [enhancement]
+body:
+  - type: input
+    id: question
+    attributes:
+      label: What question should the experiment answer?
+      placeholder: How does the length of a pendulum affect its period?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: How would you set it up?
+      description: List the equipment, which variable changes, and what stays fixed.
+    validations:
+      required: true
+  - type: textarea
+    id: measurement
+    attributes:
+      label: How would you check the result?
+      description: Include the quantity to measure, its units, and the expected relationship.
+    validations:
+      required: true

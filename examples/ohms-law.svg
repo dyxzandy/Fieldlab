@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" font-family="Inter, Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round" role="img"><title>Ohm’s law · DC SCHEMATIC</title><defs><pattern id="paper" width="21" height="21" patternUnits="userSpaceOnUse"><path d="M21 0H0V21" fill="none" stroke="#dbe6f2" stroke-width=".9"/></pattern></defs><rect x="0" y="0" width="1120" height="660" fill="#fff" rx="0" stroke="none"/><text x="32" y="32" fill="#205ee5" font-size="13" font-weight="700" text-anchor="start" letter-spacing="1.6">FIELDLAB    /    DC SCHEMATIC</text><text x="32" y="70" fill="#142942" font-size="29" font-weight="700" text-anchor="start" >Ohm’s law</text><text x="1088" y="34" fill="#536984" font-size="15" font-weight="500" text-anchor="end" >5 components   ·   6 wires</text><text x="1088" y="67" fill="#05836d" font-size="18" font-weight="700" text-anchor="end" >Current flowing</text><rect x="30" y="93" width="1060" height="480" fill="#f9fbfe" rx="14" stroke="#cfdaea"/><rect x="30" y="93" width="1060" height="480" fill="url(#paper)" rx="14" stroke="none"/><g transform="translate(560 333) scale(1.1021505376344085) translate(-513 -282)"><g data-lead="11-4"><path d="M390 144L486 144" stroke="white" stroke-width="9" fill="none" /><path d="M390 144L486 144" stroke="#244773" stroke-width="3.3" fill="none" /></g><g data-lead="4-8"><path d="M486 144L486 282" stroke="white" stroke-width="9" fill="none" /><path d="M486 144L486 282" stroke="#244773" stroke-width="3.3" fill="none" /></g><g data-lead="5-9"><path d="M606 144L606 282" stroke="white" stroke-width="9" fill="none" /><path d="M606 144L606 282" stroke="#244773" stroke-width="3.3" fill="none" /></g><g data-lead="2-10"><path d="M192 300L270 300L270 144" stroke="white" stroke-width="9" fill="none" /><path d="M192 300L270 300L270 144" stroke="#244773" stroke-width="3.3" fill="none" /></g><g data-lead="5-6"><path d="M606 144L876 144L876 420" stroke="white" stroke-width="9" fill="none" /><path d="M606 144L876 144L876 420" stroke="#244773" stroke-width="3.3" fill="none" /></g><g data-lead="7-3"><path d="M756 420L192 420" stroke="white" stroke-width="9" fill="none" /><path d="M756 420L192 420" stroke="#244773" stroke-width="3.3" fill="none" /></g><g transform="translate(192 360)" data-device="1"><title>Battery 1 · 6 V</title><g transform="rotate(90)"><path d="M-60 0H-8M8 0H60" stroke="#142942" stroke-width="3" fill="none" /><path d="M-8 -20V20" stroke="#142942" stroke-width="3" fill="none" /><path d="M8 -10V10" stroke="#142942" stroke-width="6" fill="none" /></g><circle cx="0" cy="-60" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M-3 -60h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><circle cx="0" cy="60" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M-3 60h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="-11" y="-30" fill="#536984" font-size="15" font-weight="700" text-anchor="end" >B1</text><text x="-9" y="43" fill="#142942" font-size="16" font-weight="700" text-anchor="end" >6 V</text></g><g transform="translate(546 144)" data-device="2"><title>Resistor 2 · 100 Ω</title><g transform="rotate(0)"><path d="M-60 0H-33M33 0H60" stroke="#142942" stroke-width="3" fill="none" /><path d="M-33 0l6 -11 11 22 11 -22 11 22 11 -22 11 22 5 -11" stroke="#142942" stroke-width="3" fill="none" /></g><circle cx="-60" cy="0" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M-63 0h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><circle cx="60" cy="0" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M57 0h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="0" y="-26" fill="#536984" font-size="15" font-weight="700" text-anchor="middle" >R2</text><text x="0" y="38" fill="#142942" font-size="17" font-weight="700" text-anchor="middle" >100 Ω</text></g><g transform="translate(816 420)" data-device="3"><title>Ammeter 3 · 0.060 A</title><g transform="rotate(180)"><path d="M-60 0H-21M21 0H60" stroke="#142942" stroke-width="3" fill="none" /><circle cx="0" cy="0" r="21" fill="#fff2d8" stroke="#a35406" stroke-width="3"/></g><circle cx="60" cy="0" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M57 0h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><circle cx="-60" cy="0" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M-63 0h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="0" y="7" fill="#a35406" font-size="21" font-weight="700" text-anchor="middle" >A</text><text x="0" y="-26" fill="#536984" font-size="15" font-weight="700" text-anchor="middle" >A3</text><text x="0" y="38" fill="#a35406" font-size="17" font-weight="700" text-anchor="middle" >0.060 A</text></g><g transform="translate(546 282)" data-device="4"><title>Voltmeter 4 · 6.00 V</title><g transform="rotate(0)"><path d="M-60 0H-21M21 0H60" stroke="#142942" stroke-width="3" fill="none" /><circle cx="0" cy="0" r="21" fill="#e9f1ff" stroke="#205ee5" stroke-width="3"/></g><circle cx="-60" cy="0" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M-63 0h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><circle cx="60" cy="0" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M57 0h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="0" y="7" fill="#205ee5" font-size="21" font-weight="700" text-anchor="middle" >V</text><text x="0" y="-26" fill="#536984" font-size="15" font-weight="700" text-anchor="middle" >V4</text><text x="0" y="38" fill="#205ee5" font-size="17" font-weight="700" text-anchor="middle" >6.00 V</text></g><g transform="translate(330 144)" data-device="5"><title>Switch 5 · Closed</title><g transform="rotate(0)"><path d="M-60 0H-25M25 0H60" stroke="#142942" stroke-width="3" fill="none" /><path d="M-25 0L25 0" stroke="#142942" stroke-width="3" fill="none" /><circle cx="-25" cy="0" r="4" fill="white" stroke="#142942" stroke-width="2.8"/><circle cx="25" cy="0" r="4" fill="white" stroke="#142942" stroke-width="2.8"/></g><circle cx="-60" cy="0" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M-63 0h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><circle cx="60" cy="0" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M57 0h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="0" y="-26" fill="#536984" font-size="15" font-weight="700" text-anchor="middle" >S5</text><text x="0" y="38" fill="#05836d" font-size="17" font-weight="700" text-anchor="middle" >Closed</text></g></g><circle cx="40" cy="604" r="7" fill="white" stroke="#d53643" stroke-width="2.3"/><path d="M37 604h6m-3 -3v6" stroke="#d53643" stroke-width="1.8" fill="none" /><text x="56" y="610" fill="#142942" font-size="15" font-weight="500" text-anchor="start" >Red terminal</text><circle cx="183" cy="604" r="7" fill="white" stroke="#142942" stroke-width="2.3"/><path d="M180 604h6" stroke="#142942" stroke-width="1.8" fill="none" /><text x="199" y="610" fill="#142942" font-size="15" font-weight="500" text-anchor="start" >Black terminal</text><path d="M345 605h28M359 592v25" stroke="#244773" stroke-width="2.6" fill="none" /><circle cx="359" cy="605" r="4.5" fill="#244773" stroke="none" stroke-width="1"/><text x="383" y="610" fill="#142942" font-size="15" font-weight="500" text-anchor="start" >Junction</text><path d="M501 605h28M515 591v8M515 611v8" stroke="#244773" stroke-width="2.6" fill="none" /><text x="541" y="610" fill="#142942" font-size="15" font-weight="500" text-anchor="start" >No connection</text><text x="1086" y="610" fill="#142942" font-size="16" font-weight="700" text-anchor="end" >Supply   0.060 A    ·    0.360 W</text><text x="32" y="640" fill="#536984" font-size="15" font-weight="500" text-anchor="start" >Terminal signs show meter polarity. Lines that cross without a dot are separate wires.</text><metadata id="fieldlab">{
+  "format": "Fieldlab",
+  "version": 1,
+  "workspace": "circuits",
+  "circuit": {
+    "lesson": 0,
+    "parts": [
+      {
+        "id": 1,
+        "x": -0.545,
+        "z": -0.115,
+        "yaw": 90,
+        "value": 6,
+        "closed": false,
+        "kind": 0
+      },
+      {
+        "id": 2,
+        "x": 0.045,
+        "z": 0.245,
+        "yaw": 0,
+        "value": 100,
+        "closed": false,
+        "kind": 1
+      },
+      {
+        "id": 3,
+        "x": 0.5,
+        "z": -0.223,
+        "yaw": 180,
+        "value": 0,
+        "closed": false,
+        "kind": 3
+      },
+      {
+        "id": 4,
+        "x": 0.045,
+        "z": 0.015,
+        "yaw": 0,
+        "value": 0,
+        "closed": false,
+        "kind": 4
+      },
+      {
+        "id": 5,
+        "x": -0.315,
+        "z": 0.245,
+        "yaw": 0,
+        "value": 0,
+        "closed": true,
+        "kind": 5
+      }
+    ],
+    "wires": [
+      {
+        "a": 2,
+        "b": 10
+      },
+      {
+        "a": 11,
+        "b": 4
+      },
+      {
+        "a": 5,
+        "b": 6
+      },
+      {
+        "a": 7,
+        "b": 3
+      },
+      {
+        "a": 4,
+        "b": 8
+      },
+      {
+        "a": 5,
+        "b": 9
+      }
+    ]
+  }
+}</metadata></svg>

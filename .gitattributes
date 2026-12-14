@@ -1,0 +1,5 @@
+# Count the sources in Browser/ and Assets/ once. The downloadable HTML
+# bundles the compiled app, libraries, styles, fonts and icons together.
+/Fieldlab.html linguist-generated=true
+/Browser/icons.json linguist-generated=true
+/examples/*.svg linguist-generated=true

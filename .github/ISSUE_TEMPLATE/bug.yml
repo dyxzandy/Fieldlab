@@ -1,0 +1,36 @@
+name: Report a problem
+description: Share a setup that behaves unexpectedly.
+labels: [bug]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where did you see it?
+      options:
+        - Browser
+        - Unity Editor
+        - Android
+        - iOS
+        - Several platforms
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the experiment, the steps you took, and any values you changed. Remove personal details from screenshots and files before sharing them.
+      placeholder: Open Ohm’s law, keep the battery at 6 V, and set the resistor to 200 Ω.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+      description: Include units for measurements and the exact message for errors.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and device
+      description: Include your Fieldlab release or commit, browser or Unity version, and operating system if known.
