@@ -16,15 +16,17 @@
     <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
     <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
   </div>
-  <button id="experiments" class="ghost" title="Choose an experiment"><span>Free fall</span><i data-icon="ChevronDown"></i></button>
+  <button id="experiments" class="ghost" title="Choose an experiment"><i data-icon="FlaskConical"></i><span>Free fall</span><i data-icon="ChevronDown"></i></button>
   <div class="edits"><button class="ghost" id="undo" title="Undo (Ctrl Z)"><i data-icon="Undo2"></i></button><button class="ghost" id="redo" title="Redo (Ctrl Shift Z)"><i data-icon="Redo2"></i></button></div>
   <nav>
     <button id="diagram" class="primary" title="Show diagram"><i data-icon="CircuitBoard"></i><span>Diagram</span></button>
-    <button id="setup" class="ghost" title="Save or load a setup"><i data-icon="Save"></i><span>Save</span></button>
+    <button id="book" class="ghost" title="Open notebook (N)" aria-label="Open notebook"><i data-icon="NotebookText"></i><span>Notebook</span><b id="count" hidden></b></button>
+    <button id="setup" class="ghost" title="Save or open designs (Ctrl / ⌘ + S)" aria-label="Save or open designs"><i data-icon="FolderOpen"></i><span>Designs</span></button>
     <button id="right" title="Hide inspector" aria-pressed="true"><i data-icon="PanelRightClose"></i></button>
     <button id="more" title="More options" aria-label="More options" aria-expanded="false" aria-controls="extra"><i data-icon="Ellipsis"></i></button>
     <div id="extra" class="float" hidden>
-    <button id="book" class="ghost" title="Open notebook"><i data-icon="NotebookText"></i><span>Notebook</span><b id="count" hidden></b></button>
+
+    <button id="activities"><i data-icon="BookOpen"></i>Experiment guide</button>
     <button id="help" class="ghost" title="How to use Fieldlab"><i data-icon="CircleHelp"></i>Lab guide</button>
     <button id="shortcuts"><i data-icon="Keyboard"></i>Canvas shortcuts<kbd>?</kbd></button>
     <a class="download" id="unity" href="./Fieldlab-Unity.zip" download title="Download Unity project"><i data-icon="Download"></i><span>Unity project</span></a>
@@ -35,15 +37,26 @@
   <section id="scene">
     <canvas id="world" aria-label="3D experiment canvas. Drag to pan and right-drag to orbit. Press F to frame the selection."></canvas>
     <div id="error" hidden>WebGL 2 is unavailable. Open the lab in a browser with hardware acceleration enabled or download the Unity project.</div>
-    <div id="aim"><h1></h1><p></p></div>
+    <div id="aim"><h1></h1><button id="inquiry" title="Open experiment guide"><p></p><i data-icon="ChevronRight"></i></button></div>
     <div id="camera" class="float" role="group" aria-label="Canvas tools">
       <button id="cursor" data-mode="select" title="Select and move (V)" aria-pressed="true"><i data-icon="MousePointer2"></i></button>
       <button id="pan" data-mode="pan" title="Pan (H or hold Space)" aria-pressed="false"><i data-icon="Hand"></i></button>
       <button id="orbit" data-mode="orbit" title="Orbit (O or right-drag)" aria-pressed="false"><i data-icon="Rotate3d"></i></button>
       <button id="multi" title="Select multiple (Shift + click)" aria-label="Select multiple" aria-pressed="false"><i data-icon="SquareDashedMousePointer"></i></button>
       <div class="split"></div>
-      <button id="guides" class="alt" aria-pressed="true" title="Alignment guides (G)" aria-label="Show alignment guides"><i data-icon="Crosshair"></i></button>
-      <button id="grid" title="Snap to 1 cm grid (B)" aria-pressed="false"><i data-icon="Grid3X3"></i></button>
+      <button id="measure" data-mode="measure" aria-pressed="false" aria-label="Measure distance" title="Measure distance (M)"><i data-icon="Ruler"></i></button>
+      <button id="snapping" aria-expanded="false" aria-controls="canvasOptions" aria-label="Grid and snapping" title="Grid and snapping"><i data-icon="Grid3X3"></i><i data-icon="ChevronDown"></i></button>
+    </div>
+    <div id="canvasOptions" class="float" hidden>
+      <h2>Canvas</h2>
+      <div id="paper" role="group" aria-label="Grid style">
+        <button data-paper="0" aria-pressed="true"><i data-icon="Grid3X3"></i>Lines</button>
+        <button data-paper="1" aria-pressed="false"><i data-icon="GripVertical"></i>Dots</button>
+        <button data-paper="2" aria-pressed="false"><i data-icon="Square"></i>Plain</button>
+      </div>
+      <button class="pref" id="guides" aria-pressed="true" title="Alignment guides (G)"><i data-icon="Crosshair"></i>Alignment guides<span></span></button>
+      <button class="pref" id="grid" aria-pressed="false" title="Snap to grid (B)" data-step="0.01"><i data-icon="Magnet"></i>Snap to grid<span></span></button>
+      <label>Snap distance<select id="gridStep"><option value="0.01">1 cm</option><option value="0.05">5 cm</option><option value="0.1">10 cm</option></select></label>
     </div>
     <div class="float" id="angles">
       <button id="view" title="Choose camera view"><i data-icon="Box"></i><i data-icon="ChevronDown"></i></button>
@@ -92,7 +105,7 @@
   <div id="tabs"><button data-tab="tools"><i data-icon="Plus"></i>Equipment</button><button data-tab="inspect"><i data-icon="SlidersHorizontal"></i>Properties</button><button data-tab="sensor"><i data-icon="ChartSpline"></i>Data</button></div>
 </main>
 <input type="file" id="openDesign" accept=".json,.svg,application/json,image/svg+xml" hidden>
-<dialog><div class="row"><h2 id="dialogtitle"></h2><button id="blankDesign" class="alt"></button><button id="close" class="soft" title="Close"><i data-icon="X"></i></button></div><div id="contents"></div></dialog>
+<dialog aria-labelledby="dialogtitle"><div class="row"><h2 id="dialogtitle"></h2><button id="blankDesign" class="alt"></button><button id="close" class="soft" title="Close"><i data-icon="X"></i></button></div><div id="contents"></div></dialog>
 <script>JSHERE</script>
 </body>
 </html>

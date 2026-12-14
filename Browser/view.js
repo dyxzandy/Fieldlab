@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equipment } from './equipment.js';
 import { CircuitArt } from './circuit-art.js';
+import { Ruler } from './ruler.js';
 
 // All dimensions and contact points are in metres. The camera looks toward -Z.
 const RAD = Math.PI / 180, HALF = Math.PI / 2, TAU = Math.PI * 2;
@@ -113,7 +114,7 @@ function workPlane(scene) {
     uniforms:{
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       origin:{value:new THREE.Vector2()}, span:{value:1}, unit:{value:.01},
-      dpi:{value:1}, range:{value:1},
+      dpi:{value:1}, range:{value:1}, gridStyle:{value:0},
       paperColor:{value:new THREE.Color('#f4f7fb')},
       inkColor:{value:new THREE.Color('#85a7c8')}
     },
@@ -140,7 +141,7 @@ function workPlane(scene) {
       varying vec2 local;
       uniform vec2 origin;
       uniform vec3 paperColor, inkColor;
-      uniform float dpi, unit, range;
+      uniform float dpi, unit, range, gridStyle;
       // Compute stroke widths in CSS pixels. Fade subdivisions before they
       // become too narrow to resolve, including towards the horizon.
       float lineGrid(vec2 point, vec2 delta, float spacing){
@@ -158,16 +159,37 @@ function workPlane(scene) {
         return smoothstep(50.,96.,cell)*(1.-smoothstep(180.,360.,cell))*
           (1.-smoothstep(.14,1.,min(d.x,d.y)))*(1.-smoothstep(2.2,3.3,max(d.x,d.y)));
       }
+      float dotGrid(mat2 toPixels, float cell, float spacing){
+        float size=cell*spacing;
+        float fade=smoothstep(12.,25.,size)*(1.-smoothstep(35.,76.,size));
+        vec2 offset=(fract(local/spacing+.5)-.5)*spacing;
+        return fade*(1.-smoothstep(.55,1.55,length(toPixels*offset)));
+      }
       void main(){
         vec2 dx=dFdx(local), dy=dFdy(local);
         vec2 delta = max(vec2(.0000001),dpi*sqrt(dx*dx+dy*dy));
-        float a = max(lineGrid(local,delta,unit*.5),lineGrid(local,delta,unit));
-        float b = max(lineGrid(local,delta,unit*5.),lineGrid(local,delta,unit*10.));
-        float c = lineGrid(local,delta,unit*100.);
-        float crosses = max(crossMarks(local,delta,unit*2.),crossMarks(local,delta,unit*20.));
-        vec2 axis = abs(local+origin)/delta;
-        float ink = max(max(max(a,b),c),.72*crosses);
-        ink = max(ink,.59*(1.-smoothstep(.05,1.15,min(axis.x,axis.y))));
+        float ink=0.;
+        if(gridStyle<.5){
+          float a = max(lineGrid(local,delta,unit*.5),lineGrid(local,delta,unit));
+          float b = max(lineGrid(local,delta,unit*5.),lineGrid(local,delta,unit*10.));
+          float c = lineGrid(local,delta,unit*100.);
+          float crosses = max(crossMarks(local,delta,unit*2.),crossMarks(local,delta,unit*20.));
+          vec2 axis = abs(local+origin)/delta;
+          ink = max(max(max(a,b),c),.72*crosses);
+          ink = .78*max(ink,.59*(1.-smoothstep(.05,1.15,min(axis.x,axis.y))));
+        }else if(gridStyle<1.5){
+          // Undo the local perspective transform so oblique views retain
+          // round, screen-sized dots. Crossfade scales as the view zooms.
+          float det=dx.x*dy.y-dy.x*dx.y;
+          if(abs(det)>1.e-20){
+            mat2 toPixels=mat2(dy.y,-dx.y,-dy.x,dx.x)/(det*dpi);
+            float cell=1./max(delta.x,delta.y);
+            float a=max(dotGrid(toPixels,cell,unit),dotGrid(toPixels,cell,unit*2.));
+            float b=max(dotGrid(toPixels,cell,unit*5.),dotGrid(toPixels,cell,unit*10.));
+            float c=max(dotGrid(toPixels,cell,unit*20.),dotGrid(toPixels,cell,unit*50.));
+            ink=.61*max(max(a,b),max(c,dotGrid(toPixels,cell,unit*100.)));
+          }
+        }
         float depth = gl_FragCoord.w;
         ink *= 1.-smoothstep(1.45,4.,1./(depth*range));
         vec3 surface = mix(paperColor,inkColor,ink);
@@ -182,24 +204,34 @@ function workPlane(scene) {
   return plane;
 }
 
-function grid() {
-  return decal(3200,1720,(c,w,h)=>{
+function drawBenchGrid(c,w,h,style){
+    c.save();
     c.fillStyle=paper; c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);
     function rule(x,y,X,Y,col,weight) {
       c.beginPath(); c.moveTo(x,y); c.lineTo(X,Y); c.lineWidth=weight;
       c.strokeStyle=col; c.stroke();
     }
-    for(let i=-15;i<=15;i++) {
-      rule(100*i,-790,100*i,790,i%2?'#c4d8e4':'#a1bdce',i%2?1.9:2.4);
+    if(style===0){
+      c.globalAlpha=.78;
+      for(let i=-15;i<=15;i++) {
+        rule(100*i,-790,100*i,790,i%2?'#c4d8e4':'#a1bdce',i%2?1.9:2.4);
+      }
+      for(let i=-7;i<=7;i++) {
+        rule(-1540,100*i,1540,100*i,i%2?'#c4d8e4':'#a1bdce',i%2?1.9:2.4);
+      }
+      for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){
+        const x=i*400,y=j*400;
+        rule(x-9,y,x+9,y,'#809cac',3); rule(x,y-9,x,y+9,'#809cac',3);
+      }
+      c.globalAlpha=1;
+    }else if(style===1){
+      c.fillStyle='#83a2bc';
+      for(let i=-15;i<=15;i++)for(let j=-7;j<=7;j++){
+        c.beginPath();c.arc(100*i,100*j,4,0,TAU);c.fill();
+      }
     }
-    for(let i=-7;i<=7;i++) {
-      rule(-1540,100*i,1540,100*i,i%2?'#c4d8e4':'#a1bdce',i%2?1.9:2.4);
-    }
-    for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){
-      const x=i*400,y=j*400;
-      rule(x-9,y,x+9,y,'#809cac',3); rule(x,y-9,x,y+9,'#809cac',3);
-    }
+    // Keep the centimetre scale printed on the rails in every style.
     c.fillStyle=ink; c.textAlign='center'; c.font='bold 32px Arial, sans-serif';
     for(let edge=0;edge<2;edge++) {
       rule(-1540,790,1540,790,'#7997ad',2);
@@ -215,14 +247,16 @@ function grid() {
       rule(1540,-790,1540,790,'#7997ad',2);
       c.rotate(Math.PI);
     }
-  });
+    c.restore();
 }
-function bench(scene) {
+function bench(scene,style) {
   const base=group(scene);
   box(base,ink,0,-.028,0,1.614,.043,.874,.018);
   box(base,teal,0,-.016,0,1.615,.007,.875,.003);
   box(base,paper,0,-.007,0,1.613,.014,.873,.0065);
-  skin(base,grid(),0,.000025,0,1.60,.86);
+  const surface=decal(3200,1720,(c,w,h)=>drawBenchGrid(c,w,h,style));
+  scene.userData.grid=surface.map;
+  skin(base,surface,0,.000025,0,1.60,.86);
   for (const s of [-1,1]) for(const t of [-1,1]) {
     disk(base,graphite,.719*s,-.054,t*.364,.036,.017);
     disk(base,'#7995a8',s*.787,.0003,t*.410,.008,.00045,20);
@@ -661,6 +695,7 @@ export class View {
     this.table=group(this.scene);
     this.table.visible=false;
     this.mode='select';
+    this.ruler=new Ruler(this);
     this.guideLayer=guideLayer(this.scene);
     this.arrow=group(this.scene);
     this.arrow.visible=false;
@@ -677,10 +712,23 @@ export class View {
     this.resize();
   }
   setTable(enabled) {
-    if(enabled&&!this.table.children.length)bench(this.table);
+    if(enabled&&!this.table.children.length)bench(this.table,this.floor.material.uniforms.gridStyle.value);
     this.table.visible=enabled;
     this.floor.visible=!enabled;
     this.renderer.shadowMap.needsUpdate=true;
+  }
+  setGridStyle(style){
+    const uniform=this.floor.material.uniforms.gridStyle;
+    const next=style===1||style===2?style:0;
+    if(next===uniform.value)return;
+    uniform.value=next;
+    const texture=this.table.userData.grid;
+    if(texture){
+      const canvas=texture.image;
+      drawBenchGrid(canvas.getContext('2d'),canvas.width,canvas.height,next);
+      texture.needsUpdate=true;
+    }
+    this.draw();
   }
   resize() {
     const w=this.canvas.clientWidth, h=this.canvas.clientHeight;
@@ -697,9 +745,13 @@ export class View {
     this.fit(null);
   }
   setMode(mode) {
-    if(!['select','orbit','pan'].includes(mode))return;
+    if(!['select','orbit','pan','measure'].includes(mode))return;
+    if(mode!==this.mode&&(this.mode==='measure'||mode==='measure')){
+      this.clearGesture(true);
+      this.ruler.enable(mode==='measure');
+    }
     this.mode=mode;
-    this.canvas.style.cursor=mode==='orbit'?'all-scroll':'grab';
+    this.canvas.style.cursor=mode==='measure'?'crosshair':mode==='orbit'?'all-scroll':'grab';
     this.publishCamera();
   }
   center() {
@@ -870,6 +922,7 @@ export class View {
         }
       }
       this.renderer.render(this.scene,this.camera);
+      this.ruler.render();
     });
   }
   guides(x,y,z,alignedX,alignedZ){
@@ -912,6 +965,7 @@ export class View {
   circuit(c,selectedId=null,pendingTerminal=-1){
     const entering=!this.electrical;
     if(entering){
+      if(this.mode==='measure')this.setMode('select');
       this.clearGesture();
       for(const m of this.models.values())release(m);
       this.models.clear();this.parts=[];this.targets=[];this.selectedId=null;
@@ -927,6 +981,7 @@ export class View {
   sync(parts,selectedId,settings) {
     const leaveCircuit=!!this.electrical;
     if(leaveCircuit){
+      if(this.mode==='measure')this.setMode('select');
       this.clearGesture();
       this.electrical.clear();this.electrical=null;
       this.guideLayer();
@@ -1082,10 +1137,12 @@ export class View {
     const clearHover=()=>{
       if(this.electrical?.hoverLead(-1))this.draw();
       overlay.hide();
-      canvas.style.cursor=this.mode==='orbit'&&!space?'all-scroll':'grab';
+      canvas.style.cursor=space?'grab':this.mode==='measure'?'crosshair':this.mode==='orbit'?'all-scroll':'grab';
     };
-    this.clearGesture=()=>{
+    this.clearGesture=(commitMove=false)=>{
       if(gesture?.mode==='box')this.showMarkers(this.selectionIds);
+      if(gesture?.mode==='measure')this.ruler.end(false);
+      if(commitMove&&manipulates(gesture)&&gesture.moved)h.end();
       if(edgeFrame){cancelAnimationFrame(edgeFrame);edgeFrame=0;}
       gesture=null;pointers.clear();this.draggingGroup=false;
       clearHover();
@@ -1143,11 +1200,11 @@ export class View {
     canvas.addEventListener('pointerleave',()=>{if(!gesture)clearHover();});
     window.addEventListener('blur',()=>{
       space=false;
-      if(manipulates(gesture)&&gesture.moved)h.end();
-      this.clearGesture();
+      this.clearGesture(true);
     });
     const typing=e=>e.target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]');
     window.addEventListener('keydown',e=>{
+      if(e.target.closest?.('#ruler'))return;
       if(e.code==='Space'&&!typing(e)&&!e.metaKey&&!e.ctrlKey){
         e.preventDefault();e.stopPropagation();
         if(!space&&!e.repeat){
@@ -1173,12 +1230,18 @@ export class View {
       pointers.set(e.pointerId,{x,y});
       if(pointers.size>1) {
         if(manipulates(gesture) && gesture.moved)h.end();
+        if(gesture?.mode==='measure')this.ruler.end(false);
         if(gesture?.mode==='box')this.showMarkers(this.selectionIds);
         this.draggingGroup=false;
         gesture={mode:'pinch',...pair()};return;
       }
-      this.scene.updateMatrixWorld(true);
       const circuit=this.electrical,touch=e.pointerType==='touch';
+      if(this.mode==='measure'&&!space&&e.button===0){
+        gesture={mode:'measure',x,y,touch,circuit,moved:false};
+        this.ruler.begin(x,y,touch);
+        return;
+      }
+      this.scene.updateMatrixWorld(true);
       const add=additive(e);
       const pick=hitDevice(x,y,touch,!add && !!h.cut);
       const id=circuit?pick.id:(this.ray.intersectObjects(this.targets,false)[0]?.object.userData.id ?? null);
@@ -1209,7 +1272,7 @@ export class View {
       const x=e.clientX,y=e.clientY;
       if(!gesture){
         if(e.pointerType==='touch')return;
-        if(space||(this.mode!=='select'&&!additive(e))){clearHover();return}
+        if(space||this.mode==='measure'||(this.mode!=='select'&&!additive(e))){clearHover();return}
         if(!this.electrical || additive(e)){
           if(this.electrical)clearHover();
           canvas.style.cursor=additive(e)?'crosshair':'grab';
@@ -1238,7 +1301,8 @@ export class View {
         if(prev.circuit)h.device(prev.id,prev.add,true);else h.select(prev.id,prev.add,true);
       }
       prev.moved=true;prev.x=x;prev.y=y;
-      if(prev.mode==='box')rect(prev,x,y);
+      if(prev.mode==='measure')this.ruler.move(x,y);
+      else if(prev.mode==='box')rect(prev,x,y);
       else if(prev.mode==='wire'||prev.mode==='drag'){
         if(prev.mode==='wire')lead(prev,x,y);else move(prev,x,y);
         edgePan(prev);
@@ -1257,7 +1321,11 @@ export class View {
       if(g.mode==='pinch'&&pointers.size>0)return;
       if(g.circuit===this.electrical){
         const release=e.type==='pointerup';
-        if(manipulates(g)&&g.moved)h.end();
+        if(g.mode==='measure'){
+          if(g.moved&&release)this.ruler.move(e.clientX,e.clientY);
+          this.ruler.end(release);
+        }
+        else if(manipulates(g)&&g.moved)h.end();
         else if(g.mode==='box'){
           const ids=release&&g.moved?rect(g,e.clientX,e.clientY):[];
           this.showMarkers(this.selectionIds);

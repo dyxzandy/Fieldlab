@@ -6,11 +6,14 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 
 ## First run
 
+**Browser** · Open `Fieldlab.html` in a WebGL 2 browser. It starts in **Circuits** and works offline. Select the experiment name to change setups. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+
+**Unity** · Use this version for camera tracking and placement on real surfaces.
+
 1. Unzip the archive. In Unity Hub choose **Add project from disk** and select the **Fieldlab** folder containing Assets, Packages and ProjectSettings. The first import requires internet access to resolve Unity packages.
 2. Open **Assets → Scenes → Classroom**. The scene contains a single controller. It creates the camera, lighting, apparatus and controls when you press **Play**. Use a landscape Game view.
 3. Start **Free fall** at quarter speed. Press **Run** and compare the landing times of the two balls. Reset, change one mass and repeat. Open the experiment name to choose another setup.
 4. Choose **Circuits** in the upper left. Select the 100 Ω resistor in **Ohm’s law**. Try 200 Ω and check the current. Use **Diagram** for the circuit schematic, or switch to **Mechanics** to inspect forces on a body.
-5. For the browser companion, open **Fieldlab.html** in a WebGL 2 browser. It opens directly to **Circuits**. The 3D simulator works offline. Camera tracking and real surface placement are available in the Unity mobile build.
 
 ## Navigate the canvas
 
@@ -23,22 +26,33 @@ Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New 
 | Frame the selection | F |
 | Fit the whole experiment | 0 or Home |
 | Hide or restore the panels | Z |
-| Toggle alignment guides or 1 cm snap | G or B |
+| Toggle alignment guides or grid snapping | G or B |
 | Nudge in 1 cm or 10 cm increments | Arrows or Shift + arrows |
 | Rotate in 15° or 1° steps | [ and ] or Shift with [ and ] |
 | Rotate by a quarter turn in design mode | R |
 | Duplicate the selection | Ctrl/Cmd + D |
+| Search the browser shelf or open the equipment library | / or E |
+| Measure distance in the browser or exit the ruler | M or Esc |
+| Open browser Designs or Notebook | Ctrl/Cmd + S or N |
+| Manage circuit wires in the browser | W |
 
-In the browser, open **… → Canvas shortcuts** for a reminder. The menu also contains **Notebook**, **Lab guide** and the Unity project download on the hosted preview. The expand button hides panels. The cube button changes the camera. Unity places the camera controls at the bottom of the screen.
+Press **?** or open **… → Canvas shortcuts** in the browser for a reminder. The expand button hides panels. The cube button changes the camera. Unity places the camera controls at the bottom of the screen.
 
 The grid and virtual floor continue as you pan. The former 1.60 m × 0.86 m bench is optional in **Mechanics → Environment**. Enabling rails restricts the trial to this bench. Select a clear area before adding equipment and switch off the rails for longer paths. Existing designs keep their saved rail setting. Design files accept X and Z positions up to 10,000 m either side of the origin, with reduced precision near the limit. Use 0–20 m for lift, 0.25×–3× for mechanical scale and whole degrees for circuit rotation. Each circuit allows up to 40 components and 240 leads.
 
+### Grid and ruler in the browser
+
+Open **Grid and snapping** beside the ruler. **Lines**, **Dots** and **Plain** change the background. **Snap to grid** rounds dragged positions independently of the background. Choosing a **Snap distance** of 1, 5 or 10 cm enables snapping. Switch it off for continuous placement.
+
+Select the ruler or press **M**. Tap two points or drag from A to B. Drag either endpoint to adjust it. Read the straight-line distance and signed changes in X, Y and Z in meters. The teal dots follow equipment centers, even during a trial. Turn off **Snap to centers** with the magnet to place free endpoints. Use **Top** for the horizontal plane or **Front** and **Side** to measure vertically. Grid snapping also applies to free endpoints. Use **Clear measurement** to start over or **Esc** to return to selection.
+
 ## Select and arrange equipment
 
+- In the browser, press **/** to search the left shelf. Try “slope” for a ramp, “timer” for a photogate or “voltage” for electrical equipment. Press **Enter** to choose the first match or **Esc** to clear the search. During a mechanics trial the shelf searches tracked bodies instead.
 - **Shift-click** any piece to add it to the selection. Shift-click again to remove it. In the browser, Shift-drag from empty space to draw a selection rectangle. On touchscreens turn on **Multi-select** in Unity or the dotted selection icon in the browser camera controls. Turn it off again to wire circuits.
 - Drag any selected solid to move the group. Delete removes the selection and any attached links or wires. Undo restores the edit. Rotate or copy a group to keep its arrangement. A duplicate includes the wires or mechanical links between selected endpoints and attached loads. The inspector controls the primary item. Tap an empty area to clear the selection.
-- **Guides** appear while moving pieces. Blue lines follow the piece and turn green near an aligned center or table axis. The vertical line shows lift. Toggle them with **View → Guides** on the Unity virtual canvas or the crosshair button in the browser. The 1 cm grid rounds positions independently.
-- Mechanics and Circuits keep separate designs, undo histories and save slots. Save a setup to retain it when closing the app. Export motion samples before switching labs. Unity resets the trial on switching. The browser pauses it.
+- **Guides** appear while moving pieces. Blue lines follow the piece and turn green near an aligned center or table axis. The vertical line shows lift. Toggle them with **View → Guides** on the Unity virtual canvas or **Grid and snapping → Alignment guides** in the browser.
+- Mechanics and Circuits keep separate active designs and undo histories. Export motion samples before switching labs. Unity resets the trial on switching. The browser pauses it.
 
 ## Build a circuit
 
@@ -54,7 +68,19 @@ For a new loop, connect the battery's red terminal to the switch. Connect the ot
 - The switch changes the conducting path. The rheostat adjusts resistance, and the lamp's glow responds to power. The model assumes ideal DC sources, wires and meters, and a constant lamp resistance. It computes steady states without electrical transients or heating. Current and power for a battery are positive when it supplies the circuit.
 - A direct short, bypassed ammeter or redundant ideal source loop can leave no unique solution. Remove a lead or undo the last change. Use **Readings** and **Export** in Unity. In the browser use **Meter readings → Record** for successive snapshots or **CSV** for the current solution.
 
+### Sweep a circuit setting in the browser
+
+![Current through a 100 Ω resistor plotted from 1 to 12 V](images/sweep.png)
+
+Open **Meter readings → Sweep**. On a phone, open **Data** first. Under **Vary**, pick a battery, resistor, rheostat or lamp. Under **Measure on**, choose the component to observe, then select current, voltage or power under **Reading**. Set **Start**, **End** and **Points**. A sweep includes both endpoints and accepts up to 41 distinct settings within the component’s range.
+
+Select a point on the graph or a table row to read a value. Use **CSV** to export all points. Previewing and exporting leave the live circuit unchanged. To try a setting in the lab, choose the button showing its value, such as **Apply 9 V**. Undo restores the previous setting.
+
 ## Diagrams and files
+
+In the browser, open **Designs** (the folder icon), name your setup and select **Save**. Select a saved name to reopen it in its own workspace. Use **Update** to replace a design in the current workspace or save a new name for a separate trial. Both updates and deletions require confirmation. With five or more designs, search by name or workspace. Older saves appear as **Previous setup** or **Previous circuit**.
+
+Designs stay in the current browser. If storage is unavailable or full, new saves last only in the current tab. Export JSON to keep a portable copy. Saving during a run keeps the starting setup. Export measurements separately.
 
 ![Fieldlab showing the forces on a cart on an inclined plane](images/forces.png)
 
@@ -66,10 +92,10 @@ For a new loop, connect the battery's red terminal to the switch. Connect the ot
 
 | Task | Unity | Browser |
 | --- | --- | --- |
-| Keep an editable experiment | Save icon → Export design | Save → Export JSON |
+| Keep an editable experiment | Save icon → Export design | Designs → Export JSON |
 | Export a diagram with its editable setup | Diagram → Export SVG | Diagram or Free-body → Export SVG |
-| Reopen a JSON or Fieldlab SVG | Save icon → Import design | Save → Import JSON / SVG |
-| Transfer by clipboard | Import or export design → Paste or copy JSON | Save → Copy or paste design |
+| Reopen a JSON or Fieldlab SVG | Save icon → Import design | Designs → Import JSON / SVG |
+| Transfer by clipboard | Import or export design → Paste or copy JSON | Designs → Copy or paste design |
 
 Unity Editor opens a file picker. Built players write files under `Application.persistentDataPath`. Each workspace uses `Fieldlab-mechanics.json` or `Fieldlab-circuits.json` and `Fieldlab-free-body.svg` or `Fieldlab-circuit.svg`. Export replaces the corresponding player file. A built player's import button reads its workspace JSON file. Use the clipboard option to transfer text directly. Browser exports download to the usual downloads folder.
 
@@ -79,7 +105,7 @@ An imported file opens its workspace. Undo recovers the previous setup. Import a
 
 ![The cart, ramp, and photogate in the energy experiment](images/ramp.png)
 
-Open the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the header to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. The save button stores one design on the device. Undo and redo work while editing.
+Open the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
 
 Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 27 tools** to open the library. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
 
@@ -97,7 +123,7 @@ Select a friction mat and open **Surface** for ice, mat and sand presets. The co
 
 - **Setup** changes frequently used values such as mass, initial speed and applied force. Select a ramp to change length and incline, or a conveyor to set belt speed and direction. Scale changes dimensions and leaves mass unchanged.
 - **Pose → Move** sets X, Y and Z. X runs across the table and Y points up. Z runs along its depth. Drag a piece horizontally or use Alt and drag to lift it on desktop. **Pose → Rotate** sets roll about X, yaw about Y and tilt about Z.
-- In Unity, **Pose → Options** has controls for scale, a 1 cm grid and switching **Snap** to **Free**. In the browser, use the snap button under Pose and the grid button by the camera. Snap seats objects on supports and uses Y as extra lift. Free uses the object's base position directly. Use it for stacks, hanging pieces and unsupported starts. Check that rotated pieces clear the table.
+- In Unity, **Pose → Options** has controls for scale, a 1 cm grid and switching **Snap** to **Free**. In the browser, **Pose** switches between **Snap to supports** and **Free placement**. Snap seats objects on supports and uses Y as extra lift. Free uses the object's base position directly. Use it for stacks, hanging pieces and unsupported starts. Check that rotated pieces clear the table.
 - **Motion** sets the initial velocity, sustained force and initial spin. X and Z components of velocity and force follow the piece's orientation. Y is vertical relative to the table. Spin starts in the piece's local axes in degrees per second. The arrow shows the initial direction of travel.
 - **Body → Material** controls restitution, gravity scale and air resistance. **Body → Locks** can pin a whole piece or lock any combination of the three translations and three rotations. For a slider, lock movement in Y and Z and all rotations. Leave X free.
 - **Surface** changes friction and bounce on supports. The environment settings control the gravity vector, default restitution, table friction and edge rails. Choose the infinite floor for a trial without edge stops.
@@ -124,9 +150,18 @@ Use the rate button to cycle through normal, half and quarter speed. Pause befor
 
 ## Record and compare
 
+![Speed graphs for two carts with different masses under the same driving force](images/comparison.png)
+
+In the browser, run a mechanics experiment and choose **Compare** under **Live data**. On a phone, tap **Data** first. Opening the graph pauses the run.
+
+1. Choose a **Quantity** to plot over time. Speed, distance and kinetic energy are scalars. Position, velocity, momentum and spin have separate X, Y and Z components. Momentum includes mounted mass.
+2. Choose a second body under **Compare with**. Move along the graph or use the time slider and arrow keys to read both values at the same instant.
+3. For two runs, select **Pin trial** before resetting. Change one setting and run again. The graph overlays the pinned body from the earlier trial. A dash marks a missing sample. **Replace pin** saves the new reference in this tab.
+4. **Export CSV** in the graph exports the displayed traces. **CSV** in **Live data** exports the full current trial. Keep a file before closing the tab.
+
 A **photogate** detects a body's center passing through its opening and reports the crossing count, latest time and speed. Size and orient the opening across the path. It does not block the body. For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
 
-**Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. The browser downloads the file directly.
+**Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
 
 At 60 samples per simulated second, the CSV records each independent body's time, identity, mass, speed, distance, translational kinetic energy, position in meters, velocity in m/s and angular velocity in rad/s. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
 

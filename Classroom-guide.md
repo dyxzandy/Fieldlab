@@ -2,11 +2,15 @@
 
 Choose **Mechanics** for the first twelve setups or **Circuits** for the last four. Open the experiment name to choose a setup. Work in pairs. One person makes a prediction and the other records a measurement. Swap roles after each trial. Use the same simulator for every run in a comparison.
 
+In the browser, click the question above the canvas or open **… → Experiment guide**. Follow **Set up** and **Measure**, then expand **Check your prediction** after recording your result. On a phone, use **Data** to find the graph or meter readings. The [manual](docs/Manual.md) explains the browser controls and Unity alternatives.
+
 ## 1 · Free fall
 
 **Does mass affect fall time?**
 
 The balls have masses of 0.10 kg and 0.50 kg. Both start 0.55 m above the platform. Predict the time to first contact with t = √(2h/g). Run at quarter speed, then use the first minimum in each ball’s Y position in the CSV to estimate its landing time. How close are the two times compared with the interval between samples?
+
+In the browser, open **Live data → Compare**, choose **Position Y** and select the second ball under **Compare with**. Move the time slider to the first minimum. If the traces overlap, check both numerical readings.
 
 ## 2 · Projectile motion
 
@@ -56,6 +60,8 @@ Choose the top view and watch the off-center collision. Export the trial and rec
 
 The left block has a mass of 0.20 kg and sits 0.18 m from the pivot. The right block has a mass of 0.40 kg and sits 0.09 m from it. Compare the opposing torques using τ = mgr. Run the setup, then reset and move the right block 0.03 m farther from the pivot. Predict which way the beam will turn. Find a new position for the left block that restores balance.
 
+In the browser, press **M** and measure from the beam center to each block center. Use the magnitude of **ΔX** for the horizontal lever arm. The straight-line distance also includes the difference in height.
+
 ## 10 · Rolling motion
 
 **Which reaches the bottom first, the wheel or the ball?**
@@ -68,6 +74,8 @@ Verify that the inclines and the gate positions match across the two lanes. Run 
 
 Record the spring’s rest length, stiffness and damping. Run and export the trial. Find two consecutive maxima in the block’s X position. Their time difference is the period. Repeat with twice the stiffness and the same mass and damping. Compare the ratio of periods with the prediction from T ≈ 2π√(m/k) for weak damping.
 
+To overlay both runs in the browser, track the block, select **Compare → Position X** and choose **Pin trial** before resetting. Run the second trial for the same duration and compare the spacing between peaks.
+
 ## 12 · Simple pendulum
 
 **Where is the ball fastest?**
@@ -79,6 +87,8 @@ Choose the front view. The rod connects the ball to a raised anchor. Run at quar
 **How does voltage affect current at a fixed resistance?**
 
 Use **Diagram** to identify the ammeter in series with the resistor and the voltmeter across it. Keep the resistor at 100 Ω. Predict the current at 3 V, 6 V and 9 V using I = V/R. Measure each current and voltage. Plot voltage against current. What does the slope represent?
+
+In the browser, use **Meter readings → Sweep**. Vary the battery from 3 to 9 V with **3 points** and measure current on the resistor. The sweep plots current against voltage. How does its slope relate to the slope of your first plot?
 
 ## 14 · Electric power
 
@@ -101,6 +111,8 @@ Use **Diagram** to trace the two paths. Read the current in each resistor’s pr
 ## Design your own test
 
 Choose **Blank table** or **Blank circuit**. Pan to an empty area and build one setup. Select it with Shift-click and use Ctrl/Cmd + D to make a second setup for comparison. Press 0 to frame both. Name the quantity you will change and the quantity you will measure. Pick at least two quantities to hold constant. Try three settings and repeat each trial. Save your design and export your data.
+
+In the browser, press **/** to search for equipment. Choose **Grid and snapping → Snap distance** for repeatable spacing. Save each variation under a different name in **Designs**, then export a copy and the CSV readings for your partner.
 
 | Trial | Setting and unit | Prediction | Measurement | What stayed fixed? |
 | --- | --- | --- | --- | --- |

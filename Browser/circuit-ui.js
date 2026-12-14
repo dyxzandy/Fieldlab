@@ -1,6 +1,7 @@
-import {setupShelf} from './shelf.js';
+import {matchesTool,setupShelf} from './shelf.js';
 import {circuits} from './lessons.js';
 import * as dc from './circuit.js';
+import {openSweep, ranges} from './sweep.js';
 import {DEG, WORLD_LIMIT} from './catalog.js';
 
 const shelf=['Battery','Switch','Resistor','Rheostat','Ammeter','Voltmeter','Lamp','Wire'];
@@ -14,7 +15,6 @@ const tips={
   Voltmeter:'Place across two points. Reads red minus black.'
 };
 const isMeter=p=>p.kind==='Ammeter'||p.kind==='Voltmeter';
-const ranges={Battery:['Supply voltage','V',12,.1],Resistor:['Resistance','Ω',1000,1],Rheostat:['Resistance','Ω',500,1],Lamp:['Lamp resistance','Ω',1000,1]};
 const wrap=v=>(Math.round(v)%360+360)%360;
 const keyName=k=>k%2?'−':'+';
 const fixed=(v,n=3)=>!Number.isFinite(v)?'—':(+v.toFixed(n)).toFixed(n);
@@ -22,7 +22,7 @@ const name=p=>dc.title(p);
 const find=(c,id)=>c.parts.find(p=>p.id===id);
 
 export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
-  let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, memory, pose=false;
+  let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, pose=false;
   const past=[],future=[],records=[],selection=new Set();
   const picked=()=>find(c,id);
   const ids=()=>[...selection];
@@ -117,6 +117,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   }
   function terminal(k){
     if(k<0||pending===k){pending=-1;render();return}
+    if(view?.mode==='measure')view.setMode('select');
     id=Math.floor(k/2);selection.clear();pose=false;
     if(pending<0){pending=k;render();return}
     const before=snap();
@@ -171,8 +172,19 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   }
   function flip(p){if(p)commit(()=>{p.closed=!p.closed})}
   function library(){
-    dialog('Circuit equipment','<div class="library kit">'+shelf.map(k=>'<button data-dc="'+k+'">'+pic(k)+k+'</button>').join('')+'</div><button id="chooseDevice" class="soft">'+icon('Layers3')+'Choose a component</button>');
-    $$('#contents [data-dc]').forEach(b=>b.onclick=()=>{close();add(b.dataset.dc)});
+    dialog('Circuit equipment',
+      '<div class="search">'+icon('Search')+'<input type="search" placeholder="Find a part" aria-label="Find circuit equipment"><span role="status"></span></div>'+
+      '<div class="library kit"></div><button id="chooseDevice" class="soft">'+icon('Layers3')+'Choose a component</button>');
+    const input=$('.search input');
+    function list(){
+      const found=shelf.filter(k=>matchesTool(k,k,input.value));
+      $('.search span').textContent=found.length+(found.length===1?' item':' items');
+      $('.library').innerHTML=found.map(k=>'<button data-dc="'+k+'">'+pic(k)+k+'</button>').join('')||'<p>No matches</p>';
+      $$('#contents [data-dc]').forEach(b=>b.onclick=()=>{close();add(b.dataset.dc)})
+    }
+    input.oninput=list;
+    input.onkeydown=e=>{if(e.key==='Enter')$('.library button')?.click()};
+    list();
     $('#chooseDevice').onclick=picker
   }
   function picker(){
@@ -180,7 +192,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     $$('#contents .option').forEach((b,i)=>b.onclick=e=>{close();pick(c.parts[i].id,e.shiftKey||additive());panel('inspect');reveal()})
   }
   function loadLesson(i){
-    remember();selection.clear();c=dc.preset(i);pending=-1;pose=false;
+    view?.setMode('select');remember();selection.clear();c=dc.preset(i);pending=-1;pose=false;
     id=(c.parts.find(p=>p.kind===(i===3?'Rheostat':'Resistor'))||c.parts[0])?.id??null;
     panel();render();view?.home()
   }
@@ -210,7 +222,9 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     })
   }
   function toolbox(){
-    const buttons=shelf.map(k=>'<button data-dc="'+k+'" title="'+(k==='Wire'?'Manage wires':'Add '+k.toLowerCase())+'">'+pic(k)+k+'</button>').join('');
+    const groups={'Components':['Battery','Resistor','Rheostat','Lamp'],'Connections':['Switch','Wire'],'Meters':['Ammeter','Voltmeter']};
+    const buttons=Object.entries(groups).map(([title,items])=>'<h3 class="shelfTitle">'+title+'</h3>'+
+      items.map(k=>'<button data-dc="'+k+'" title="'+(k==='Wire'?'Manage wires':'Add '+k.toLowerCase())+'">'+pic(k)+k+'</button>').join('')).join('');
     setupShelf('circuits','Circuit components',icon('Layers3')+c.parts.length,buttons,
       '<button id="browse" class="alt">'+icon('Plus')+'Blank circuit</button>',picker,()=>loadLesson(4));
     $$('#tools [data-dc]').forEach(b=>b.onclick=()=>add(b.dataset.dc));
@@ -308,11 +322,11 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   function dock(){
     const sw=picked()?.kind==='Switch'?picked():c.parts.find(p=>p.kind==='Switch');
     $('#dcDock').innerHTML=pending<0?
-      '<button id="labPresets" class="soft">'+icon('FlaskConical')+'Experiments</button><div class="split"></div>'+
+      '<button id="labPresets" class="soft">'+icon('BookOpen')+'Guide</button><div class="split"></div>'+
       (sw?'<button id="toggleDC" class="primary">'+icon(sw.closed?'ToggleRight':'ToggleLeft')+(sw.closed?'Open switch':'Close switch')+'</button>':'<button id="dcWire" class="primary">'+icon('Cable')+'Wire parts</button>'):
       '<span class="wiring">'+icon('Cable')+jack(pending)+'</span><button class="alt" id="cancelWire">'+icon('X')+'Cancel</button>';
     if($('#toggleDC'))$('#toggleDC').onclick=()=>flip(sw);
-    if($('#labPresets'))$('#labPresets').onclick=lessons;
+    if($('#labPresets'))$('#labPresets').onclick=()=>$('#activities').click();
     if($('#dcWire'))$('#dcWire').onclick=wires;
     if($('#cancelWire'))$('#cancelWire').onclick=()=>terminal(-1)
   }
@@ -341,11 +355,19 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     }).join('');
     compact.hidden=!meters.length;
     compact.onclick=()=>panel('sensor');
-    $('#meters').innerHTML='<div class="row head"><h2>'+icon('Activity')+'Meter readings</h2></div>'+
+    $('#meters').innerHTML='<div class="row head"><h2>'+icon('Activity')+'Meter readings</h2>'+
+      '<button class="small" id="dcSweep" title="Plot how a reading changes as you vary one setting">'+icon('ChartSpline')+'Sweep</button></div>'+
       '<div class="meterStack">'+(cards||'<p class="info">Add an ammeter in series or a voltmeter across a component.</p>')+'</div>'+
       '<div class="dcStatus '+(c.fault?'fault':'')+'">'+icon(c.fault?'CircleHelp':'CircuitBoard')+'<span></span></div>'+
       '<div class="row measures"><button id="dcRecord" class="alt" '+(!c.parts.length||c.fault?'disabled':'')+'>'+icon('Plus')+'Record</button><button id="dcCsv" class="soft" '+(!c.parts.length||c.fault?'disabled':'')+'>'+icon('FileDown')+'CSV</button></div>';
     $('#meters .dcStatus span').textContent=c.status;
+    $('#dcSweep').onclick=()=>openSweep(c,id,{$,dialog,icon,download,apply(input,value){
+      const p=find(c,input);
+      close();
+      if(!p||value===p.value)return;
+      commit(()=>{p.value=value});
+      notify(name(p)+' set to '+value+' '+ranges[p.kind][1]+'.')
+    }});
     $$('[data-meter]').forEach(b=>b.onclick=()=>{pick(+b.dataset.meter);panel('inspect');reveal()});
     $('#dcRecord').onclick=record;$('#dcCsv').onclick=()=>download([columns,...rows(1)],'Fieldlab-circuit.csv')
   }
@@ -370,26 +392,12 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
       '</tbody></table></div><button id="notes" class="primary">'+icon('FileDown')+'Download readings</button>');
     if($('#notes'))$('#notes').onclick=()=>download([columns,...records.flat()],'Fieldlab-circuit-notebook.csv')
   }
-  function setup(){
-    const key='fieldlab.circuit.1';
-    let data=memory;
-    try{data??=JSON.parse(localStorage.getItem(key))}catch{}
-    dialog('My circuit','<p>Save a circuit in this browser. Your mechanics setup is stored separately.</p>'+
-      '<button class="primary" id="save">'+icon('Save')+'Save current circuit</button><button class="soft" id="load" '+(data?'':'disabled')+'>'+icon('FolderOpen')+'Open saved circuit</button>'+
-      '<button class="soft" id="undoChanges" '+(past.length?'':'disabled')+'>'+icon('Undo2')+'Undo last change</button>');
-    $('#save').onclick=()=>{
-      memory=snap();close();
-      try{localStorage.setItem(key,JSON.stringify(memory));notify('Circuit saved in this browser.')}
-      catch{notify('Local storage unavailable. Saved for this session.')}
-    };
-    $('#load').onclick=()=>{close();remember();pose=false;restore(data);panel();view?.home()};
-    $('#undoChanges').onclick=()=>{close();undo();panel()}
-  }
   function help(){
     dialog('Building a DC circuit',
       '<p><b>Start with Ohm’s law.</b> Select the resistor and increase it from 100 Ω to 200 Ω. Watch the ammeter change. Values update immediately.</p>'+
       '<p><b>Wire a circuit.</b> Drag between terminals or tap them in turn. Click or tap a wire to remove it. Wires can share a terminal. Choose Wires to add or remove a connection by name.</p>'+
       '<p><b>Measure.</b> Put the ammeter in series. Connect the voltmeter across a component. Reverse its leads to reverse the sign. A dash means a reading is undefined.</p>'+
+      '<p><b>Sweep.</b> Under Meter readings, choose Sweep to graph a range of voltages or resistances. Pick a point to apply that setting or export all readings as CSV.</p>'+
       '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
       '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
       '<p><b>Position.</b> Open Pose for exact X, Z and angle. Press R to turn 90°, [ or ] for 15°, or Shift with [ or ] for 1°.</p>'+
@@ -418,5 +426,5 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     load(data){remember();pose=false;restore({c:data,id:data.parts[0]?.id??null});view?.home()},
     enter(){dc.solve(c);render()},
     leave(){pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},
-    pick,drag,terminal,end,undo,key,setup,library,lessons,notebook,help}
+    pick,drag,terminal,end,undo,key,library,lessons,loadLesson,wires,notebook,help}
 }

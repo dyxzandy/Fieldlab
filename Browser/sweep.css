@@ -1,0 +1,69 @@
+/* The sweep solver uses a working copy, and the plot and table share a point. */
+#meters #dcSweep{background:var(--accent);color:var(--blue)}
+#meters #dcSweep:hover{background:#dae7ff}
+dialog.sweepDialog{--sweep-height:clamp(242px,34dvh,320px);width:min(862px,96vw);max-height:94dvh;padding:21px 24px;overflow:auto;overscroll-behavior:contain}
+.sweepDialog #contents{display:block;min-width:0;margin-top:3px}
+.sweepDialog .sweepIntro{margin:0 0 16px}
+.sweepControls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px}
+.sweepControls label{display:flex;flex-direction:column;grid-column:span 2;gap:6px;min-width:0;color:#51637d;font-size:12px;font-weight:600}
+.sweepControls input,.sweepControls select{background:#fff;color:var(--ink);font:inherit;font-size:13px;letter-spacing:inherit;width:100%;height:38px;border:1px solid #d8e0ec;border-radius:9px;padding:0 9px}
+.sweepControls select{cursor:pointer}
+.sweepControls input:focus,.sweepControls select:focus,#sweepChart:focus-visible{outline:2px solid #9bbae9;outline-offset:2px}
+.sweepControls input:invalid{border-color:#be6255}
+#sweepError{display:grid;align-items:center;text-align:center;padding:16px;color:#97322f;border:1px dashed #e7b6b6;border-radius:12px;background:#fff9f9;margin:20px 0 0;height:calc(var(--sweep-height) + 83px)}
+#sweepResult{margin-top:20px}
+.sweepHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#sweepCaption{font-size:14px;font-weight:640}
+#sweepReading{color:#087b70;font-size:15px;font-weight:650}
+#sweepViews{display:grid;grid-template-columns:minmax(0,1fr) 225px;gap:16px}
+.sweepPlot,.sweepScroll{height:var(--sweep-height);border:1px solid var(--line);position:relative;border-radius:12px;color:#65778d;font-size:11px}
+.sweepPlot{background:linear-gradient(#fff,#f9fbff)}
+#sweepChart{position:absolute;inset:19px 23px 60px 56px;cursor:crosshair;touch-action:pan-y;user-select:none}
+#sweepChart svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible;color:var(--blue)}
+.sweepH,.sweepV,.sweepCursor{position:absolute;pointer-events:none}
+.sweepH{width:100%;border-top:1px solid #e4eaf3}
+.sweepV{height:100%;border-left:1px solid #e7ecf4}
+.sweepH span,.sweepV span{position:absolute;white-space:nowrap}
+.sweepH span{right:calc(100% + 8px);transform:translateY(-50%)}
+.sweepV span{top:calc(100% + 10px);transform:translateX(-50%)}
+.sweepCursor{height:100%;border-left:1px dashed #078477;top:0}
+.sweepAxis{position:absolute;width:100%;text-align:center;bottom:10px;font-size:12px;font-weight:600;color:#44566b}
+#sweepChart i{position:absolute;transform:translate(-50%,-50%);width:7px;height:7px;pointer-events:none;border-radius:50%;background:var(--blue);border:1px solid white}
+#sweepChart i.active{z-index:1;background:#088779;width:12px;height:12px;box-shadow:0 0 0 4px #0d8e791a;border:2px solid white}
+.sweepScroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.sweepScroll table{width:100%;position:relative;border-collapse:separate;border-spacing:0}
+.sweepScroll th,.sweepScroll td{text-align:right;padding:0 12px;height:33px}
+.sweepScroll th{position:sticky;top:0;background:var(--cloud);z-index:1;color:#51637d;font-size:11.5px}
+.sweepScroll td{color:var(--ink);font-size:12px}
+.sweepScroll td button{padding:0;font-size:inherit;min-width:20px;min-height:30px;background:transparent;justify-content:flex-end;font-weight:inherit}
+.sweepScroll td button:focus-visible{outline-offset:-2px}
+.sweepScroll tbody tr{cursor:pointer}
+.sweepScroll tbody tr:hover td{background:#f7faff}
+.sweepScroll tbody tr:has(button[aria-pressed=true]) td{background:#e6f7f3;color:#067467;font-weight:670}
+.sweepScroll tr:last-child td{border:0}
+.sweepActions{display:flex;align-items:center;gap:9px;justify-content:flex-end;margin-top:16px}
+.sweepActions #sweepHint{margin:0 auto 0 0;font-size:12px}
+.sweepActions button{font-size:13px;min-height:39px}
+#sweepApply{min-width:135px}
+#sweepTableToggle{display:none}
+@media(max-width:690px){
+  dialog.sweepDialog{--sweep-height:clamp(202px,29dvh,255px);padding:14px 15px 16px}
+  .sweepControls{gap:10px 8px}
+  .sweepControls label:nth-child(-n+2){grid-column:span 3}
+  .sweepControls label.sweepQuantity{grid-column:span 6}
+  .sweepControls select,.sweepControls input{height:37px;padding:0 6px}
+  #sweepViews{display:block}
+  #sweepError{margin-top:15px;height:calc(var(--sweep-height) + 102px)}
+  .sweepPlot{font-size:10px}
+  #sweepChart{inset:16px 20px 51px 49px}
+  .sweepAxis{bottom:7px;font-size:11px}
+  .sweepScroll td{height:38px}
+  #sweepResult{margin-top:15px}
+  #sweepReading{font-size:13px}
+  .sweepActions{display:grid;grid-template-columns:auto auto minmax(125px,1fr);gap:8px;margin-top:9px}
+  .sweepActions #sweepHint{grid-column:1/-1}
+  .sweepActions button{font-size:12px;padding-inline:9px;gap:5px}
+  #sweepApply{min-width:0}
+  #sweepTableToggle{display:inline-flex}
+  #sweepViews:not(.showTable) .sweepScroll,#sweepViews.showTable .sweepPlot{display:none}
+}

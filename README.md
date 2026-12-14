@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.1.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.2.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -18,7 +18,7 @@
 
 ## Run your first experiment
 
-[Download the ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.1.zip) and extract it. The same folder contains both versions and two editable diagrams.
+[Download the ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.2.zip) and extract it. The same folder contains both versions and two editable diagrams.
 
 **Browser** · Open `Fieldlab.html` in a WebGL 2 browser. The file works offline.
 
@@ -28,9 +28,18 @@
 
 **Unity** · In Unity Hub, add the extracted folder containing `Assets` and `ProjectSettings`. Use **Unity 2022.3.62f1** to open [Classroom.unity](Assets/Scenes/Classroom.unity) and press **Play**. The first import needs an internet connection. For tabletop placement on supported Android and iOS devices, follow the [mobile AR setup](docs/Manual.md#put-the-classroom-in-your-room).
 
+## Measure and compare in the browser
+
+| [Compare motion](docs/Manual.md#record-and-compare) | [Sweep a circuit setting](docs/Manual.md#sweep-a-circuit-setting-in-the-browser) |
+| :--- | :--- |
+| [![Speed against time for two carts driven by the same force](docs/images/comparison.png)](docs/images/comparison.png) | [![Current through a 100 Ω resistor as the supply varies from 1 to 12 V](docs/images/sweep.png)](docs/images/sweep.png) |
+| Choose **Newton’s second law** and press **Run → Compare**. Select the second cart and compare the slopes. Pin a trial to compare it with your next run. | Open **Ohm’s law → Sweep**. Select a point to inspect the current. **Apply** changes the circuit to that setting. **CSV** exports the whole series. |
+
+Press **/** to search the equipment shelf or **M** to measure a distance. Click the question above the canvas for a short guide to the experiment. **Designs** stores named setups in this browser. Use **Export JSON** to move one to another device.
+
 ## Save a diagram, reopen the experiment
 
-Each Fieldlab SVG contains an editable copy of the starting setup. In the browser, choose **Save → Import JSON / SVG** and pick either file from the [examples](examples) folder. Move a component or change a value and run it again.
+Each Fieldlab SVG contains an editable copy of the starting setup. In the browser, choose **Designs → Import JSON / SVG** and pick either file from the [examples](examples) folder. Move a component or change a value and run it again.
 
 | [Forces on a ramp](examples/ramp.svg) | [Ohm’s law](examples/ohms-law.svg) |
 | :--- | :--- |
@@ -45,6 +54,6 @@ Use **JSON** to transfer designs between Unity and the browser. Export **CSV** f
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.1)** · The browser build passed 64 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.2)** · The browser build passed 85 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

@@ -1,5 +1,8 @@
+import {createPlots} from './plots.js';
+import {openLibrary} from './library.js';
+import {openActivity} from './activities.js';
 import {mechanics,mechanicsOrder,circuits,circuitsOrder,environment} from './lessons.js';
-import {setupShelf} from './shelf.js';
+import {matchesTool,setupShelf} from './shelf.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
 import {WORLD_LIMIT} from './catalog.js';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
@@ -25,7 +28,7 @@ const title=p=>name(p.kind)+' '+String(p.id).padStart(2,'0');
 const fmt=n=>(+n).toFixed(2);
 const defaults=()=>environment();
 let lesson=mechanicsOrder[0], settings=environment(lesson), parts=preset(lesson), selected=1, sensor=1, mode='design', history=[], future=[], stored=null;
-let view, timer, last=0, carry=0, rate=1, frame=0, samples=[], peaks={}, records=[], metric=0, runId=0;
+let view, timer, last=0, carry=0, rate=1, frame=0, samples=[], peaks={}, records=[], runId=0;
 let tab=0, sub=0, grid=false, ended=false;
 const get=id=>parts.find(p=>p.id===id), edit=()=>mode==='design', running=()=>mode==='run';
 const live=p=>p&&moving(p)&&!p.mount&&!p.locked;
@@ -76,7 +79,8 @@ function select(id,add=false,drag=false){
   if(get(id)&&moving(get(id)))sensor=get(id).mount||id;
   render()
 }
-const snap=v=>grid?Math.round(v*100)/100:v;
+let gridStep=.01;
+const snap=v=>grid?Math.round(v/gridStep)*gridStep:v;
 let preDrag,dc,electrical=false,guides=true,additive=false;
 const selection=new Set();
 function mark(ids){
@@ -129,7 +133,7 @@ function guide(p,items,isDevice=false){
 }
 $('#guides').onclick=()=>{
   guides=!guides;guide();
-  $('#guides').classList.toggle('alt',guides);$('#guides').setAttribute('aria-pressed',guides);
+  $('#guides').setAttribute('aria-pressed',guides);
   notify(guides?'Drag a piece to see alignment guides.':'Alignment guides hidden.')
 };
 try{
@@ -137,6 +141,7 @@ try{
     editable:()=>electrical||edit(),
     toggle:()=>{if(!electrical)toggle()},
     camera({zoom,x,z,mode}){
+      $('#scene').classList.toggle('measuring',mode==='measure');
       $('#percent').textContent=zoom+'%';
       $('#percent').title='Fit all (0) · X '+x.toFixed(2)+' m, Z '+z.toFixed(2)+' m';
       for(const el of $$('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode);
@@ -181,7 +186,8 @@ $('#duplicateGroup').onclick=()=>electrical?dc.duplicate():duplicate();
 $('#rotateGroup').onclick=()=>electrical?dc.rotate(90):rotate();
 for(const b of $$('[data-mode]'))b.onclick=()=>{
   if(additive)$('#multi').click();
-  view?.setMode(b.dataset.mode)
+  if(b.dataset.mode==='measure'&&electrical&&$('#cancelWire'))dc.terminal(-1);
+  view?.setMode(view?.mode==='measure'&&b.dataset.mode==='measure'?'select':b.dataset.mode)
 };
 $('#zen').onclick=()=>{
   panel();
@@ -202,7 +208,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){menu.
 function shortcuts(){
   const list=[
     ['Pan the canvas','Drag empty space'],['Pan over equipment','Space + drag'],['Orbit the view','Right-drag'],['Select · Pan · Orbit','V · H · O'],
-    ['Frame selection · Fit all','F · 0'],['Show or hide panels','Z'],['Toggle guides · Snap','G · B'],
+    ['Ruler · Exit tool','M · Esc'],['My designs','Ctrl / ⌘ + S'],['Search equipment','/'],['Notebook','N'],['Frame selection · Fit all','F · 0'],['Show or hide panels','Z'],['Toggle guides · Snap','G · B'],
     ['Select multiple','Shift + click or drag'],['Move 1 cm · 10 cm','Arrows · Shift + arrows'],
     ['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
     ['Undo · Redo','Ctrl / ⌘ + Z · Shift + Z'],
@@ -214,10 +220,38 @@ $('#shortcuts').onclick=shortcuts;
 $('#home').title='Fit all (0)';
 $('#in').title='Zoom in (+)';
 $('#in').onclick=()=>view?.zoom(1.2);$('#out').onclick=()=>view?.zoom(1/1.2);
+const options=$('#canvasOptions');
+function showOptions(open){
+  options.hidden=!open;
+  $('#snapping').setAttribute('aria-expanded',open)
+}
+$('#snapping').onclick=()=>showOptions(options.hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#canvasOptions,#snapping'))showOptions(false)});
+document.addEventListener('focusin',e=>{if(!e.target.closest('#canvasOptions,#snapping'))showOptions(false)});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!options.hidden){
+    e.preventDefault();e.stopImmediatePropagation();showOptions(false);$('#snapping').focus()
+  }
+});
+function snapState(){
+  $('#grid').setAttribute('aria-pressed',grid);
+  $('#grid').dataset.step=gridStep;
+  $('#snapping').classList.toggle('engaged',grid);
+  $('#snapping').title=grid?'Snapping to '+Math.round(gridStep*100)+' cm':'Grid and snapping'
+}
 $('#grid').onclick=()=>{
-  grid=!grid;$('#grid').classList.toggle('alt',grid);$('#grid').setAttribute('aria-pressed',grid);
-  notify(grid?'Snap to 1 cm grid enabled.':'Continuous movement enabled.')
+  grid=!grid;snapState();notify(grid?'Snap to '+Math.round(gridStep*100)+' cm enabled.':'Free placement enabled.')
 };
+$('#gridStep').onchange=e=>{gridStep=+e.target.value;grid=true;snapState()};
+function paperStyle(value){
+  view?.setGridStyle?.(value);
+  for(const tile of $$('[data-paper]'))tile.setAttribute('aria-pressed',+tile.dataset.paper===value)
+}
+for(const b of $$('[data-paper]'))b.onclick=()=>{
+  paperStyle(+b.dataset.paper);
+  try{localStorage.setItem('fieldlab.gridStyle',b.dataset.paper)}catch{}
+};
+try{const style=+localStorage.getItem('fieldlab.gridStyle');if(style===1||style===2)paperStyle(style)}catch{}
 $('#world').addEventListener('pointerup',()=>{guide();panel()});
 $('#world').addEventListener('pointercancel',()=>guide());
 $('#view').onclick=()=>{
@@ -279,12 +313,13 @@ function library(){
     '<div class="filters">'+['All',...Object.keys(groups)].map(k=>'<button class="'+(k==='All'?'on':'')+'">'+k+'</button>').join('')+'</div><div class="library"></div>','wide');
   function list(){
     let query=$('.search input').value.trim().toLowerCase();
-    let filtered=(groups[category]||kinds).filter(k=>(name(k)+' '+k).toLowerCase().includes(query));
+    let filtered=(groups[category]||kinds).filter(k=>matchesTool(k,name(k),query));
     $('.search span').textContent=filtered.length+(filtered.length===1?' item':' items');
     $('.library').innerHTML=filtered.map(k=>'<button data-kind="'+k+'" title="Add '+name(k).toLowerCase()+'">'+pic(k)+name(k)+'</button>').join('')||'<p>No matching equipment.</p>';
     $$('.library button').forEach(b=>b.onclick=()=>{close();add(b.dataset.kind)})
   }
   $('.search input').oninput=list;
+  $('.search input').onkeydown=e=>{if(e.key==='Enter')$('.library button')?.click()};
   $$('.filters button').forEach(b=>b.onclick=()=>{
     category=b.textContent;$$('.filters button').forEach(t=>t.classList.toggle('on',t===b));list()
   });list()
@@ -321,7 +356,7 @@ const equipmentHTML=Object.entries(groups).map(([group,items])=>
 ).join('');
 function renderTools(){
   const building=edit(),rows=building?equipmentHTML:bodies().map(p=>
-    '<button data-track="'+p.id+'" class="'+(p.id===sensor?'on':'')+'" title="Track '+title(p)+'">'+pic(p.kind)+title(p)+'</button>').join('');
+    '<button data-track="'+p.id+'" data-kind="'+p.kind+'" class="'+(p.id===sensor?'on':'')+'" title="Track '+title(p)+'">'+pic(p.kind)+title(p)+'</button>').join('');
   const tools=setupShelf(building?'mechanics':'tracking',building?'Equipment':'Track moving objects',
     icon('Layers3')+parts.length,rows,building?'<button id="browse" class="alt">'+icon('LayoutGrid')+'All 27 tools</button>':'',
     ()=>picker(false),library);
@@ -341,7 +376,8 @@ function render(){
   $('#aim p').textContent=mechanics[lesson][1];
   $('#reset').title=edit()?'Fit all (0)':'Reset trial (R)';
   $('#run').innerHTML=icon(running()?'Pause':'Play')+(edit()?'Run':running()?'Pause':'Resume');
-  $('#step').hidden=mode!=='pause';$('#step').disabled=ended;
+  $('#step').hidden=mode!=='pause';$('#step').disabled=ended||frame>=7200;
+  if(mode==='pause'&&(ended||frame>=7200))$('#run').innerHTML=icon('RotateCcw')+'Restart';
   $('#rate').textContent=rate+'×';
   $('#tabs button:first-child').innerHTML=icon(edit()?'LayoutGrid':'MousePointer2')+(edit()?'Equipment':'Track');
   renderTools();
@@ -534,10 +570,12 @@ function inspector(){
   binding('unlock',()=>change(()=>{p.locks=0;p.locked=false}));
   $$('[data-bit]').forEach(b=>b.onclick=()=>change(()=>p.locks^=1<<(+b.dataset.bit)))
 }
+const plots=createPlots({$,icon,dialog,close,download,notify});
 const clock=()=>frame/240;
 function measure(){
   let row={t:clock(),data:{}};
-  for(const p of bodies()){
+  for(const p of parts){
+    if(!live(p))continue;
     const v=p.velocity, d=p.distance;
     row.data[p.id]=[v,d,.5*(p.mass+p.payload)*v*v,p.cx,p.cy,p.cz,p.vx,p.vy,p.vz,p.wx,p.wy,p.wz];
     peaks[p.id]=Math.max(v,peaks[p.id]||0)
@@ -545,51 +583,62 @@ function measure(){
   samples.push(row)
 }
 function designSpeed(p){return p?.startSpeed||0}
+// Only rebuild labels on a selection change. Keep the live readout nodes stable
+// while the simulation samples at 60 Hz, even when decimal values do not change.
+const metrics={
+  live:[['Speed','m/s'],['Distance','m'],['Kinetic energy','J']],
+  gate:[['Crossings',''],['Last crossing','s'],['Gate speed','m/s']],
+  motion:[['Peak speed','m/s'],['Center height','m'],['Angular speed','rad/s']],
+  link:[['Separation','m'],['Set length','m']],hinge:[['Separation','m']]
+};
+function setReading(node,text){
+  if(node.textContent!==text)node.textContent=text
+}
+const readouts=new WeakMap();
+function readings(root,labels,...values){
+  let cache=readouts.get(root);
+  if(cache?.labels!==labels){
+    root.replaceChildren();
+    const nodes=labels.map(([name,unit])=>{
+      const row=document.createElement('div'),value=document.createElement('b');
+      const text=document.createTextNode(''),suffix=document.createElement('em');
+      row.className='row';suffix.textContent=unit;value.append(text,suffix);
+      row.append(name,value);root.append(row);return text
+    });
+    cache={labels,nodes};readouts.set(root,cache)
+  }
+  for(let i=0;i<labels.length;i++)setReading(cache.nodes[i],values[i])
+}
+let plotBodies=[], instruments=[];
+function refreshPlotBodies(){
+  plotBodies=bodies().map(b=>({id:b.id,label:title(b),mass:b.mass+b.payload}));
+  instruments=parts.filter(t=>t.kind==='Gate')
+}
 function updateData(){
-  $('#clock').textContent=fmt(clock());
+  setReading($('#clock'),fmt(clock()));
   const p=tracked(),v=p?(edit()?designSpeed(p):p.velocity):0;
-  const values=[v,p?.distance||0,p?.mass?0.5*(p.mass+p.payload)*v*v:0];
-  const line=(n,v,u)=>'<div class="row">'+n+'<b>'+v+'<em>'+u+'</em></b></div>';
-  $('#sensor .metrics').innerHTML=['Speed','Distance','Kinetic energy'].map((n,i)=>line(n,fmt(values[i]),['m/s','m','J'][i])).join('');
-  const q=get(selected), instruments=parts.filter(t=>t.kind==='Gate');
-  const gates=edit()?[]:instruments.filter(g=>g.gateCount>0&&g!==q);
-  $('#gates').innerHTML=gates.map(g=>'<span>'+title(g)+' · '+fmt(g.gateSpeed)+' m/s · '+fmt(g.gateTime)+' s</span>').join('');
+  const mass=p?.mass?p.mass+p.payload:0;
+  readings($('#sensor .metrics'),metrics.live,fmt(v),fmt(p?.distance||0),fmt(.5*mass*v*v));
+  const q=get(selected), gates=$('#gates');
+  let visible=0;
+  if(!edit())for(const g of instruments){
+    if(!g.gateCount||g===q)continue;
+    const row=gates.children[visible++]||gates.appendChild(document.createElement('span'));
+    setReading(row,title(g)+' · '+fmt(g.gateSpeed)+' m/s · '+fmt(g.gateTime)+' s')
+  }
+  while(gates.childElementCount>visible)gates.lastChild.remove();
   if(!edit()&&p){
-    let details=line('Peak speed',fmt(peaks[p.id]||0),'m/s')+line('Center height',fmt(p.cy),'m')+line('Angular speed',fmt(Math.hypot(p.wx,p.wy,p.wz)),'rad/s');
-    if(q?.kind==='Gate')details=line('Crossings',q.gateCount,'')+line('Last crossing',fmt(q.gateTime),'s')+line('Gate speed',fmt(q.gateSpeed),'m/s');
-    if(link(q))details=line('Separation',fmt(center(get(q.a)).distanceTo(center(get(q.b)))),'m')+(q.kind!=='Hinge'?line('Set length',fmt(q.length),'m'):'');
-    $('#measurements').innerHTML=details
+    const target=$('#measurements');
+    if(q?.kind==='Gate')readings(target,metrics.gate,String(q.gateCount),fmt(q.gateTime),fmt(q.gateSpeed));
+    else if(link(q))readings(target,q.kind==='Hinge'?metrics.hinge:metrics.link,
+      fmt(center(get(q.a)).distanceTo(center(get(q.b)))),fmt(q.length));
+    else readings(target,metrics.motion,fmt(peaks[p.id]||0),fmt(p.cy),fmt(Math.hypot(p.wx,p.wy,p.wz)))
   }
-  plot()
+  if(edit())refreshPlotBodies();
+  plots.update({samples,sensor,bodies:plotBodies,
+    edit:edit(),time:clock(),speed:v,runId,lesson:mechanics[lesson][0]})
 }
-function plot(){
-  const canvas=$('#chart'),w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!w||!h)return;
-  const r=Math.min(devicePixelRatio||1,2);
-  if(canvas.width!==w*r||canvas.height!==h*r){canvas.width=w*r;canvas.height=h*r}
-  const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
-  const duration=Math.max(2,Math.ceil(clock()/2)*2);
-  const ymax=Math.max(2,Math.ceil(peaks[sensor]||designSpeed(tracked())));
-  const x=t=>24+t*(w-36)/duration, y=v=>h-19-v*(h-27)/ymax;
-  c.font='10px Inter,Arial';c.lineWidth=1;c.fillStyle='#687c92';c.strokeStyle='#e0e8ef';
-  for(let i=0;i<=4;i++){
-    c.beginPath();c.moveTo(x(i*duration/4),y(0));c.lineTo(x(i*duration/4),y(ymax));c.stroke();
-    c.textAlign='center';c.fillText(''+i*duration/4,x(i*duration/4),h-3);
-    if(i%2)continue;
-    c.beginPath();c.moveTo(x(0),y(i*ymax/4));c.lineTo(x(duration),y(i*ymax/4));c.stroke();
-    c.textAlign='right';c.fillText(''+i*ymax/4,17,y(i*ymax/4)+3)
-  }
-  c.beginPath();c.lineWidth=2.2;c.strokeStyle='#2565ea';c.lineJoin='round';
-  for(const s of samples)c.lineTo(x(s.t),y(s.data[sensor]?.[metric]||0));
-  c.stroke();
-  if(samples.length){
-    const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#2365ff55');grad.addColorStop(1,'#2365ff04');
-    c.lineTo(x(clock()),y(0));c.lineTo(x(0),y(0));c.fillStyle=grad;c.fill()
-  }
-  const v=edit()?designSpeed(tracked()):tracked()?.velocity||0;
-  c.beginPath();c.arc(x(clock()),y(v),3.1,0,2*Math.PI);c.fillStyle='#2161ef';c.fill()
-}
-new ResizeObserver(plot).observe($('#chart'));
+new ResizeObserver(()=>plots.resize()).observe($('#chart'));
 function simulate(n){
   for(let i=0;i<n && frame<7200;i++){
     if(tick(parts,1/240,settings)===false){ended=true;break;}
@@ -610,7 +659,7 @@ function loop(now){
 let task;
 function toggle(){
   if(running()){pause();return}
-  if(frame>=7200||ended)return notify('Reset to start the next trial.');
+  if(frame>=7200||ended)reset();
   if(edit()){
     if(!bodies().length)return notify('Add an unpinned moving body first.');
     const bad=parts.filter(p=>p.crowded||p.overlap);
@@ -621,7 +670,7 @@ function toggle(){
     if(buried)return notify('Raise '+title(buried)+' above the table.');
     const outside=settings.rails&&parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.beyondRails);
     if(outside)return notify('Move or resize '+title(outside)+' to fit inside the rails, or switch to the infinite floor.');
-    stored=snapshot();layout(parts);tick(parts,0,settings);
+    stored=snapshot();layout(parts);tick(parts,0,settings);refreshPlotBodies();
     if(!link(get(selected))&&get(selected)?.kind!=='Gate')selected=sensor;runId++;measure();
   }
   mode='run';last=performance.now();panel();render();task=requestAnimationFrame(loop)
@@ -637,7 +686,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function dialog(head,body,cls=""){
   $("dialog").className=cls;
   pause();$('#dialogtitle').textContent=head;$('#contents').innerHTML=body;
-  if(head==='My setup'||head==='My circuit')fileControls();
+  showOptions(false);
   if(!$('dialog').open)$('dialog').showModal()
 }
 function close(){$('dialog').close()}
@@ -645,6 +694,7 @@ $('#close').onclick=close;$('dialog').onclick=e=>{if(e.target===$('dialog')){con
 function option(i,t,s){return '<button class="option">'+i+'<span>'+t+'<small>'+s+'</small></span>'+icon('ChevronRight')+'</button>'}
 // A blank workspace is an action, not a lesson in the sequence.
 function chooseExperiment(electric,current,load){
+  clearTimeout(timer);$('#toast').hidden=true;
   const setups=electric?circuits:mechanics, order=electric?circuitsOrder:mechanicsOrder;
   const cards=order.map((id,index)=>{
     const [title,question,kind]=setups[id],active=current===id;
@@ -664,7 +714,7 @@ function chooseExperiment(electric,current,load){
 $('#experiments').onclick=()=>{
   if(electrical)return dc.lessons();
   chooseExperiment(false,lesson,i=>{
-    if(!edit())reset();undoPoint();
+    if(!edit())reset();undoPoint();view?.setMode('select');
     const pieces=preset(i),first=pieces[0]?.id??null;
     restore({lesson:i,parts:pieces,settings:environment(i),selected:first,sensor:first});
     panel();view?.home()
@@ -676,20 +726,8 @@ function picker(track){
   $$('.option').forEach((b,i)=>b.onclick=e=>{close();select(list[i].id,e.shiftKey||additive);panel(track?'sensor':'inspect');view?.focus([list[i].id])})
 }
 $('#track').onclick=()=>picker(true);
-let memory;
-function saved(){try{return JSON.parse(localStorage.getItem('fieldlab.design'))||memory}catch{return memory}}
-$('#setup').onclick=()=>{
-  if(electrical)return dc.setup();
-  const data=saved();
-  dialog('My setup','<p>Save one design in this browser. A new save replaces the previous setup.</p><button class="primary" id="save">'+icon('Save')+'Save current setup</button><button class="soft" id="load" '+(data?'':'disabled')+'>'+icon('FolderOpen')+'Open saved setup</button><button class="soft" id="undoChanges" '+(!history.length||!edit()?'disabled':'')+'>'+icon('Undo2')+'Undo last change</button>');
-  $('#save').onclick=()=>{
-    memory=edit()?snapshot():copy(stored);close();
-    try{localStorage.setItem('fieldlab.design',JSON.stringify(memory));notify('Setup saved in this browser.')}
-    catch{notify('Local storage unavailable. Saved for this session.')}
-  };
-  $('#load').onclick=()=>{if(!edit())reset();undoPoint();restore(data);close();panel();view?.home()};
-  $('#undoChanges').onclick=()=>{undo();close();panel()}
-};
+$('#setup').onclick=()=>openLibrary({icon,pic,dialog,close,notify,currentDesign,readFileText,fileControls,
+  electric:electrical,title:$('#experiments span').textContent});
 $('#record').onclick=()=>{
   const p=tracked();if(!p||edit())return;
   records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0)]);
@@ -701,7 +739,8 @@ function download(rows,filename){
 }
 $('#csv').onclick=()=>{
   const rows=[['trial','time_s','id','kind','mass_kg','speed_m_per_s','distance_m','kinetic_energy_J','x_m','y_m','z_m','vx_m_s','vy_m_s','vz_m_s','wx_rad_s','wy_rad_s','wz_rad_s']];
-  for(const s of samples)for(const p of bodies())rows.push([runId,s.t.toFixed(5),p.id,p.kind,fmt(p.mass+p.payload),...s.data[p.id].map(n=>n.toFixed(5))]);
+  const measured=bodies();
+  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,fmt(p.mass+p.payload),...s.data[p.id].map(n=>n.toFixed(5))]);
   download(rows,'Fieldlab-trial-'+runId+'.csv')
 };
 $('#book').onclick=()=>{
@@ -711,13 +750,18 @@ $('#book').onclick=()=>{
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build.</b> Try a starter experiment or choose Blank table. Scroll the left shelf to browse all 27 tools or open the library to search. Click a piece or pick it in the layers list. Drop a mass on a block or cart to load it.</p>'+
-  '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Use the crosshair to toggle alignment guides. The grid rounds drags to 1 cm. Select a friction mat and use Surface to choose ice or sand.</p>'+
+  '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
-  '<p><b>Measure.</b> Space runs or pauses. Step forward 1/60 s when paused. Record the selected body, or export CSV before resetting with R.</p>'+
+  '<p><b>Measure.</b> Use the ruler (M) to check distances. Tap two points or drag. Teal dots follow equipment centers. Front and side views show vertical distances. Space runs or pauses. Step forward 1/60 s when paused. Expand the chart to compare bodies or pin a trace. Change the graph quantity to inspect position, velocity, or energy. Export CSV before resetting with R.</p>'+
   '<p><b>Navigate.</b> Drag empty space to pan. Right-drag to orbit. Use F to frame your selection and 0 to fit all. Shift-click to select multiple pieces or hold Shift and drag a box around them. Move or delete the group as one edit. Scroll or pinch to zoom. Ctrl or Cmd + Z undoes edits, and Shift + Ctrl or Cmd + Z redoes them.</p>'+
   '<p>The browser uses Cannon for 3D motion. The Unity project uses PhysX and adds camera AR. Results may differ between engines.</p>');
 document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){
+    e.preventDefault();
+    if(!e.repeat&&!$('dialog').open){document.activeElement?.blur();$('#setup').click()}
+    return
+  }
   if($('dialog').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
   if(e.target.closest('#tools')&&['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.code)){
     const shelf=$('#tools');
@@ -726,7 +770,14 @@ document.addEventListener('keydown',e=>{
     shelf.scrollBy({top:dy[e.code]});return
   }
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
-    const action={Digit0:'home',Home:'home',KeyF:'focus',KeyV:'cursor',KeyH:'pan',KeyO:'orbit',KeyZ:'zen',KeyB:'grid',Equal:'in',Minus:'out'}[e.code];
+    if(e.key==='/'){
+      e.preventDefault();
+      const input=$('#findEquipment');
+      if(input?.offsetWidth){input.focus();input.select()}
+      else {$('#tabs button:first-child').click();$('.search input')?.focus()}
+      return
+    }
+    const action={KeyN:'book',KeyM:'measure',Digit0:'home',Home:'home',KeyF:'focus',KeyV:'cursor',KeyH:'pan',KeyO:'orbit',KeyZ:'zen',KeyB:'grid',Equal:'in',Minus:'out'}[e.code];
     if(action){e.preventDefault();if(!e.repeat||['in','out'].includes(action))$('#'+action).click();return}
     if(e.key==='Escape'&&($('main').classList.contains('zen')||view?.mode!=='select')){
       if($('main').classList.contains('zen'))$('#zen').click();
@@ -735,6 +786,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='?'){shortcuts();return}
   }
   if(e.code==='KeyG'&&!e.ctrlKey&&!e.metaKey){if(!e.repeat)$('#guides').click();return}
+  if(view?.mode==='measure'&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();view.ruler.clear();return}
   if(electrical)return dc.key(e);
   if(e.ctrlKey||e.metaKey){
     if(e.code==='KeyZ'||e.code==='KeyY'){e.preventDefault();undo(e.shiftKey||e.code==='KeyY')}
@@ -752,6 +804,7 @@ document.addEventListener('keydown',e=>{
 const hints=$('#directions').innerHTML;
 dc=circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
 function workspace(toDc){
+  clearTimeout(timer);$('#toast').hidden=true;
   pause();guide();panel();preDrag=null;view?.setMode('select');
   electrical=toDc;additive=false;$('#multi').setAttribute('aria-pressed','false');$('#multi').classList.remove('alt');
   $('#diagram').title=toDc?'Circuit diagram':'Free-body diagram';
@@ -768,9 +821,13 @@ function workspace(toDc){
 }
 $('#mechanics').onclick=()=>{if(electrical)workspace(false)};
 $('#circuits').onclick=()=>{if(!electrical)workspace(true)};
+$('#inquiry').onclick=$('#activities').onclick=()=>openActivity({
+  electric:electrical,id:electrical?dc.design().lesson:lesson,icon,pic,dialog,close,
+  guide:()=>$('#help').click(),choose:()=>$('#experiments').click()
+});
 workspace(location.hash!=='#mechanics');
 
-// Exchange editable designs independently of the one-click local save slot.
+// Design files can travel independently of the browser's local library.
 function saveText(content,type,filename){
   const url=URL.createObjectURL(new Blob([content],{type}));
   const link=document.createElement('a');link.href=url;link.download=filename;link.click();
@@ -804,7 +861,7 @@ function readFileText(text){
     return
   }
   close();panel();
-  if(electrical!==target.electric)workspace(target.electric);
+  view?.setMode('select');if(electrical!==target.electric)workspace(target.electric);
   if(electrical)dc.load(target.data);
   else{if(!edit())reset();undoPoint();restore(target.data);view?.home()}
   notify('Design imported. Undo to restore the previous setup.')
