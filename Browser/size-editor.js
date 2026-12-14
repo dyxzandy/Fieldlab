@@ -53,5 +53,6 @@ export function bindSize(root,p,{begin,apply,end}){
     root.querySelector('.sizeHint').textContent=p.kind==='Ramp'?'Angle '+Number(p.angle.toFixed(2))+'°':
       p.mass?'Mass stays fixed.':'Dimensions in cm'
   }
-  refresh()
+  refresh();
+  return refresh
 }

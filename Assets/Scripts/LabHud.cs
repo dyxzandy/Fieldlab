@@ -62,6 +62,7 @@ namespace Fieldlab
             t.wrapMode=TextureWrapMode.Clamp;
             t.Apply();
             round=Sprite.Create(t,new Rect(0,0,48,48),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,Vector4.one*23);
+            CreateCorners();
             Refresh();
         }
 
@@ -257,6 +258,7 @@ namespace Fieldlab
                 });
             }
             foreach(var update in bindings) update();
+            PositionCorners();
         }
 
         void Open(string dialog)

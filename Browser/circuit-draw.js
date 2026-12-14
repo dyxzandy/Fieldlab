@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {bracketShape} from './corners.js';
 
 // The component dimensions below are in local millimetres. Project through
 // the same model matrix as CircuitArt so the existing hit tests still apply.
@@ -81,6 +82,7 @@ function plate(d,x,z,w,h,y,top,r,finish,edge){
   facePath(c,face,r*s);
   c.fillStyle=shade(c,face[0],face[2],finish);c.fill();
 }
+const bracketBase=bracketShape(null,true);
 function foundation(d){
   const {c,s,at,model}=d;
   c.save();
@@ -97,7 +99,8 @@ function foundation(d){
     ellipse(c,a,4.5*s,4*s,['#7d95a9','#adc0d0']);
     stroke(c,[{x:a.x-2*s,y:a.y+s},{x:a.x+2*s,y:a.y-s}],ink,Math.max(.5,1.5*s));
     if(model.userData.marker.visible){
-      const bracket=[at(119*i,83*j,19),at(144*i,83*j,19),at(144*i,59*j,19)];
+      const {x,z,y,rx,rz}=bracketBase;
+      const bracket=[[x-rx,z],[x,z],[x,z-rz]].map(([a,b])=>at(a*i*1000,b*j*1000,y*1000));
       stroke(c,bracket,'#ffffffef',clamp(s*9,4,10));
       stroke(c,bracket,blue,clamp(s*5,2.2,6));
     }

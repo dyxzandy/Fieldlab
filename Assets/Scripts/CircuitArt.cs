@@ -408,7 +408,7 @@ namespace Fieldlab
         internal static void CircuitSelection(Transform root,Transform pending)
         {
             var selected = new Builder();
-            var active = new Finish(0x0DCBC8,.27f,0,96);
+            var active = new Finish(0x235DEB,.27f,0,160);
             foreach (int s in Sides)
             foreach (int t in Sides)
             {

@@ -5,6 +5,7 @@ import { equipment } from './equipment.js';
 import { CircuitArt } from './circuit-art.js';
 import {CanvasRenderer,scaleAtFocus} from './canvas-renderer.js';
 import {make,stretch,cartGeometry} from './catalog.js';
+import {bracketShape,pickCorner,cornerDrag} from './corners.js';
 import {resizeHandles} from './resize-handles.js';
 import { Ruler } from './ruler.js';
 
@@ -439,9 +440,7 @@ function mat(g,p) {
 }
 function selection(g,p) {
   const brackets=group(g);
-  const x=p.length*.5+.012, z=p.width*.5+.012;
-  const y=['Mat','Ice','Sand'].includes(p.kind)?p.height+.002:.003;
-  const r=Math.min(.038,x*.6,z*.6);
+  const {x,z,y,rx:r}=bracketShape(p);
   for(const [color,w,dy] of [['#ffffff',.010,0],['#0766ff',.0065,.00055]]) {
     const m = new THREE.MeshBasicMaterial({color});
     m.userData.local=true;
@@ -645,6 +644,9 @@ function gestureLayer(canvas) {
   };
   return {
     hide(){layer.style.display='none';},
+    corner(b,point){
+      show(b,`<rect x="${point.x-b.left-5}" y="${point.y-b.top-5}" width="10" height="10" rx="1.5" fill="#fff" stroke="#175be6" stroke-width="2"/>`);
+    },
     box(b,x,y,w,h,n){
       const u=x-b.left,v=y-b.top;
       const badgeX=Math.min(b.width-40,Math.max(2,u+w-38)),badgeY=Math.min(b.height-23,Math.max(2,v-24));
@@ -1171,12 +1173,44 @@ export class View {
       this.screenRay(x,y);
       return this.electrical?.pick(this.camera,this.ray,canvas,x,y,touch,leads);
     };
+    const cornerAt=(e,pick)=>{
+      if(space||this.mode!=='select'||e.altKey||additive(e)||this.selectionIds.size!==1||
+        !h.editable()||pick?.terminal>=0)return null;
+      const [id]=this.selectionIds;
+      if(!h.canCorner?.(id))return null;
+      const model=(this.electrical||this).models.get(id);
+      if(!model)return null;
+      model.updateWorldMatrix(true,false);
+      const bounds=canvas.getBoundingClientRect();
+      const electric=!!this.electrical;
+      const hit=pickCorner(model,this.camera,bounds,e.clientX,e.clientY,
+        e.pointerType!=='mouse',electric,electric&&this.renderer instanceof CanvasRenderer);
+      return hit?{...hit,bounds,model}:null
+    };
+    // Combining coalesced pointer moves into a single preview per frame keeps
+    // rebuilt mesh geometry and label textures off the high-rate input path.
+    const resize=(g,x,y)=>{
+      g.x=x;g.y=y;
+      if(g.pending)return;
+      g.pending=requestAnimationFrame(()=>{
+        g.pending=0;
+        if(gesture===g)g.transaction.update(g.propose(g.x,g.y))
+      })
+    };
+    const endCorner=(g,cancel)=>{
+      if(g.pending)cancelAnimationFrame(g.pending);
+      if(g.moved&&!cancel)g.transaction.update(g.propose(g.x,g.y));
+      g.transaction.finish(cancel)
+    };
     const clearHover=()=>{
       if(this.electrical?.hoverLead(-1))this.draw();
       overlay.hide();
       canvas.style.cursor=space?'grab':this.mode==='measure'?'crosshair':this.mode==='orbit'?'all-scroll':'grab';
     };
     this.clearGesture=(commitMove=false)=>{
+      if(gesture?.mode==='resize'){
+        const g=gesture;gesture=null;endCorner(g,true)
+      }
       if(gesture?.mode==='box')this.showMarkers(this.selectionIds);
       if(gesture?.mode==='measure')this.ruler.end(false);
       if(commitMove&&manipulates(gesture)&&gesture.moved)h.end();
@@ -1250,6 +1284,9 @@ export class View {
         }
         return;
       }
+      if(gesture?.mode==='resize'&&e.key==='Escape'){
+        e.preventDefault();e.stopImmediatePropagation();this.clearGesture();return
+      }
       if(e.key==='Escape' && (gesture?.mode==='box'||gesture?.mode==='wire'))this.clearGesture();
       if(e.key==='Shift'&&!gesture)clearHover();
     },true);
@@ -1266,6 +1303,7 @@ export class View {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,{x,y});
       if(pointers.size>1) {
+        if(gesture?.mode==='resize')endCorner(gesture,true);
         if(manipulates(gesture) && gesture.moved)h.end();
         if(gesture?.mode==='measure')this.ruler.end(false);
         if(gesture?.mode==='box')this.showMarkers(this.selectionIds);
@@ -1281,6 +1319,17 @@ export class View {
       this.scene.updateMatrixWorld(true);
       const add=additive(e);
       const pick=hitDevice(x,y,touch,!add && !!h.cut);
+      const corner=e.button===0?cornerAt(e,pick):null;
+      if(corner){
+        const transaction=h.beginCorner(corner.id);
+        if(transaction){
+          e.preventDefault();
+          gesture={mode:'resize',circuit,x,y,touch,moved:false,transaction,
+            propose:cornerDrag(corner.model,this.camera,corner.bounds,corner,x,y,!!circuit)};
+          canvas.style.cursor=corner.cursor;
+          overlay.corner(corner.bounds,corner.corner);return
+        }
+      }
       const id=circuit?pick.id:(this.ray.intersectObjects(this.targets,false)[0]?.object.userData.id ?? null);
       const model=(circuit||this).models.get(id);
       const movable=model && !model.userData.link && (circuit || h.editable());
@@ -1310,12 +1359,19 @@ export class View {
       if(!gesture){
         if(e.pointerType==='touch')return;
         if(space||this.mode==='measure'||(this.mode!=='select'&&!additive(e))){clearHover();return}
+        const hit=this.electrical&&!additive(e)?hitDevice(x,y,false,!!h.cut):null;
+        const corner=cornerAt(e,hit);
+        if(corner){
+          if(this.electrical?.hoverLead(-1))this.draw();
+          overlay.corner(corner.bounds,corner.corner);
+          canvas.style.cursor=corner.cursor;return
+        }
         if(!this.electrical || additive(e)){
+          overlay.hide();
           if(this.electrical)clearHover();
           canvas.style.cursor=additive(e)?'crosshair':'grab';
           return;
         }
-        const hit=hitDevice(x,y,false,!!h.cut);
         if(this.electrical.hoverLead(hit.lead?.wire??-1))this.draw();
         if(hit.lead)overlay.cut(hit.lead);else overlay.hide();
         canvas.style.cursor=hit.terminal>=0?'crosshair':hit.lead?'pointer':'grab';
@@ -1338,7 +1394,8 @@ export class View {
         if(prev.circuit)h.device(prev.id,prev.add,true);else h.select(prev.id,prev.add,true);
       }
       prev.moved=true;prev.x=x;prev.y=y;
-      if(prev.mode==='measure')this.ruler.move(x,y);
+      if(prev.mode==='resize'){overlay.hide();resize(prev,x,y)}
+      else if(prev.mode==='measure')this.ruler.move(x,y);
       else if(prev.mode==='box')rect(prev,x,y);
       else if(prev.mode==='wire'||prev.mode==='drag'){
         if(prev.mode==='wire')lead(prev,x,y);else move(prev,x,y);
@@ -1356,6 +1413,15 @@ export class View {
       if(!pointers.delete(e.pointerId)||!gesture)return;
       const g=gesture;
       if(g.mode==='pinch'&&pointers.size>0)return;
+      if(g.mode==='resize'){
+        gesture=null;
+        const release=e.type==='pointerup'&&g.circuit===this.electrical;
+        if(release){
+          if(!g.moved)g.moved=Math.hypot(e.clientX-g.x,e.clientY-g.y)>=(g.touch?7:4);
+          g.x=e.clientX;g.y=e.clientY
+        }
+        endCorner(g,!release);this.clearGesture();return
+      }
       if(g.circuit===this.electrical){
         const release=e.type==='pointerup';
         if(g.mode==='measure'){

@@ -97,6 +97,49 @@ export function sizedPose(c,id,patch){
   return {...size,x:candidate.x,z:candidate.z};
 }
 
+// A corner drag is measured from the original device, never the last preview.
+// Unlike a slider it keeps the opposite corner pinned, even at a size limit.
+export function cornerPose(c,id,{length,width,x,z}){
+  const p=c.parts.find(part=>part.id===id);
+  if(!p||![length,width,x,z].every(Number.isFinite))return null;
+  const cos=Math.cos(p.yaw*DEG),sin=Math.sin(p.yaw*DEG);
+  const dx=x-p.x,dz=z-p.z;
+  const startX=p.scaleX??1,startZ=p.scaleZ??1;
+  const clamp=v=>Math.max(.5,Math.min(2.5,v));
+  const endX=clamp(length/.27),endZ=clamp(width/.15);
+  // Infer the dragged sides from the proposed local center displacement.
+  const sideX=Math.sign(dx*cos-dz*sin)*Math.sign(length-.27*startX);
+  const sideZ=Math.sign(dx*sin+dz*cos)*Math.sign(width-.15*startZ);
+  function pose(scaleX,scaleZ){
+    const u=sideX*.135*(scaleX-startX),v=sideZ*.075*(scaleZ-startZ);
+    return {scaleX,scaleZ,x:p.x+u*cos+v*sin,z:p.z-u*sin+v*cos,yaw:p.yaw}
+  }
+  const free=q=>Math.abs(q.x)<=WORLD_LIMIT&&Math.abs(q.z)<=WORLD_LIMIT&&
+    !c.parts.some(other=>other!==p&&overlap(q,other,1e-6));
+  // Shrinking first leaves room for an expanding perpendicular edge.
+  const target=pose(endX,endZ);
+  if(free(target))return target;
+  const smaller=pose(Math.min(startX,endX),Math.min(startZ,endZ));
+  const base=free(smaller)?smaller:pose(startX,startZ);
+  if(!free(base))return null;
+  function extend(from,sx,sz){
+    const full=pose(sx,sz);
+    if(free(full))return full;
+    let best=from,lo=0,hi=1;
+    for(let i=0;i<20;i++){
+      const t=(lo+hi)/2;
+      const q=pose(from.scaleX+(sx-from.scaleX)*t,from.scaleZ+(sz-from.scaleZ)*t);
+      if(free(q)){lo=t;best=q}else hi=t
+    }
+    return best
+  }
+  // At contact, let the free edge continue along the neighbouring device.
+  const stop=extend(base,endX,endZ);
+  const alongX=extend(stop,endX,stop.scaleZ),alongZ=extend(stop,stop.scaleX,endZ);
+  const distance=q=>Math.hypot((endX-q.scaleX)*.27,(endZ-q.scaleZ)*.15);
+  return distance(alongX)<distance(alongZ)?alongX:alongZ
+}
+
 export function nextId(c){
   const ids=new Set(c.parts.map(q=>q.id));
   const next=1+Math.max(0,...ids);

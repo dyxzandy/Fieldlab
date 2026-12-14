@@ -139,15 +139,17 @@ namespace Fieldlab
                 // or rotates with its local bottom facing away from the camera.
                 float legLength = Mathf.Min(.028f, .28f * Mathf.Min(part.Length, part.Width));
                 var cyan = new Finish(0x0DE4E1, .24f, 0, 154);
+                var blue = new Finish(0x235DEB, .24f, 0, 154);
                 foreach (int s in Sides)
                 foreach (int t in Sides)
                 foreach (int u in Sides)
                 {
                     var corner = V(s * (part.Length * .5f + .009f),
                         u < 0 ? .0035f : part.Height + .007f, t * (part.Width * .5f + .009f));
-                    b.Bar(corner, corner - X * (s * legLength), .0045f, cyan);
-                    b.Bar(corner, corner - Y * (u * Mathf.Min(legLength, .24f * part.Height)), .0045f, cyan);
-                    b.Bar(corner, corner - Z * (t * legLength), .0045f, cyan);
+                    var paint = u<0 ? blue : cyan;
+                    b.Bar(corner, corner - X * (s * legLength), .0045f, paint);
+                    b.Bar(corner, corner - Y * (u * Mathf.Min(legLength, .24f * part.Height)), .0045f, paint);
+                    b.Bar(corner, corner - Z * (t * legLength), .0045f, paint);
                 }
                 b.Bake(parent, "Selection", cast: false);
                 return;
@@ -161,7 +163,7 @@ namespace Fieldlab
                 Vector3 p = V(s * l, .004f, t * w);
                 for (int pass = 0; pass < 2; ++pass)
                 {
-                    var paint = pass == 0 ? new Finish(0x064E73) : new Finish(0x28F6F2, .2f, 0, 224);
+                    var paint = pass == 0 ? new Finish(0xFFFFFF) : new Finish(0x235DEB, .2f, 0, 180);
                     float width = pass == 0 ? .0105f : .0065f;
                     p.y += .00045f;
                     b.Line(p + .5f * width * s * X, p - s * leg * X, width, Y, paint);

@@ -498,6 +498,8 @@ namespace Fieldlab
         }
         void StopPointer()
         {
+            if(corner!=null && corner.saved) dirty=true;
+            corner=null;
             pressed = dragging = lifting = hand = false;
             held = null;
             heldDevice = null;
@@ -515,8 +517,31 @@ namespace Fieldlab
             if (Editing && ctrl && Input.GetKeyDown(KeyCode.Y)) Undo(true);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (NavigationTool!=0) SetNavigation(0);
+                if (corner!=null)
+                {
+                    if(corner.saved) Undo();
+                    else StopPointer();
+                }
+                else if (NavigationTool!=0) SetNavigation(0);
                 else ClearGroup();
+                return;
+            }
+            // Do not switch targets, zoom or reorient the camera mid-resize.
+            if (corner!=null)
+            {
+                if (Input.touchCount>1 || Input.GetMouseButton(1) || Input.GetMouseButton(2))
+                    StopPointer();
+                else
+                {
+                    bool onScreen=Input.touchCount==1;
+                    var contact=onScreen ? Input.GetTouch(0) : default;
+                    if(onScreen && contact.phase==TouchPhase.Canceled) { StopPointer(); return; }
+                    Vector2 point=onScreen ? contact.position : (Vector2)Input.mousePosition;
+                    float drift=onScreen ? Mathf.Clamp(Screen.dpi*.025f,5f,16f) : 3f;
+                    if ((down-point).sqrMagnitude>drift*drift) dragging=true;
+                    if (dragging) DragCorner(point);
+                    if (onScreen ? contact.phase==TouchPhase.Ended : !Input.GetMouseButton(0)) StopPointer();
+                }
                 return;
             }
             if (!ctrl && !ar.IsAR)
@@ -606,6 +631,13 @@ namespace Fieldlab
                 {
                     if (circuits) StartDeviceDrag(ray,pixel);
                     else held = bench.Hit(ray);
+                    if (CanResize && touchedWire<0 && hud.ResizeCorner(pixel,touch,out int index))
+                    {
+                        corner=new CornerDrag(this,index,ray);
+                        held=null;
+                        heldDevice=null;
+                        return;
+                    }
                 }
                 if (held != null)
                 {

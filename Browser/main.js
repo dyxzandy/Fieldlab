@@ -5,7 +5,7 @@ import {openActivity} from './activities.js';
 import {mechanics,mechanicsOrder,circuits,circuitsOrder,environment} from './lessons.js';
 import {matchesTool,setupShelf} from './shelf.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
-import {WORLD_LIMIT,resetSize} from './catalog.js';
+import {WORLD_LIMIT,resetSize,sizeAxes} from './catalog.js';
 import {sizePanel,bindSize} from './size-editor.js';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
 import {schematic,freeBody} from './diagrams.js';
@@ -83,7 +83,7 @@ function select(id,add=false,drag=false){
 }
 let gridStep=.01;
 const snap=v=>grid?Math.round(v/gridStep)*gridStep:v;
-let preDrag,dc,electrical=false,guides=true,additive=false;
+let refreshDimensions,preDrag,dc,electrical=false,guides=true,additive=false;
 const selection=new Set();
 function mark(ids){
   view?.multi([...ids]);
@@ -121,6 +121,64 @@ function groupMove(id,x,z) {
   const origin=preDrag.parts.find(q=>q.id===id);
   moveSelection(parts,preDrag.parts,selection,x-origin.x,z-origin.z)
 }
+// A corner drag edits the selected piece in place. Keep the Setup / Pose /
+// Size tab and camera stable and take one undo snapshot for the gesture.
+function beginFootprint(id){
+  const p=get(id),before=snapshot(),source=before.parts.find(q=>q.id===id);
+  if(!edit()||!p||link(p)||id!==selected)return null;
+  const changed=()=>['length','width','x','z','lift'].some(key=>Math.abs(p[key]-source[key])>1e-9);
+  let previewed=false;
+  return {
+    update(next){
+      if(!edit()||p!==get(selected))return;
+      // Reset dependent poses so shrinking a ramp and growing it again
+      // in one gesture cannot permanently move or unload its riders.
+      for(let i=0;i<parts.length;i++)Object.assign(parts[i],before.parts[i]);
+      p.length=next.length/p.scale;p.width=next.width/p.scale;
+      if(!source.mount){
+        p.x=next.x;p.z=next.z;
+        if(p.free)p.lift=Math.min(20,Math.max(0,next.y))
+      }
+      layout(parts,p.id);previewed=true;
+      view.sync(parts,selected,settings);mark(selection);
+      refreshDimensions?.();updateSubtitle(p)
+    },
+    finish(cancelled){
+      if(!previewed||!edit()||p!==get(selected))return;
+      if(cancelled||!changed()){
+        for(let i=0;i<parts.length;i++)Object.assign(parts[i],before.parts[i]);
+        layout(parts)
+      }else undoPoint(before);
+      render();
+      if(!cancelled){
+        view.ensureVisible([id]);
+        if(p.overlap)notify('Separate overlapping pieces or lift one before running.')
+      }
+    }
+  }
+}
+function beginCorner(id){
+  const electric=electrical;
+  const editSize=electric?dc.beginCorner(id):beginFootprint(id);
+  if(!editSize)return null;
+  const info=$('#coordinates');
+  return {
+    update(next){
+      editSize.update(next);
+      const p=(view.electrical||view).models.get(id)?.userData.part;
+      if(!p)return;
+      const cm=v=>Number((v*p.scale*100).toFixed(2))+' cm';
+      info.textContent=electric?'X '+Math.round(p.scaleX*100)+'%   ·   Z '+Math.round(p.scaleZ*100)+'%':
+        sizeAxes(p).includes('width')?cm(p.length)+' × '+cm(p.width):'Diameter '+cm(p.length);
+      info.hidden=false
+    },
+    finish(cancelled){
+      info.hidden=true;
+      editSize.finish(cancelled);
+      if(electric&&!cancelled&&electrical)view.ensureVisible([id])
+    }
+  }
+}
 function guide(p,items,isDevice=false){
   const box=$('#coordinates');
   if(!guides||!p){
@@ -153,6 +211,8 @@ try{
       for(const el of $$('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode);
     },
     additive:()=>additive&&(electrical||edit()),
+    canCorner:id=>electrical?dc?.canCorner(id):edit()&&selected===id,
+    beginCorner,
     device(id,add,drag){dc.pick(id,add,drag)},
     boxSelect(ids){
       if(electrical)return dc.boxSelect(ids);
@@ -473,6 +533,7 @@ function mini(id,t,on=false,iconName=''){
   return '<button id="'+id+'" class="'+(on?'alt':'soft')+'">'+icon(iconName)+t+'</button>'
 }
 function inspector(){
+  refreshDimensions=null;
   const p=get(selected), box=$('#inspect');
   const head=(title,btn)=>'<div class="row head"><h2>'+icon('SlidersHorizontal')+title+'</h2>'+btn+'</div>';
   const binding=(id,fn)=>{const btn=$('#'+id);if(btn)btn.onclick=fn};
@@ -562,7 +623,7 @@ function inspector(){
     '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+content+actions;
   connect(p,'#inspect');updateSubtitle(p);
   if($('#shapeSize')){
-    bindSize(box,p,{
+    refreshDimensions=bindSize(box,p,{
       begin:()=>undoPoint(),
       apply:()=>{
         layout(parts,p.id);updateSubtitle(p);
@@ -780,7 +841,7 @@ $('#book').onclick=()=>{
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build.</b> Try a starter experiment or choose Blank table. Scroll the left shelf to browse all 27 tools or open the library to search. Click a piece or pick it in the layers list. Drop a mass on a block or cart to load it.</p>'+
-  '<p><b>Resize.</b> Select a piece and open Properties → Size or press S. Drag an axis handle or type the final measurement in centimetres. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
+  '<p><b>Resize.</b> Select a piece and drag a blue corner to resize it. For height or exact dimensions, open Properties → Size or press S. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+

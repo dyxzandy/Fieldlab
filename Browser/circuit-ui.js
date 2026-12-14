@@ -25,6 +25,7 @@ const find=(c,id)=>c.parts.find(p=>p.id===id);
 
 export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
   let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, section='Setup';
+  let corner=null,syncSize=null;
   const past=[],future=[],records=[],selection=new Set();
   const picked=()=>find(c,id);
   const ids=()=>[...selection];
@@ -45,6 +46,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     future.length=0;editButtons()
   }
   function undo(forward=false){
+    if(corner){corner.finish(true);return}
     const [from,to]=forward?[future,past]:[past,future];
     if(!from.length)return;
     to.push(snap());restore(from.pop());reveal()
@@ -99,6 +101,40 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   }
   function nudge(dx,dz){
     if(picked()&&(dx||dz))changePose(moved(members(),dx,dz))
+  }
+  function canCorner(key){
+    return !corner&&!previous&&pending<0&&key===id&&selection.size===1&&selection.has(key)&&!!picked()
+  }
+  function beginCorner(key){
+    if(!canCorner(key))return null;
+    const before=snap(),start=find(before.c,key),p=picked();
+    const differs=(a,b)=>['x','z','scaleX','scaleZ'].some(k=>Math.abs((a[k]??1)-(b[k]??1))>1e-10);
+    function show(next){
+      if(!differs(p,next))return false;
+      for(const k of ['x','z','scaleX','scaleZ']){
+        if(k in next)p[k]=next[k];else delete p[k]
+      }
+      view?.circuit(c,id,pending);mark(selection);
+      if(section==='Pose')syncPose(p);
+      if(section==='Size')syncSize?.();
+      return true
+    }
+    const transaction={
+      update(proposal){
+        if(corner!==transaction||picked()!==p)return false;
+        const next=dc.cornerPose(before.c,key,proposal);
+        return !!next&&show(differs(start,next)?next:start)
+      },
+      finish(cancelled=false){
+        if(corner!==transaction)return;
+        corner=null;
+        if(picked()!==p||!differs(start,p))return;
+        if(cancelled)show(start);
+        else remember(before)
+      }
+    };
+    corner=transaction;
+    return transaction
   }
   function drag(i,x,z){
     const p=find(c,i);if(!p)return;
@@ -319,7 +355,8 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
       }
     }
     reset.onclick=()=>{resize(dc.standardSize);finish()};
-    sync()
+    sync();
+    return sync
   }
   function inspector(){
     const p=picked();
@@ -339,12 +376,13 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     }
     $('#inspect').innerHTML=head+body;
     $('#selectDC').onclick=picker;
+    syncSize=null;
     if(!p)return;
     for(const tab of sections)$('#'+tab.toLowerCase()+'DC').onclick=()=>{
       if(tab==='Size')view?.setMode('select');
       section=tab;inspector();if(tab==='Setup')readings();else view?.draw()
     };
-    if(section==='Size')bindSize(p);
+    if(section==='Size')syncSize=bindSize(p);
     bindPose(p);
     $('#rotate').onclick=()=>rotate();$('#copyDC').onclick=duplicate;$('#connectDC').onclick=wires;$('#del').onclick=remove;
     $$('[data-terminal]').forEach(b=>b.onclick=()=>terminal(+b.dataset.terminal));
@@ -451,7 +489,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
       '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
       '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
       '<p><b>Position.</b> Open Pose for exact X, Z and angle. Press R to turn 90°, [ or ] for 15°, or Shift with [ or ] for 1°.</p>'+
-      '<p><b>Size.</b> Select a component and press S or open Properties → Size. Adjust length, width and height from 50% to 250%. The component moves if it needs room. Wires follow their terminals and readings stay the same. Use Reset size to return to 100%.</p>'+
+      '<p><b>Size.</b> Drag a selected component’s corner to resize it while the opposite corner stays fixed. Press S or open Properties → Size to adjust length, width and height from 50% to 250%. The sliders can move the component to make room. Wires follow their terminals and readings stay the same. Use Reset size to return to 100%.</p>'+
       '<p><b>Record.</b> Save a reading in the notebook or download a CSV. This model uses ideal meters, wires, switches and DC supplies. Lamp resistance is constant.</p>'+
       '<p><b>Augmented reality.</b> The web app uses a virtual canvas. In a native Unity mobile build, allow camera access, scan a level surface and tap Place lab. To return to AR while editing, tap AR next to View.</p>')
   }
@@ -474,9 +512,9 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     if(e.code==='KeyE')library();
     if(e.code==='KeyW')wires();
   }
-  return {boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, design:()=>c,
+  return {boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, canCorner, beginCorner, design:()=>c,
     load(data){remember();section='Setup';restore({c:data,id:data.parts[0]?.id??null});view?.home()},
     enter(){dc.solve(c);render()},
-    leave(){pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},
+    leave(){corner?.finish(true);pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},
     pick,drag,terminal,end,undo,key,library,lessons,loadLesson,wires,notebook,help}
 }

@@ -6,7 +6,7 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 
 ## First run
 
-**Browser** · [Open Fieldlab](https://fieldlab-physics.dyxzan.chatgpt.site/) or open the downloaded `Fieldlab.html` in a modern browser. It starts in **Circuits**. Select **Experiments** to change setups. On a small screen, tap the experiment name. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+**Browser** · [Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/heads/main.zip), extract it and open `Fieldlab.html` in a modern browser. It starts in **Circuits**. Select **Experiments** to change setups. On a small screen, tap the experiment name. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
 
 The browser draws the lab with WebGL 2 where available. It switches to Canvas 2D when WebGL 2 is unavailable. The simulation, camera controls and measurements are shared. Reflections, shadows and frame rates can differ. On wider screens the scale at the lower left shows horizontal distance at the camera focus. Use **Measure** for exact distances between points.
 
@@ -19,9 +19,11 @@ The browser draws the lab with WebGL 2 where available. It switches to Canvas 2D
 
 ## Install the web app
 
-[Open the install guide](https://fieldlab-physics.dyxzan.chatgpt.site/?install=1) in a regular browser, or scan this code. The virtual lab works without a camera or a sign-in.
+For a single-file copy, open `Fieldlab.html` from the extracted ZIP. To install Fieldlab on a home screen, serve the contents of the `PWA/` folder together on an HTTPS web server. Open the URL provided by that server. You can add `?install=1` to show the installation instructions.
 
-<a href="https://fieldlab-physics.dyxzan.chatgpt.site/?install=1"><img src="images/install.png" width="180" alt="Scan to open the Fieldlab install guide"></a>
+<a href="https://github.com/dyxzandy/Fieldlab/blob/main/docs/Manual.md#install-the-web-app"><img src="images/install.png" width="172" alt="Fieldlab setup instructions on GitHub"></a>
+
+*This QR code opens the setup instructions on GitHub.*
 
 - **iPhone or iPad** · In Safari, tap **Share → Add to Home Screen**. Turn on **Open as Web App** if offered, then tap **Add**.
 - **Android** · Open the link in Chrome. Tap **Install Fieldlab** if available, or use the browser menu and choose **Add to Home screen → Install**.
@@ -39,6 +41,7 @@ Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New 
 | --- | --- |
 | Select, pan or orbit | V, H or O |
 | Pan over a piece | Hold Space and drag |
+| Resize with exact values | S in the browser |
 | Frame the selection | F |
 | Fit the whole experiment | 0 or Home |
 | Hide or restore the panels | Z |
@@ -137,7 +140,7 @@ Select a friction mat and open **Surface** for ice, mat and sand presets. The co
 
 ### Resize equipment
 
-Select one item in edit mode and open **Properties → Size**. On a phone, tap **Properties** at the bottom of the web app. In the browser, **S** opens Size for the selected piece. Drag an X, Z or Y handle along its axis or edit the matching field. The handles follow the orientation of the item. In edge-on views, use the slider or rotate the view to expose a hidden axis.
+Select one item in edit mode. Drag any blue corner of the selection rectangle to stretch its footprint. For example, select a ball in **Free fall** and drag a blue corner outwards to increase its diameter. Drag the body to move it. Use **Properties → Size** for exact dimensions and height. On a phone, tap **Properties** at the bottom of the web app. In the browser, **S** opens Size for the selected piece. Drag an X, Z or Y handle along its axis or edit the matching field. The handles follow the orientation of the item. In edge-on views, use the slider or rotate the view to expose a hidden axis.
 
 - Mechanics dimensions are in centimetres and include any uniform scale. Length runs along local X, width along Z and height along Y. A diameter controls linked axes on round equipment. Mass stays fixed when dimensions change.
 - A ramp keeps its angle as you change length. Set **Rise Y** to adjust the angle for a given horizontal run. Set width to change the lane. A cart resting on the incline follows the deck as it changes.
