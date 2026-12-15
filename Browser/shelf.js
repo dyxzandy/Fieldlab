@@ -6,7 +6,9 @@ const aliases={
   Mass:'weight load',Ball:'marble sphere',Cart:'trolley dynamics',Block:'box crate',Post:'support pivot',
   Beam:'lever seesaw torque',Spring:'oscillator elastic',Rope:'string tension',Rod:'pendulum rigid',
   Hinge:'joint pivot',Cylinder:'roller',Anchor:'support fixed',Wheel:'disc disk',Puck:'collision',
-  Battery:'cell power supply voltage source',Switch:'open close',Wire:'cable connection lead',
+  Capacitor:'charge discharge energy rc farad',Inductor:'solenoid coil rl magnetic henry',Diode:'rectifier semiconductor',
+  LED:'light emitting diode bulb',Thermistor:'ntc sensor heat temperature',LDR:'light dependent resistor photoresistor sensor',
+  Fuse:'overload breaker protection',Battery:'cell power supply voltage source',Switch:'open close',Wire:'cable connection lead',
   Resistor:'resistance ohm Ω fixed',Rheostat:'variable resistor resistance ohm Ω',
   Ammeter:'a meter current amps ampere',Voltmeter:'v meter potential difference voltage volts',Lamp:'light bulb'
 };

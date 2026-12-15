@@ -1,16 +1,17 @@
 /* Mechanics chart and trial comparison */
 #sensor .plotHeader {gap:5px;margin:0 0 5px}
 #quantity, .plotDialog select {cursor:pointer;color:var(--ink);background:white;border:1px solid var(--line);border-radius:8px}
-#quantity {max-width:calc(100% - 85px);min-width:0;font-size:11.8px;font-weight:630;letter-spacing:-.02em;padding:6px 1px;color:var(--blue);border-color:transparent;margin-left:-4px}
+#quantity {flex:1 1 0;min-width:0;font-size:11.8px;font-weight:630;letter-spacing:-.02em;padding:6px 1px;color:var(--blue);border-color:transparent;margin-left:-4px}
 #quantity:hover {background:var(--accent)}
 #quantity:focus-visible,.plotDialog select:focus-visible {outline:2px solid #84b5ff;outline-offset:1px}
-#expandPlot {font-size:11px;padding-inline:7px;gap:4px;color:var(--blue);background:var(--accent)}
+#expandPlot {flex:none;font-size:11px;padding-inline:7px;gap:4px;color:var(--blue);background:var(--accent)}
 #expandPlot:hover {background:#dbe8ff}
 #chart {cursor:zoom-in}
 .plotKey {display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:9px;line-height:1.4}
 .plotKey span {display:inline-flex;align-items:center;gap:5px}
 .plotKey span:before {content:'';width:12px;border-top:2px solid #235be6}
 .plotKey span+span:before {border-top:2px dashed #008274}
+.plotKey div {flex-basis:100%;text-align:center}
 
 /* Expanded graph. Match the legend samples to the canvas line styles. */
 dialog.plotDialog {
@@ -22,7 +23,7 @@ dialog.plotDialog {
 dialog.plotDialog #contents {grid-template-columns:minmax(0,1fr);gap:14px}
 .plotDialog button,.plotDialog select {border-radius:5px}
 .plotControls,#plotReadings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.plotControls {gap:16px}
+.plotControls {gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .plotControls label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--muted);font-size:12px;font-weight:600}
 .plotControls select {font-size:14px;font-weight:500;width:100%;height:38px;padding:0 8px;border-color:#c9d1da}
 .plotControls select:hover {border-color:#8998aa}
@@ -39,9 +40,12 @@ dialog.plotDialog #contents {grid-template-columns:minmax(0,1fr);gap:14px}
 #plotReadings>div+div b:before {border-top:3px dashed #008274}
 #plotReadings small {font-size:12px;color:var(--muted);line-height:1.35}
 #plotReadings strong {grid-column:2;grid-row:1/3;text-align:right;font-size:19px;font-weight:640;letter-spacing:-.02em}
+#plotReadings strong small {display:block;margin-top:3px;font-weight:500;letter-spacing:0}
 #plotCanvas {display:block;width:100%;height:clamp(158px,34dvh,340px);cursor:crosshair;touch-action:none}
 .plotCursor,.plotActions {display:flex;align-items:center;gap:8px}
 .plotCursor {font-size:12px;color:var(--muted);gap:14px;white-space:nowrap}
+.plotCursor label {display:flex;gap:6px;align-items:center;cursor:pointer;min-height:30px}
+.plotCursor input[type=checkbox] {width:15px;height:15px;accent-color:var(--blue);cursor:pointer}
 .plotCursor #plotTime {margin:0;min-width:0;height:30px}
 #plotStamp {min-width:72px;font-size:14px;font-weight:600;color:var(--ink)}
 .plotActions {padding-top:14px;border-top:1px solid var(--line)}
@@ -68,10 +72,14 @@ dialog.plotDialog #contents {grid-template-columns:minmax(0,1fr);gap:14px}
   .plotActions button {padding:0 9px;font-size:13px;gap:5px}
   .plotCursor {gap:10px}
 }
-@media(max-width:500px){
-  dialog.plotDialog {padding-inline:12px}
+@media(max-width:680px){
   .plotControls {grid-template-columns:minmax(0,1fr);gap:7px}
   .plotControls label {grid-template-columns:88px minmax(0,1fr);align-items:center}
+}
+@media(max-width:500px){
+  dialog.plotDialog {padding-inline:12px}
+  .plotCursor {flex-wrap:wrap;gap:0 14px}
+  .plotCursor #plotTime {flex:1 1 calc(100% - 90px)}
   #plotReadings b {font-size:13px;gap:6px}
   #plotReadings b:before {width:14px}
   #plotReadings strong {font-size:16px}

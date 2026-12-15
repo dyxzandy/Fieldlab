@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Fieldlab
 {
-    public enum DeviceKind { Battery, Resistor, Rheostat, Ammeter, Voltmeter, Switch, Lamp }
+    public enum DeviceKind { Battery, Resistor, Rheostat, Ammeter, Voltmeter, Switch, Lamp, Capacitor, Inductor, Diode, LED, Fuse, Thermistor, LDR }
 
     [Serializable]
     public sealed class Device
@@ -14,9 +14,33 @@ namespace Fieldlab
         public float scaleX = 1, scaleY = 1, scaleZ = 1;
         public bool closed;
         [NonSerialized] public double voltage, current, power;
-        [NonSerialized] public bool floating;
+        [NonSerialized] public bool floating, tripped;
+        [NonSerialized] internal bool conducting;
+        public bool Junction => kind == DeviceKind.Diode || kind == DeviceKind.LED;
+        public bool Storage => kind == DeviceKind.Capacitor || kind == DeviceKind.Inductor;
+        public double Threshold => kind == DeviceKind.LED ? 2 : .7;
+        public double Charge => kind == DeviceKind.Capacitor ? 1e-6*value*voltage : 0;
+        public double Energy => kind == DeviceKind.Capacitor ? .5*Charge*voltage :
+            kind == DeviceKind.Inductor ? .0005*value*current*current : 0;
+        public double Resistance => kind == DeviceKind.Thermistor ?
+            1000*Math.Exp(3950*(1/(value+273.15)-1/298.15)) :
+            kind == DeviceKind.LDR ? 1000*Math.Pow(100.0/value,.7) : value;
+        public float Minimum => kind == DeviceKind.Fuse ? 10 : kind == DeviceKind.Thermistor ? 0 : 1;
+        public float Maximum => kind == DeviceKind.Battery ? 12 : kind == DeviceKind.Rheostat ? 500 :
+            kind == DeviceKind.Thermistor ? 100 : kind == DeviceKind.Fuse ? 2000 :
+            Storage || kind == DeviceKind.LDR ? 10000 : 1000;
+        public bool Adjustable => Load || Storage || kind == DeviceKind.Battery || kind == DeviceKind.Fuse;
+        public string Unit => kind == DeviceKind.Battery ? "V" : kind == DeviceKind.Capacitor ? "µF" :
+            kind == DeviceKind.Inductor ? "mH" : kind == DeviceKind.Fuse ? "mA" :
+            kind == DeviceKind.Thermistor ? "°C" : kind == DeviceKind.LDR ? "lx" : "ohm";
+        public string Setting => kind == DeviceKind.Battery ? "Source voltage" :
+            kind == DeviceKind.Capacitor ? "Capacitance" : kind == DeviceKind.Inductor ? "Inductance" :
+            kind == DeviceKind.Fuse ? "Rating" : kind == DeviceKind.Thermistor ? "Temperature" :
+            kind == DeviceKind.LDR ? "Illuminance" : "Resistance";
+        public string ShortValue => value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" "+Unit;
         public string Title => kind.ToString() + " " + id.ToString("00");
-        public bool Load => kind == DeviceKind.Resistor || kind == DeviceKind.Rheostat || kind == DeviceKind.Lamp;
+        public bool Load => kind == DeviceKind.Resistor || kind == DeviceKind.Rheostat || kind == DeviceKind.Lamp ||
+            kind == DeviceKind.Thermistor || kind == DeviceKind.LDR;
         const double Deg = Math.PI / 180;
         public static bool ValidScale(float scale) => scale >= .5f && scale <= 2.5f;
         public bool ValidateSize()
@@ -26,7 +50,7 @@ namespace Fieldlab
             return ValidScale(scaleX) && ValidScale(scaleY) && ValidScale(scaleZ);
         }
         public float Height => scaleY * (kind == DeviceKind.Lamp ? .119f :
-            kind == DeviceKind.Switch && !closed ? .107f : kind == DeviceKind.Battery ? .085f :
+            kind == DeviceKind.Switch && !closed ? .107f : kind == DeviceKind.Battery || kind == DeviceKind.Capacitor || kind == DeviceKind.LED ? .085f :
             kind == DeviceKind.Ammeter || kind == DeviceKind.Voltmeter ? .051f : .068f);
         float RadiusX => .135f * scaleX;
         float RadiusZ => .075f * scaleZ;
@@ -65,6 +89,11 @@ namespace Fieldlab
                 case DeviceKind.Resistor: value = 100; break;
                 case DeviceKind.Rheostat: value = 50; break;
                 case DeviceKind.Lamp: value = 60; break;
+                case DeviceKind.Capacitor: value = 1000; break;
+                case DeviceKind.Inductor: value = 500; break;
+                case DeviceKind.Fuse: value = 250; break;
+                case DeviceKind.Thermistor: value = 25; break;
+                case DeviceKind.LDR: value = 100; break;
             }
         }
     }
@@ -89,20 +118,27 @@ namespace Fieldlab
         [NonSerialized] public bool fault;
         [NonSerialized] public string status;
         // Keep save IDs stable. Only these ordered IDs appear as experiments.
-        public static readonly int[] CoreLessons = { 0, 3, 1, 2 };
+        public static readonly int[] CoreLessons = { 0, 3, 1, 2, 5, 6, 7, 8, 9, 10 };
         public static readonly string[] Names = {
             "Ohm’s law",
             "Series circuits",
             "Parallel circuits",
             "Electric power",
-            "Blank circuit"
+            "Blank circuit",
+            "RC charging", "RL circuit", "LED circuit", "Temperature sensor", "Light sensor", "Fuse protection"
         };
         public static readonly string[] Questions = {
             "How does voltage affect current at a fixed resistance?",
             "How is voltage shared by two resistors in series?",
             "How do the branch currents compare with the total?",
             "How does the rheostat change the lamp’s power?",
-            "Add a battery and a load, then connect the terminals."
+            "Add a battery and a load, then connect the terminals.",
+            "How do resistance and capacitance affect charging time?",
+            "How does inductance affect the rise in current?",
+            "How does series resistance affect LED current?",
+            "How does heat affect the voltage across a thermistor?",
+            "What happens to the sensor voltage in brighter light?",
+            "Which current rating keeps the fuse intact?"
         };
 
         public static Circuit Preset(int lesson)
@@ -134,6 +170,28 @@ namespace Fieldlab
                 int measured = dimmer || parallel ? 12 : 4;
                 Join(measured, 8);
                 Join(measured + 1, 9);
+            }
+            if (lesson >= 5 && lesson <= 10)
+            {
+                var devices = new[] { DeviceKind.Capacitor, DeviceKind.Inductor, DeviceKind.LED,
+                    DeviceKind.Thermistor, DeviceKind.LDR, DeviceKind.Fuse };
+                float[] ohms = {1000,10,330,1000,1000,50};
+                c.parts.Add(new Device(1, DeviceKind.Battery, -.525f, -.09f, 90) { value = lesson == 8 ? 3 : 6 });
+                c.parts.Add(new Device(2, DeviceKind.Resistor, .015f, .245f) { value = ohms[lesson-5] });
+                c.parts.Add(new Device(3, DeviceKind.Ammeter, .015f, -.245f, 180));
+                c.parts.Add(new Device(4, DeviceKind.Voltmeter, .015f, 0));
+                c.parts.Add(new Device(5, DeviceKind.Switch, -.33f, .245f) { closed = true });
+                var target = new Device(6, devices[lesson-5], .49f, 0, 90);
+                if (lesson == 6) target.value = 1000;
+                if (lesson == 10) target.value = 100;
+                c.parts.Add(target);
+                void Join(int a, int b) => c.wires.Add(new Lead { a = a, b = b });
+                Join(2,10); Join(11,4); Join(5,12); Join(13,6); Join(7,3); Join(12,8); Join(13,9);
+                if (lesson == 5 || lesson == 6)
+                {
+                    c.parts.Add(new Device(7, DeviceKind.Switch, -.315f, -.05f, 90));
+                    Join(4,14); Join(15,3);
+                }
             }
             c.Solve();
             return c;
@@ -278,6 +336,55 @@ namespace Fieldlab
 
         public void Solve()
         {
+            foreach (var d in parts) { d.tripped = false; d.conducting = false; }
+            // A change to the wiring or component values resets the fuse.
+            // Test one branch at a time, then recompute all currents.
+            for (int round=0; round<=parts.Count; ++round)
+            {
+                bool ready=false;
+                for (int iteration=0; iteration<48; ++iteration)
+                {
+                    SolveLinear();
+                    if (fault) return;
+                    Device worst=null;
+                    double delta=0;
+                    foreach (var d in parts)
+                    {
+                        if (!d.Junction) continue;
+                        double mismatch = (d.voltage-d.Threshold)*(d.conducting ? -1 : 1);
+                        if (mismatch<=1e-10) continue;
+                        if (iteration<8) d.conducting=!d.conducting;
+                        if (Math.Abs(d.voltage-d.Threshold)>delta || worst==null)
+                        {
+                            worst=d;
+                            delta=Math.Abs(d.voltage-d.Threshold);
+                        }
+                    }
+                    if (worst==null) { ready=true; break; }
+                    if (iteration>=8) worst.conducting=!worst.conducting;
+                }
+                if (!ready) { Fail("Check diode connections"); return; }
+                Device trip=null;
+                double ratio=1+1e-8;
+                foreach (var d in parts)
+                {
+                    if (d.kind != DeviceKind.Fuse || d.tripped) continue;
+                    if (Math.Abs(d.voltage)>1e-9) { trip=d; break; }
+                    double load=Math.Abs(d.current)*1000/d.value;
+                    if (load>ratio) { trip=d; ratio=load; }
+                }
+                if (trip==null)
+                {
+                    if (parts.Exists(p=>p.tripped)) status="Fuse tripped";
+                    return;
+                }
+                trip.tripped=true;
+            }
+            Fail("Check fuses");
+        }
+
+        void SolveLinear()
+        {
             fault = false;
             status = "";
             int n = parts.Count * 2;
@@ -293,8 +400,8 @@ namespace Fieldlab
                 if (p.id < 1 || p.id > int.MaxValue / 2 || terminal.ContainsKey(2*p.id) ||
                     !Enum.IsDefined(typeof(DeviceKind), p.kind))
                 { Fail("Check components"); return; }
-                if ((p.Load || p.kind == DeviceKind.Battery) &&
-                    (float.IsNaN(p.value) || float.IsInfinity(p.value) || p.value <= 0))
+                if (p.Adjustable && (float.IsNaN(p.value) || float.IsInfinity(p.value) ||
+                    (p.kind==DeviceKind.Thermistor ? p.value<0 : p.value<=0)))
                 { Fail("Check component values"); return; }
                 terminal.Add(2*p.id, 2*i);
                 terminal.Add(2*p.id + 1, 2*i + 1);
@@ -316,19 +423,20 @@ namespace Fieldlab
             {
                 var d = new Branch { p = parts[i], a = copper.Root(2*i), b = copper.Root(2*i+1) };
                 branches.Add(d);
-                if (d.p.Load) islands.Join(d.a, d.b);
+                if (d.p.Load || d.p.Junction) islands.Join(d.a, d.b);
             }
 
-            // Closed switches and ammeters impose zero volts. A redundant
-            // ideal switch has no effect. A bypassed meter has no unique current.
+            // At steady state capacitors are open branches and inductors
+            // impose zero voltage. Bypassed meters have no unique current.
             var sources = new List<Branch>();
-            foreach (var kind in new[] { DeviceKind.Switch, DeviceKind.Ammeter })
+            foreach (var kind in new[] { DeviceKind.Switch, DeviceKind.Ammeter, DeviceKind.Inductor })
             foreach (var d in branches)
             {
                 if (d.p.kind != kind || kind == DeviceKind.Switch && !d.p.closed) continue;
                 if (!ideal.Join(d.a, d.b))
                 {
                     if (kind == DeviceKind.Ammeter) { Fail("Ammeter bypassed"); return; }
+                    if (kind == DeviceKind.Inductor) { Fail("Inductor bypassed or in an ideal loop"); return; }
                     continue;
                 }
                 islands.Join(d.a, d.b);
@@ -343,6 +451,14 @@ namespace Fieldlab
                 if (!ideal.Join(d.a, d.b)) { Fail("Ideal source loop"); return; }
                 islands.Join(d.a, d.b);
                 sources.Add(d);
+            }
+
+            // Insert ideal fuses last. A fuse directly across a source
+            // is omitted from the ideal loop, then trips on its voltage.
+            foreach (var d in branches)
+            {
+                if (d.p.kind!=DeviceKind.Fuse || d.p.tripped || !ideal.Join(d.a,d.b)) continue;
+                islands.Join(d.a,d.b); sources.Add(d);
             }
 
             // Modified nodal analysis. Each island gets one reference
@@ -364,10 +480,19 @@ namespace Fieldlab
             foreach (var d in branches)
             {
                 int i = node[d.a], j = node[d.b], row = d.row;
-                if (d.p.Load)
+                if (d.p.Load || d.p.Junction)
                 {
-                    double g = 1.0 / d.p.value;
+                    var p = d.p;
+                    // Piecewise-linear diodes. The tiny off conductance fixes
+                    // the reference for nodes reachable only through a diode.
+                    double g = p.Load ? 1.0 / p.Resistance :
+                        !p.conducting ? 1e-12 : p.kind == DeviceKind.LED ? .1 : 1;
                     Stamp(i,i,g); Stamp(j,j,g); Stamp(i,j,-g); Stamp(j,i,-g);
+                    if (p.Junction && p.conducting)
+                    {
+                        Stamp(i,size,g*p.Threshold);
+                        Stamp(j,size,-g*p.Threshold);
+                    }
                 }
                 else if (row >= 0)
                 {
@@ -383,14 +508,16 @@ namespace Fieldlab
                 var p = d.p;
                 p.floating = islands.Root(d.a) != islands.Root(d.b);
                 p.voltage = p.floating ? 0 : Clean(Volts(d.a) - Volts(d.b));
-                double amps = d.row >= 0 ? values[d.row] : p.Load ? p.voltage / p.value : 0;
+                double amps = d.row >= 0 ? values[d.row] : p.Load ? p.voltage / p.Resistance :
+                    p.Junction && p.conducting ? Math.Max(0,p.voltage-p.Threshold)/(p.kind==DeviceKind.LED?10:1) : 0;
                 p.current = Clean(p.kind == DeviceKind.Battery ? -amps : amps);
                 p.power = Clean(p.voltage * p.current);
             }
             status = parts.Count == 0 ? "Add a component" :
                 !parts.Exists(p => p.kind == DeviceKind.Battery) ? "Add a battery" :
                 parts.Exists(p => p.kind == DeviceKind.Voltmeter && p.floating) ? "Meter disconnected" :
-                parts.Exists(p => p.current != 0) ? "Current flowing" : "Open circuit";
+                parts.Exists(p => p.current != 0) ? "Current flowing" :
+                parts.Exists(p => p.kind == DeviceKind.Capacitor && p.Energy>0) ? "Capacitor charged" : "Open circuit";
         }
 
         // Solve the small dense augmented system by partial pivoting.
@@ -402,7 +529,7 @@ namespace Fieldlab
                 int k = col;
                 for (int j = col + 1; j < n; ++j)
                     if (Math.Abs(a[j,col]) > Math.Abs(a[k,col])) k = j;
-                if (Math.Abs(a[k,col]) < 1e-12) return null;
+                if (Math.Abs(a[k,col]) < 1e-16) return null;
                 if (k != col)
                     for (int j = col; j <= n; ++j)
                     {

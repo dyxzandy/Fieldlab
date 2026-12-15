@@ -1,12 +1,14 @@
-// Steady-state DC. Leads share a node, meters are ideal and lamps are
+// Steady-state and time-domain modified nodal analysis. Leads share a node, meters are ideal and lamps are
 // modelled at constant resistance. Positive battery current is delivered.
 import {DEG, WORLD_LIMIT} from './catalog.js';
 export const MAX_COMPONENTS=40, MAX_WIRES=240;
+import {buildCircuit} from './circuit-setups.js';
 import {circuits} from './lessons.js';
 export const names=circuits.map(entry=>entry[0]);
 export const title=p=>p.kind+' '+String(p.id).padStart(2,'0');
-const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0};
-const load=p=>['Resistor','Rheostat','Lamp'].includes(p.kind);
+const defaults={Battery:6,Resistor:100,Rheostat:50,Lamp:60,Switch:0,Ammeter:0,Voltmeter:0,
+  Capacitor:1000,Inductor:500,Diode:0,LED:0,Fuse:250,Thermistor:25,LDR:100};
+const load=p=>['Resistor','Rheostat','Lamp','Thermistor','LDR'].includes(p.kind);
 export const standardSize=Object.freeze({scaleX:1,scaleY:1,scaleZ:1});
 function device(id,kind,x=0,z=0,yaw=0){
   return {id,kind,x,z,yaw,...standardSize,value:defaults[kind],closed:false,
@@ -15,6 +17,7 @@ function device(id,kind,x=0,z=0,yaw=0){
 
 export function preset(i){
   const c={lesson:i,parts:[],wires:[],fault:false,status:''};
+  if(i>=5&&i<names.length)buildCircuit(c,i,device);
   if(i>=0&&i<4){
     const pair=i===1||i===3, parallel=i===2, dimmer=i===3;
     const pos=pair ? .012 : .045,base=parallel ? -.205 : -.115;
@@ -187,70 +190,107 @@ class Sets {
   }
 }
 
-function eliminate(matrix){
-  const n=matrix.length;
+// Factor once for a fixed topology, diode state and integration step. New
+// right-hand sides then cost only a forward and backward substitution.
+function factor(matrix){
+  const n=matrix.length, order=Array.from({length:n},(_,i)=>i);
   for(let col=0;col<n;col++){
     let k=col;
     for(let j=col+1;j<n;j++)if(Math.abs(matrix[j][col])>Math.abs(matrix[k][col]))k=j;
-    if(Math.abs(matrix[k][col])<1e-12)return null;
+    if(Math.abs(matrix[k][col])<1e-16)throw Error('Check circuit connections');
     [matrix[k],matrix[col]]=[matrix[col],matrix[k]];
+    [order[k],order[col]]=[order[col],order[k]];
     const row=matrix[col];
     for(let j=col+1;j<n;j++){
-      const factor=matrix[j][col]/row[col];
-      if(factor)for(let x=col+1;x<=n;x++)matrix[j][x]-=factor*row[x];
+      const lower=matrix[j], m=lower[col]/row[col];
+      if(!m)continue;
+      lower[col]=m;
+      for(let x=col+1;x<n;x++)lower[x]-=m*row[x];
     }
   }
   const result=new Float64Array(n);
-  for(let i=n-1;i>=0;i--){
-    let v=matrix[i][n];
-    for(let j=i+1;j<n;j++)v-=result[j]*matrix[i][j];
-    result[i]=v/matrix[i][i];
-    if(!Number.isFinite(result[i]))return null;
-  }
-  return result;
+  return rhs=>{
+    for(let i=0;i<n;i++){
+      let v=rhs[order[i]];
+      const row=matrix[i];
+      for(let j=0;j<i;j++)v-=result[j]*row[j];
+      result[i]=v;
+    }
+    for(let i=n-1;i>=0;i--){
+      let v=result[i];
+      const row=matrix[i];
+      for(let j=i+1;j<n;j++)v-=result[j]*row[j];
+      result[i]=v/row[i];
+      if(!Number.isFinite(result[i]))throw Error('Check circuit connections');
+    }
+    return result;
+  };
 }
 
 const clean=x=>Math.abs(x)<1e-10?0:x;
-export function solve(c){
-  const parts=c.parts,n=parts.length*2, terminals=new Map();
+const isDiode=p=>p.kind==='Diode'||p.kind==='LED';
+const reactive=p=>p.kind==='Capacitor'||p.kind==='Inductor';
+const knee=p=>p.kind==='LED'?2:.7;
+const C=p=>p.value*1e-6,L=p=>p.value*1e-3;
+function resistance(p){
+  if(p.kind==='Thermistor')return 1000*Math.exp(3950*(1/(p.value+273.15)-1/298.15));
+  if(p.kind==='LDR')return 1000*(100/p.value)**.7;
+  return p.value;
+}
+
+function clear(c){
   c.fault=false;c.status='';
-  const fail=message=>{c.fault=true;c.status=message;};
-  for(const p of parts){p.voltage=p.current=p.power=0;p.floating=false;}
+  for(const p of c.parts){
+    p.voltage=p.current=p.power=0;p.floating=false;
+    if(p.kind==='Fuse')p.tripped=false;
+    if(reactive(p))p.charge=p.energy=0;
+    if(load(p))p.resistance=resistance(p);
+  }
+}
+
+// A positive step h replaces storage elements by implicit companion
+// branches. h=0 is a DC operating point, with open C and shorted L.
+function network(c,h){
+  const parts=c.parts,n=parts.length*2, terminals=new Map();
+  const copper=new Sets(n),islands=new Sets(n),ideal=new Sets(n);
   for(let i=0;i<parts.length;i++){
     const p=parts[i];
     if(!Number.isInteger(p.id)||p.id<1||terminals.has(2*p.id)||!Object.hasOwn(defaults,p.kind))
-      return fail('Check components');
-    if((load(p)||p.kind==='Battery')&&(!Number.isFinite(p.value)||p.value<=0))
-      return fail('Check component values');
+      throw Error('Check components');
+    if((load(p)||reactive(p)||p.kind==='Battery'||p.kind==='Fuse')&&
+       (!Number.isFinite(p.value)||(p.kind==='Thermistor'?p.value<0:p.value<=0)))
+      throw Error('Check component values');
     terminals.set(2*p.id,2*i);terminals.set(2*p.id+1,2*i+1);
   }
-  const copper=new Sets(n),islands=new Sets(n),ideal=new Sets(n);
   for(const w of c.wires){
-    if(!terminals.has(w.a)||!terminals.has(w.b))return fail('Check connections');
+    if(!terminals.has(w.a)||!terminals.has(w.b))throw Error('Check connections');
     copper.join(terminals.get(w.a),terminals.get(w.b));
   }
-  const branches=parts.map((p,i)=>({p,a:copper.root(i*2),b:copper.root(i*2+1),row:-1}));
-  for(const {p,a,b} of branches)if(load(p))islands.join(a,b);
-  const sources=[];
-  // Closed switches and ammeters enforce zero voltage. A redundant ideal
-  // switch has no effect. A bypassed meter has no unique current reading.
-  for(const kind of ['Switch','Ammeter'])for(const d of branches){
+  const branches=parts.map((p,i)=>({p,a:copper.root(i*2),b:copper.root(i*2+1),row:-1,g:0,on:false}));
+  const diodes=branches.filter(d=>isDiode(d.p)),sources=[];
+  for(const d of branches){
     const {p,a,b}=d;
-    if(p.kind!==kind||(kind==='Switch'&&!p.closed))continue;
+    if(load(p))d.g=1/p.resistance;
+    if(h&&p.kind==='Inductor')d.g=h/L(p);
+    if(d.g||isDiode(p)||(h&&p.kind==='Capacitor'))islands.join(a,b);
+  }
+  for(const kind of ['Switch','Ammeter','Inductor','Battery','Fuse'])for(const d of branches){
+    const {p,a,b}=d;
+    if(p.kind!==kind||(kind==='Switch'&&!p.closed)||(kind==='Inductor'&&h)||p.tripped)continue;
     if(!ideal.join(a,b)){
-      if(kind==='Ammeter')return fail('Ammeter bypassed');
+      if(kind==='Ammeter')throw Error('Ammeter bypassed');
+      if(kind==='Inductor')throw Error('Inductor bypassed or in an ideal loop');
+      if(kind==='Battery')throw Error(sources.some(s=>s.p.kind==='Battery')?'Ideal source loop':'Short circuit');
+      // A bypassed switch is redundant. A fuse bypassing a supply
+      // trips below if there is any voltage across its open terminals.
       continue;
     }
     islands.join(a,b);sources.push(d);
   }
-  if(branches.some(d=>d.p.kind==='Battery'&&ideal.root(d.a)===ideal.root(d.b)))return fail('Short circuit');
-  for(const d of branches)if(d.p.kind==='Battery'){
-    if(!ideal.join(d.a,d.b))return fail('Ideal source loop');
-    islands.join(d.a,d.b);sources.push(d);
-  }
+  if(h)for(const d of branches)if(d.p.kind==='Capacitor')sources.push(d);
 
-  // Modified nodal analysis. One voltage reference per connected island,
-  // one additional branch current for each independent ideal source.
+  // One reference per conducting island so an unconnected meter cannot
+  // accidentally create a ground path. Source rows carry branch currents.
   const node=new Map(),grounds=new Set();
   let size=0;
   for(const {a,b} of branches)for(const t of [a,b])if(!node.has(t)){
@@ -258,29 +298,170 @@ export function solve(c){
     node.set(t,grounds.has(group)?size++:-1);grounds.add(group);
   }
   for(const d of sources)d.row=size++;
-  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
-  const stamp=(i,j,value)=>{if(i>=0&&j>=0)matrix[i][j]+=value;};
-  for(const {p,a,b,row} of branches){
-    const i=node.get(a),j=node.get(b);
-    if(load(p)){
-      const g=1/p.value;
-      stamp(i,i,g);stamp(j,j,g);stamp(i,j,-g);stamp(j,i,-g);
-    } else if(row>=0){
-      stamp(i,row,1);stamp(row,i,1);stamp(j,row,-1);stamp(row,j,-1);
-      if(p.kind==='Battery')matrix[row][size]=p.value;
+  for(const d of branches){
+    d.i=node.get(d.a);d.j=node.get(d.b);
+    d.p.floating=islands.root(d.a)!==islands.root(d.b);
+  }
+  function compile(){
+    const matrix=Array.from({length:size},()=>new Float64Array(size));
+    const stamp=(i,j,value)=>{if(i>=0&&j>=0)matrix[i][j]+=value};
+    for(const d of branches){
+      const {p,i,j,row}=d;
+      // Reverse resistance of 1 TΩ prevents an otherwise undetermined
+      // node between two reverse-biased junctions.
+      if(isDiode(p))d.g=d.on?(p.kind==='LED'?.1:1):1e-12;
+      if(d.g){
+        stamp(i,i,d.g);stamp(j,j,d.g);stamp(i,j,-d.g);stamp(j,i,-d.g);
+      }else if(row>=0){
+        stamp(i,row,1);stamp(row,i,1);stamp(j,row,-1);stamp(row,j,-1);
+        // Vnext − h/C Inext = Vhistory. Use a branch current here to
+        // avoid losing precision to subtraction at very small steps.
+        if(p.kind==='Capacitor')stamp(row,row,-h/C(p));
+      }
     }
+    return factor(matrix);
   }
-  const values=eliminate(matrix);
-  if(!values)return fail('Check circuit');
-  const volts=t=>values[node.get(t)]??0;
-  for(const {p,a,b,row} of branches){
-    p.floating=islands.root(a)!==islands.root(b);
-    p.voltage=p.floating?0:clean(volts(a)-volts(b));
-    const amps=row>=0?values[row]:load(p)?p.voltage/p.value:0;
-    p.current=clean(p.kind==='Battery'?-amps:amps);
-    p.power=clean(p.voltage*p.current);
-  }
-  c.status=!parts.length?'Add a component':!parts.some(p=>p.kind==='Battery')?'Add a battery':
-    parts.some(p=>p.kind==='Voltmeter'&&p.floating)?'Meter disconnected':
-    parts.some(p=>p.current!==0)?'Current flowing':'Open circuit';
+  const rhs=new Float64Array(size);
+  let evaluate;
+  return ()=>{
+    for(let iteration=0;iteration<48;iteration++){
+      evaluate??=compile();
+      rhs.fill(0);
+      for(const {p,i,j,row,g,on} of branches){
+        if(row>=0)rhs[row]=p.kind==='Battery'?p.value:p.kind==='Capacitor'?p.voltage:0;
+        // Inext = Ihistory + h/L Vnext. A conducting junction has a
+        // constant voltage offset in series with its slope resistance.
+        const bias=h&&p.kind==='Inductor'?p.current:on?-knee(p)*g:0;
+        if(i>=0)rhs[i]-=bias;
+        if(j>=0)rhs[j]+=bias;
+      }
+      const solution=evaluate(rhs);
+      const volts=d=>(solution[d.i]??0)-(solution[d.j]??0);
+      let worst=null,mismatch=1e-10;
+      for(const d of diodes){
+        const err=(volts(d)-knee(d.p))*(d.on?-1:1);
+        if(err<=1e-10)continue;
+        if(iteration<8)d.on=!d.on;
+        if(err>mismatch){worst=d;mismatch=err}
+      }
+      if(worst){
+        if(iteration>=8)worst.on=!worst.on;
+        evaluate=null;continue
+      }
+      let trip=null,overload=1+1e-8;
+      for(const d of branches){
+        const {p,row}=d;
+        if(p.kind!=='Fuse'||p.tripped)continue;
+        const ratio=row<0?(Math.abs(volts(d))>1e-9?Infinity:0):Math.abs(solution[row])*1000/p.value;
+        if(ratio>overload){trip=p;overload=ratio}
+      }
+      if(trip){trip.tripped=true;return false}
+      for(const d of branches){
+        const {p,row,g,on}=d;
+        const v=p.floating?0:volts(d);
+        let amps=row>=0?solution[row]:g*(v-(on?knee(p):0));
+        if(h&&p.kind==='Inductor')amps+=p.current;
+        p.voltage=clean(v);p.current=clean(p.kind==='Battery'?-amps:amps);
+        p.power=clean(p.voltage*p.current);
+      }
+      return true;
+    }
+    throw Error('Check diode connections or add a series resistor');
+  };
 }
+
+function solver(c,h=0){
+  let evaluate=network(c,h);
+  return ()=>{while(!evaluate())evaluate=network(c,h)};
+}
+
+function stored(p){
+  if(p.kind==='Capacitor'){
+    p.charge=C(p)*p.voltage;p.energy=.5*p.charge*p.voltage;
+  }else if(p.kind==='Inductor')p.energy=.5*L(p)*p.current*p.current;
+}
+
+export function solve(c){
+  clear(c);
+  try{solver(c)()}catch(error){
+    clear(c);c.fault=true;c.status=error.message;return
+  }
+  const {parts}=c;
+  parts.forEach(stored);
+  c.status=!parts.length?'Add a component':parts.some(p=>p.tripped)?'Fuse tripped':
+    !parts.some(p=>p.kind==='Battery')?'Add a battery':
+    parts.some(p=>p.kind==='Voltmeter'&&p.floating)?'Meter disconnected':
+    parts.some(p=>p.current!==0)?'Current flowing':
+    parts.some(p=>p.kind==='Capacitor'&&p.energy>0)?'Capacitor charged':'Open circuit';
+}
+
+// The two implicit stages of this L-stable second-order Runge–Kutta
+// method use the same matrix. Small internal steps resolve the knee of
+// an RC/RL curve without forcing the graph to store thousands of points.
+export function transient(c,duration,count,initial='zero'){
+  const samples=[];
+  try{
+    if(!Number.isFinite(duration)||duration<1e-7||duration>1e4||!Number.isInteger(count)||count<2||count>5001)
+      throw Error('Choose a positive time span and 2–5001 samples');
+    const model={parts:c.parts.map(p=>({...p})),wires:c.wires},parts=model.parts;
+    clear(model);
+    if(initial!=='zero'){
+      if(!/^switch:\d+(,\d+)*$/.test(initial))throw Error('Choose a switch in this circuit');
+      const ids=new Set(initial.slice(7).split(',').map(Number));
+      const controls=parts.filter(p=>p.kind==='Switch'&&ids.has(p.id));
+      if(controls.length!==ids.size)throw Error('Choose a switch in this circuit');
+      solve(model);if(model.fault)throw Error(model.status);
+      for(const sw of controls)sw.closed=!sw.closed;
+    }
+    const storage=parts.filter(reactive);
+    const stateKey=p=>p.kind==='Capacitor'?'voltage':'current';
+    const initialState=storage.map(p=>p[stateKey(p)]);
+    // Solve just to the right of the switch event. A vanishingly short
+    // companion step also handles parallel capacitors and series coils.
+    solver(model,1e-11)();
+    for(let i=0;i<storage.length;i++){
+      const p=storage[i],key=stateKey(p);
+      if(Math.abs(p[key]-initialState[i])>1e-3||Math.abs(p.voltage)>1e6||Math.abs(p.current)>1e6){
+        throw Error(p.kind==='Capacitor'?'Add series resistance to limit the capacitor inrush':
+          'Give the inductor a discharge path before opening the switch');
+      }
+      p[key]=initialState[i];
+    }
+    function save(t){
+      samples.push({t,parts:parts.map(p=>{
+        stored(p);
+        return {id:p.id,kind:p.kind,current:p.current,voltage:p.voltage,floating:p.floating,
+          power:clean(p.voltage*p.current),charge:p.charge??0,energy:p.energy??0,tripped:!!p.tripped}
+      })});
+    }
+    save(0);
+    const interval=duration/(count-1);
+    const substeps=clampSteps(Math.ceil(1000/(count-1)));
+    const h=interval/substeps,gamma=1-1/Math.sqrt(2);
+    const start=new Float64Array(storage.length);
+    let previous=0,step;
+    function advance(dt,time){
+      // A long graph can hide a short time constant inside its very first
+      // sample. Refine only near the switching event to avoid false RC/RL
+      // overshoot when the requested sample spacing is much larger than τ.
+      if(dt>1e-8&&time<dt*16){
+        for(let j=0;j<16;j++)advance(dt/16,time+j*dt/16);
+        return;
+      }
+      if(dt!==previous){step=solver(model,dt*gamma);previous=dt}
+      for(let i=0;i<storage.length;i++)start[i]=storage[i][stateKey(storage[i])];
+      step();
+      for(let i=0;i<storage.length;i++){
+        const p=storage[i],key=stateKey(p);
+        p[key]=start[i]+(p[key]-start[i])*(1-gamma)/gamma;
+      }
+      step();
+    }
+    for(let index=1;index<count;index++){
+      for(let j=0;j<substeps;j++)advance(h,((index-1)*substeps+j)*h);
+      save(index===count-1?duration:index*interval);
+    }
+    return {samples};
+  }catch(error){return {samples:[],error:error.message}}
+}
+const clampSteps=n=>Math.min(100,Math.max(1,n));

@@ -191,11 +191,12 @@ namespace Fieldlab
             return b;
         }
 
-        void Slider(float x,float y,string name,string unit,float min,float max,float step,Func<float> get,Action<float> change)
+        void Slider(float x,float y,string name,string unit,float min,float max,float step,Func<float> get,
+                    Action<float> change,bool checkpoint=true,Func<float,string> format=null)
         {
             Label(name,x,y,155,23,15,Ink,true);
             var value=Label("",x+130,y,120,23,15,Blue,true,TextAnchor.MiddleRight);
-            Bind(value,()=>get().ToString(step>=1?"0":step<.01f?"0.000":"0.00")+unit);
+            Bind(value,()=>format!=null ? format(get()) : get().ToString(step>=1?"0":step<.01f?"0.000":"0.00")+unit);
             var track=Area(x-4,y+21,258,36,Color.clear,0,true);
             var rail=Area(4,15,250,6,Line,3,false,track.transform);
             var fill=Area(0,0,250,6,Blue,3,false,rail.transform);
@@ -215,7 +216,7 @@ namespace Fieldlab
             bool started=false;
             slider.navigation=new Navigation{mode=Navigation.Mode.None};
             slider.onValueChanged.AddListener(v=>{
-                if (!started) { lab.Checkpoint(); started=true; }
+                if (!started) { if(checkpoint) lab.Checkpoint(); started=true; }
                 change(Mathf.Round((min+v*step)*1000)/1000);
             });
             // Rebuild readouts after release, without interrupting the dragged slider.
@@ -242,10 +243,14 @@ namespace Fieldlab
                 layer=Node("Lab",0,0,w,h,root);
                 bindings.Clear();
                 lab.dirty=false;
-                if (placing) Placement();
-                else if (lab.circuits) CircuitMain();
-                else Main();
-                if(Modal) Dialog();
+                if(modal=="Magnetism") Magnetism();
+                else
+                {
+                    if (placing) Placement();
+                    else if (lab.circuits) CircuitMain();
+                    else Main();
+                    if(Modal) Dialog();
+                }
                 // Leave bottom controls tappable on the narrowest landscape phones.
                 float nx=(w-478)/2 - (placing || Modal ? 0 : 38);
                 float ny=placing || Modal ? 8 : (ShowingGroup ? 151 : 86);
@@ -279,23 +284,31 @@ namespace Fieldlab
 
         void WorkspaceHeader()
         {
+            bool magnetic=modal=="Magnetism";
             Area(0,0,w,73,White,0,true);
             Icon("brand",16,15,42,42,White);
-            Label("Fieldlab",68,8,106,34,24,Ink,true);
-            Label(lab.circuits?"CIRCUITS":"MECHANICS",69,39,106,22,12,Teal,true);
-            Button(176,14,130,45,lab.circuits?"Mechanics":"Circuits",lab.circuits?"Box":"Component",()=>{
+            Label("Fieldlab",66,8,86,34,20,Ink,true);
+            Label(magnetic?"MAGNETISM":lab.circuits?"CIRCUITS":"MECHANICS",67,39,86,22,12,Teal,true);
+            void SwitchTo(bool circuits)
+            {
+                if(circuits==lab.circuits) { Open(""); return; }
                 modal=""; page=0; fold=false; clearView=false;
                 lab.SwapLab();
-            },Teal,White,15);
+            }
+            bool mechanics=magnetic || lab.circuits;
+            Button(156,14,91,45,mechanics?"Mechanics":"Circuits","",()=>SwitchTo(!mechanics),Teal,White,14);
+            if(magnetic) Button(253,14,96,45,"Circuits","",()=>SwitchTo(true),Teal,White,14);
+            else Button(253,14,96,45,"Magnetism","",()=>Open("Magnetism"),Teal,White,14);
         }
 
         void Main()
         {
             bool editing=lab.Editing;
             bool running=lab.mode==Classroom.Mode.Running;
+            ForceOverlay();
             WorkspaceHeader();
             string title=Experiment.Names[lab.experiment.lesson];
-            Button(315,15,181,43,title,"BookOpen",()=>Open("Experiments"),Bg,Ink,title.Length>20?12:14);
+            Button(356,15,140,43,title,"BookOpen",()=>Open("Experiments"),Bg,Ink,title.Length>14?12:14);
             float start=Mathf.Max(510,w/2-(lab.mode==Classroom.Mode.Paused?145:119));
             Button(start,14,44,45,"","RotateCcw",lab.ResetTrial,Bg,Ink);
             Button(start+52,14,115,45,running?"Pause":editing?"Run":"Resume",running?"Pause":"Play",lab.Toggle,Blue,White,16);
@@ -386,6 +399,10 @@ namespace Fieldlab
                 if(ShowingGroup) SelectionBar();
             }
             Button(cursor,h-65,124,44,"Diagram",lab.circuits?"Component":"Axis3D",()=>Open("Diagram"),Ink,White,14);
+            if(!lab.circuits)
+                Button(cursor+132,h-65,110,44,"Forces","ArrowUpRight",()=>{
+                    showApplied=!showApplied;lab.dirty=true;
+                },showApplied?ForceBg:White,showApplied?ForceInk:Sub,14);
         }
 
         bool ShowingGroup => (lab.circuits || lab.Editing) && (lab.Additive || lab.GroupCount>1);
@@ -458,17 +475,7 @@ namespace Fieldlab
                         j==1?sample.distance.ToString("0.00")+" m":sample.energy.ToString("0.00")+" J";
                 });
             }
-            if (height>=245)
-            {
-                Label("Speed (m/s)",x+18,y+174,145,23,13,Blue,true);
-                Label("Time (s)",x+173,y+174,94,23,13,Sub,false,TextAnchor.MiddleRight);
-                Bind(Label("",x+15,y+198,44,15,11,Sub),()=>Mathf.Max(.1f,lab.bench.Peak(tracked)*1.08f).ToString("0.00"));
-                Label("0",x+17,y+height-37,29,18,11,Sub);
-                Bind(Label("",x+185,y+height-24,81,17,11,Sub,false,TextAnchor.MiddleRight),()=>Mathf.Max(1,lab.bench.time).ToString("0.00"));
-                var graph=Node("Speed over time",x+53,y+205,214,height-232).gameObject.AddComponent<SpeedPlot>();
-                graph.raycastTarget=false;
-                graph.Bind(lab.bench,tracked);
-            }
+            LivePlot(tracked,x,y,height);
         }
         void EnvironmentSliders(float x,float y)
         {
@@ -490,6 +497,7 @@ namespace Fieldlab
             Button(-w,-h,w*3,h*3,"","",()=>Open(""),new Color(.04f,.10f,.17f,.44f),White);
             if(modal=="Import design" || modal=="Export design") { TransferDialog(); return; }
             if(modal=="Diagram") { DiagramDialog(); return; }
+            if(modal=="Graph") { GraphDialog(); return; }
             if (lab.circuits && modal!="Camera") { CircuitDialog(); return; }
             if (LargeDialog()) return;
             float x=(w-524)/2,y=(h-462)/2;
@@ -537,7 +545,7 @@ namespace Fieldlab
                 string[] hints={
                     "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Shift+click selects multiple items. Use Multi-select on touchscreens. Drag a selected item to move the group.",
-                    "Drop a mass on a cart. Set force in Motion. Select a body and choose Diagram to inspect its forces.",
+                    "Set force in Motion. Toggle Forces to see the applied arrows. Tap the live graph to set its axes.",
                     "Move pieces by dragging. Alt+drag lifts a piece. Use Pose to set exact rotations and move along each axis.",
                     "Use the save menu to import or export a design. Choose Circuits to build a DC circuit."
                 };

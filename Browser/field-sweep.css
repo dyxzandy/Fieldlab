@@ -1,0 +1,61 @@
+/* Share circuit sweep scales and grid lines, with room for a longer position scan. */
+dialog.fieldSweep #contents{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:12px}
+.fieldAxes,#fieldScanValues{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fieldAxes label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:13px;font-weight:590}
+.fieldAxes span{position:relative;min-width:0}
+.fieldAxes select{
+  cursor:pointer;appearance:none;width:100%;height:38px;padding:0 30px 0 10px;
+  border:1px solid #c9d1da;border-radius:5px;color:var(--ink);background:white;
+  font-size:14px;font-weight:500;text-overflow:ellipsis
+}
+.fieldAxes select:hover{border-color:#8998aa}
+.fieldAxes svg{position:absolute;pointer-events:none;right:9px;top:11px;width:16px;height:16px}
+#fieldScanValues{border-block:1px solid var(--line);padding:12px 0}
+#fieldScanValues>div{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+#fieldScanValues>div+div{padding-left:16px;border-left:1px solid var(--line)}
+#fieldScanValues span{font-size:14px;font-weight:550}
+#fieldScanValues strong{font-size:18px;letter-spacing:-.02em;font-weight:640;white-space:nowrap}
+#fieldScanOutput{color:var(--blue)}
+#fieldScanGraph{position:absolute;inset:14px 26px 56px 64px;cursor:crosshair;touch-action:pan-y;user-select:none}
+#fieldScanGraph .zero{border-color:#a7b8ca}
+#fieldScanGraph svg{position:absolute;inset:0;width:100%;height:100%;color:var(--blue);overflow:visible}
+#fieldScanGraph i{
+  position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);
+  border:2px solid white;border-radius:50%;background:#008274;box-shadow:0 0 0 4px #0082741c;pointer-events:none
+}
+.fieldSweep .sweepAxis{inset:auto 26px 2px 64px;font-size:13px}
+.fieldScanCursor,.fieldScanActions{display:flex;align-items:center;gap:16px}
+.fieldScanCursor button,.fieldScanActions button{gap:7px;font-size:14px}
+.fieldScanCursor svg,.fieldScanActions svg{width:16px;height:16px}
+#fieldScanPoint{height:34px;margin:0;min-width:0}
+.fieldScanActions{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:740px){
+  #fieldScanValues>div{flex-direction:column;align-items:flex-start}
+  .fieldAxes,#fieldScanValues{gap:10px}
+  #fieldScanValues>div+div{padding-left:10px}
+  #fieldScanValues strong{font-size:16px}
+  dialog.fieldSweep #contents{gap:10px}
+}
+@media(max-width:620px){
+  .fieldAxes{grid-template-columns:minmax(0,1fr);gap:8px}
+  .fieldAxes label{grid-template-columns:48px minmax(0,1fr);align-items:center}
+  #fieldScanValues{grid-template-columns:1fr;gap:6px;padding:10px 0}
+  #fieldScanValues>div{flex-direction:row;align-items:center;gap:4px}
+  #fieldScanValues>div+div{padding:0;border:none}
+  #fieldScanValues span{font-size:13px}
+  #fieldScanGraph{inset:14px 18px 54px 57px}
+  .fieldSweep .sweepAxis{inset-inline:12px}
+  .fieldScanActions{padding-top:10px;gap:10px}
+  .fieldScanActions p{font-size:12px;line-height:1.4}
+  .fieldScanActions button{padding-inline:9px;font-size:13px}
+}
+@media(max-width:390px){
+  .fieldScanActions svg{display:none}
+  #fieldScanValues strong{font-size:14px}
+  .fieldAxes select{padding-left:7px;font-size:13px}
+}
+#dcDetail{font-size:13px;color:#146e72;font-weight:620;margin:-3px 0 11px}
+#scanError{color:#ad2929;font-size:14px;padding-block:15px}
+.timeAxes input{width:100%;border:1px solid #c9d1da;border-radius:5px;font:500 14px Inter,sans-serif;height:38px;color:var(--ink);padding-inline:10px}
+@media(min-width:730px){.fieldAxes.timeAxes{grid-template-columns:1.25fr 1fr 1fr .7fr;gap:10px}}
+@media(max-width:580px){.fieldAxes.timeAxes label{grid-template-columns:93px minmax(0,1fr)}}

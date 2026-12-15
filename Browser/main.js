@@ -1,4 +1,8 @@
 import {enableInstall} from './install.js';
+import {sampleBody,sampleColumns,derivedColumns,sampleCsv} from './measurements.js';
+import {teachingLab} from './investigations-ui.js';
+import {magnetLab} from './magnet-ui.js';
+import {encodeField} from './field-design.js';
 import {createPlots} from './plots.js';
 import {openLibrary} from './library.js';
 import {openActivity} from './activities.js';
@@ -30,6 +34,7 @@ const title=p=>name(p.kind)+' '+String(p.id).padStart(2,'0');
 const fmt=n=>(+n).toFixed(2);
 const defaults=()=>environment();
 let lesson=mechanicsOrder[0], settings=environment(lesson), parts=preset(lesson), selected=1, sensor=1, mode='design', history=[], future=[], stored=null;
+let special='',bench;
 let view, timer, last=0, carry=0, rate=1, frame=0, samples=[], peaks={}, records=[], runId=0;
 let tab=0, sub=0, grid=false, ended=false;
 const get=id=>parts.find(p=>p.id===id), edit=()=>mode==='design', running=()=>mode==='run';
@@ -56,8 +61,9 @@ function undo(forward=false){
   if(!edit()||!from.length)return;
   to.push(snapshot());restore(from.pop());view?.ensureVisible([...selection])
 }
-$('#undo').onclick=()=>electrical?dc.undo():undo();$('#redo').onclick=()=>electrical?dc.undo(true):undo(true);
+$('#undo').onclick=()=>special?bench.undo():electrical?dc.undo():undo();$('#redo').onclick=()=>special?bench.undo(true):electrical?dc.undo(true):undo(true);
 function notify(s){
+  if(special)return bench.notify(s);
   clearTimeout(timer);$('#toast').textContent=s;$('#toast').hidden=false;
   timer=setTimeout(()=>$('#toast').hidden=true,3100)
 }
@@ -191,6 +197,10 @@ function guide(p,items,isDevice=false){
   const tag=(axis,n,on)=>'<span class="'+(on?'aligned':'')+'">'+axis+' '+n.toFixed(3)+' m</span>';
   box.innerHTML=tag('X',p.x,ax)+(isDevice?'':tag('Y',p.y,false))+tag('Z',p.z,az)
 }
+$('#forceVisible').onclick=e=>{
+  const button=e.currentTarget,show=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',show);view?.setForceVisible(show)
+};
 $('#guides').onclick=()=>{
   guides=!guides;guide();
   $('#guides').setAttribute('aria-pressed',guides);
@@ -199,7 +209,7 @@ $('#guides').onclick=()=>{
 try{
   view=new View($('#world'),{
     editable:()=>electrical||edit(),
-    toggle:()=>{if(!electrical)toggle()},
+    toggle:()=>{if(!electrical&&!special)toggle()},
     camera({zoom,x,z,mode,scale}){
       const bar=$('#scaleBar');
       bar.hidden=!scale;
@@ -667,8 +677,8 @@ function measure(){
   let row={t:clock(),data:{}};
   for(const p of parts){
     if(!live(p))continue;
-    const v=p.velocity, d=p.distance;
-    row.data[p.id]=[v,d,.5*(p.mass+p.payload)*v*v,p.cx,p.cy,p.cz,p.vx,p.vy,p.vz,p.wx,p.wy,p.wz];
+    const v=p.velocity;
+    row.data[p.id]=sampleBody(p,row.t,samples.at(-1));
     peaks[p.id]=Math.max(v,peaks[p.id]||0)
   }
   samples.push(row)
@@ -702,7 +712,8 @@ function readings(root,labels,...values){
 }
 let plotBodies=[], instruments=[];
 function refreshPlotBodies(){
-  plotBodies=bodies().map(b=>({id:b.id,label:title(b),mass:b.mass+b.payload}));
+  plotBodies=bodies().map(b=>({id:b.id,label:title(b),mass:b.mass+b.payload,
+    gravity:settings.gravity*b.gravityScale,gravityX:settings.gravityX*b.gravityScale,gravityZ:settings.gravityZ*b.gravityScale}));
   instruments=parts.filter(t=>t.kind==='Gate')
 }
 function updateData(){
@@ -803,6 +814,7 @@ function chooseExperiment(electric,current,load){
   list.scrollTop=0;
 }
 $('#experiments').onclick=()=>{
+  if(special)return bench.presets();
   if(electrical)return dc.lessons();
   chooseExperiment(false,lesson,i=>{
     if(!edit())reset();undoPoint();view?.setMode('select');
@@ -818,7 +830,7 @@ function picker(track){
 }
 $('#track').onclick=()=>picker(true);
 $('#setup').onclick=()=>openLibrary({icon,pic,dialog,close,notify,currentDesign,readFileText,fileControls,
-  electric:electrical,title:$('#experiments span').textContent});
+  electric:special||electrical,title:$('#experiments span').textContent});
 $('#record').onclick=()=>{
   const p=tracked();if(!p||edit())return;
   records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0)]);
@@ -829,12 +841,13 @@ function download(rows,filename){
   const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 $('#csv').onclick=()=>{
-  const rows=[['trial','time_s','id','kind','mass_kg','speed_m_per_s','distance_m','kinetic_energy_J','x_m','y_m','z_m','vx_m_s','vy_m_s','vz_m_s','wx_rad_s','wy_rad_s','wz_rad_s']];
+  const rows=[['trial','time_s','id','kind','mass_kg',...sampleColumns,...derivedColumns]];
   const measured=bodies();
-  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,fmt(p.mass+p.payload),...s.data[p.id].map(n=>n.toFixed(5))]);
+  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,p.mass+p.payload,...sampleCsv(s.data[p.id],p.mass+p.payload)]);
   download(rows,'Fieldlab-trial-'+runId+'.csv')
 };
 $('#book').onclick=()=>{
+  if(special)return bench.notebook();
   if(electrical)return dc.notebook();
   dialog('Lab notebook',records.length?'<p>Readings from this session, newest first.</p><table><thead><tr><th>Trial</th><th>Object</th><th>kg</th><th>s</th><th>m</th><th>Peak m/s</th></tr></thead><tbody>'+records.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table><button class="primary" id="notes">'+icon('FileDown')+'Download readings</button>':'<p>Run an experiment and choose <b>Record</b> in Live data to compare readings across trials. The notebook lasts for this session.</p>');
   if($('#notes'))$('#notes').onclick=()=>download([['trial','object','mass_kg','seconds','distance_m','peak_m_per_s'],...records],'Fieldlab-notebook.csv')
@@ -843,9 +856,9 @@ $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build.</b> Try a starter experiment or choose Blank table. Scroll the left shelf to browse all 27 tools or open the library to search. Click a piece or pick it in the layers list. Drop a mass on a block or cart to load it.</p>'+
   '<p><b>Resize.</b> Select a piece and drag a blue corner to resize it. For height or exact dimensions, open Properties → Size or press S. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
-  '<p><b>Motion.</b> Set speed, force and spin on three axes. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
+  '<p><b>Motion.</b> Set speed, force and spin on three axes. Amber arrows show applied force in newtons. Toggle them in Grid and snapping. A dot points toward you and a cross points away. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
-  '<p><b>Measure.</b> Use the ruler (M) to check distances. Tap two points or drag. Teal dots follow equipment centers. Front and side views show vertical distances. Space runs or pauses. Step forward 1/60 s when paused. Expand the chart to compare bodies or pin a trace. Change the graph quantity to inspect position, velocity, or energy. Export CSV before resetting with R.</p>'+
+  '<p><b>Measure.</b> Use the ruler (M) to check distances. Tap two points or drag. Teal dots follow equipment centers. Front and side views show vertical distances. Space runs or pauses. Step forward 1/60 s when paused. Choose Customize in Live data to set both axes, overlay another reading, compare bodies or pin a trial. Net force is loaded mass times the change in velocity over each 1/60 s interval. The first interval starts at zero time and ends at the first acceleration reading. Export CSV before resetting with R.</p>'+
   '<p><b>Navigate.</b> Drag empty space to pan. Right-drag to orbit. Use F to frame your selection and 0 to fit all. Shift-click to select multiple pieces or hold Shift and drag a box around them. Move or delete the group as one edit. Scroll or pinch to zoom. Ctrl or Cmd + Z undoes edits, and Shift + Ctrl or Cmd + Z redoes them.</p>'+
   '<p><b>Augmented reality.</b> The web app uses a virtual canvas. In a native Unity mobile build, allow camera access, scan a level surface and tap Place lab. To return to AR while editing, tap AR next to View.</p>'+
   '<p>The browser uses Cannon for 3D motion. Unity uses PhysX. Results may differ between engines.</p>');
@@ -856,6 +869,7 @@ document.addEventListener('keydown',e=>{
     return
   }
   if($('dialog').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+  if(special)return bench.key(e);
   if(e.target.closest('#tools')&&['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.code)){
     const shelf=$('#tools');
     e.preventDefault();
@@ -904,9 +918,25 @@ document.addEventListener('keydown',e=>{
 });
 const hints=$('#directions').innerHTML;
 dc=circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
+const guided=teachingLab({$,icon,dialog,close,download});
+const magnets=magnetLab({$,icon,dialog,close,download,circuit:()=>dc.design()});
 function workspace(toDc){
   clearTimeout(timer);$('#toast').hidden=true;
   pause();guide();panel();preDrag=null;view?.setMode('select');
+  if(special)bench.leave();
+  special=typeof toDc==='string'?toDc:'';
+  document.body.classList.toggle('labMode',!!special);
+  $('main').hidden=!!special;$('#maglab').hidden=special!=='magnetism';$('#teaching').hidden=special!=='labs';
+  $('#magnetism').setAttribute('aria-pressed',special==='magnetism');
+  $('#moreLabs').setAttribute('aria-pressed',special==='labs');
+  if(special){
+    bench=special==='labs'?guided:magnets;
+    if(electrical)dc.leave();
+    document.body.classList.remove('dc');
+    $('#mechanics').setAttribute('aria-pressed',false);
+    $('#circuits').setAttribute('aria-pressed',false);
+    bench.enter();return
+  }
   electrical=toDc;additive=false;$('#multi').setAttribute('aria-pressed','false');$('#multi').classList.remove('alt');
   $('#diagram').title=toDc?'Circuit diagram':'Free-body diagram';
   $('#diagram').innerHTML=icon(toDc?'CircuitBoard':'Axis3D')+'<span>'+(toDc?'Diagram':'Free-body')+'</span>';
@@ -920,13 +950,17 @@ function workspace(toDc){
   if(toDc){dc.enter();view?.home()}
   else {dc.leave();render();view?.home()}
 }
-$('#mechanics').onclick=()=>{if(electrical)workspace(false)};
-$('#circuits').onclick=()=>{if(!electrical)workspace(true)};
-$('#inquiry').onclick=$('#activities').onclick=()=>openActivity({
+$('#mechanics').onclick=()=>{if(special||electrical)workspace(false)};
+$('#circuits').onclick=()=>{if(special||!electrical)workspace(true)};
+$('#magnetism').onclick=()=>{if(special!=='magnetism')workspace('magnetism')};
+$('#moreLabs').onclick=()=>{if(special!=='labs')workspace('labs');else guided.presets()};
+$('#inquiry').onclick=$('#activities').onclick=()=>special?bench.help():openActivity({
   electric:electrical,id:electrical?dc.design().lesson:lesson,icon,pic,dialog,close,
   guide:()=>$('#help').click(),choose:()=>$('#experiments').click()
 });
-workspace(location.hash!=='#mechanics');
+const existingHelp=$('#help').onclick;
+$('#help').onclick=()=>special?bench.help():existingHelp();
+workspace(location.hash==='#labs'?'labs':location.hash==='#magnetism'?'magnetism':location.hash!=='#mechanics');
 
 // Design files can travel independently of the browser's local library.
 function saveText(content,type,filename){
@@ -935,12 +969,14 @@ function saveText(content,type,filename){
   setTimeout(()=>URL.revokeObjectURL(url),5000)
 }
 function currentDesign(){
+  if(special==='labs')return JSON.stringify({format:'Fieldlab',version:1,workspace:'labs',investigation:bench.design()},null,2);
+  if(special)return encodeField(bench.design());
   return encodeDesign(electrical?dc.design():edit()?snapshot():stored,electrical)
 }
 function fileControls(){
   const root=$('#contents');
   root.insertAdjacentHTML('beforeend','<section class="exchange"><div class="row"><button id="exportDesign" class="alt">'+icon('FileDown')+'Export JSON</button><button id="importDesign" class="alt">'+icon('FolderOpen')+'Import JSON / SVG</button></div><button class="small" id="useText">'+icon('ClipboardList')+'Copy or paste design</button><div id="jsonText" hidden><textarea spellcheck="false" aria-label="Design JSON"></textarea><div class="row"><button id="copyText" class="soft">Copy</button><button id="pasteText" class="primary">Open pasted design</button></div></div><p id="fileError" role="alert"></p></section>');
-  $('#exportDesign').onclick=()=>saveText(currentDesign(),'application/json','Fieldlab-'+(electrical?'circuits':'mechanics')+'.json');
+  $('#exportDesign').onclick=()=>saveText(currentDesign(),'application/json','Fieldlab-'+(special||(electrical?'circuits':'mechanics'))+'.json');
   $('#importDesign').onclick=()=>$('#openDesign').click();
   $('#useText').onclick=()=>{
     const textarea=$('#jsonText textarea');
@@ -962,8 +998,9 @@ function readFileText(text){
     return
   }
   close();panel();
-  view?.setMode('select');if(electrical!==target.electric)workspace(target.electric);
-  if(electrical)dc.load(target.data);
+  view?.setMode('select');if((special||electrical)!==target.electric)workspace(target.electric);
+  if(special)bench.load(target.data);
+  else if(electrical)dc.load(target.data);
   else{if(!edit())reset();undoPoint();restore(target.data);view?.home()}
   notify('Design imported. Undo to restore the previous setup.')
 }
@@ -976,6 +1013,7 @@ $('#openDesign').onchange=async e=>{
 };
 
 $('#diagram').onclick=()=>{
+  if(special)return bench.graph();
   const options=parts.filter(p=>moving(p)&&!p.mount);
   let body=options.find(p=>p.id===get(selected)?.mount||p.id===selected)||tracked()||options[0];
   if(!electrical&&!body)return notify('Add a moving body to draw its free-body diagram.');

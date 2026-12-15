@@ -20,7 +20,8 @@ test('Each menu contains only the ordered labs, with separate empty workspaces',
     'Torque balance','Rolling motion','Spring oscillations','Simple pendulum'
   ]);
   assert.deepEqual(circuitsOrder.map(i=>circuits[i][0]),[
-    'Ohm’s law','Electric power','Series circuits','Parallel circuits'
+    'Ohm’s law','Electric power','Series circuits','Parallel circuits',
+    'RC charging','RL circuit','LED circuit','Temperature sensor','Light sensor','Fuse protection'
   ]);
   assert.equal(preset(4).length,0);
   assert.equal(circuit(4).parts.length,0);

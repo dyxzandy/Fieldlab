@@ -499,6 +499,14 @@ namespace Fieldlab
                     case 'O': return "103041463717060110";
                     case 'N': return "00074047";
                     case 'F': return "000747 0434";
+                    case 'C': return "461706011040";
+                    case 'H': return "0007 0444 4740";
+                    case 'L': return "070040";
+                    case 'E': return "47070040 0434";
+                    case 'D': return "00072746301000";
+                    case 'µ': return "0005 0312324245 4240";
+                    case 'l': return "07171020";
+                    case 'x': return "0540 0045";
                     case '-': return "0343";
                     case '.': return "1011";
                     case '°': return "1506172615";

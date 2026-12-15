@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="led-soft" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<linearGradient id="led-metal" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#667e91"/><stop offset="0.143" stop-color="#b2ced9"/><stop offset="0.286" stop-color="#f8ffff"/><stop offset="0.429" stop-color="#cedce4"/><stop offset="0.571" stop-color="#99aaba"/><stop offset="0.714" stop-color="#688095"/><stop offset="0.857" stop-color="#465a6e"/><stop offset="1.0" stop-color="#97b2bf"/></linearGradient>
+<linearGradient id="led-red" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#94122f"/><stop offset="0.25" stop-color="#e8243b"/><stop offset="0.5" stop-color="#ff5133"/><stop offset="0.75" stop-color="#cf1036"/><stop offset="1.0" stop-color="#770b27"/></linearGradient>
+<radialGradient id="led-ruby" cx=".3" cy=".25" r=".8"><stop offset="0.0" stop-color="#ffb294"/><stop offset="0.25" stop-color="#ff5239"/><stop offset="0.5" stop-color="#e90d30"/><stop offset="0.75" stop-color="#b4092c"/><stop offset="1.0" stop-color="#740c2c"/></radialGradient>
+</defs>
+<ellipse cx="49" cy="58" rx="24" ry="5" fill="#253e50" opacity=".24" filter="url(#led-soft)"/>
+<g transform="rotate(-16 50 35)">
+<path d="M42 25V60M56 25V65" stroke="#4f6374" stroke-width="4.6"/>
+<path d="M42 25V59M56 25V64" stroke="#becfd6" stroke-width="3"/>
+<path d="M41.4 25V59M55.4 25V64" stroke="#fff" stroke-width="1"/>
+<path d="M32 38V24A17 17 0 0 1 66 24V38Z" fill="url(#led-ruby)" stroke="#920d29"/>
+<ellipse cx="49" cy="37" rx="19" ry="5" fill="#ff7462"/>
+<path d="M30 37q19 8 38 0v5q-19 10 -38 0Z" fill="url(#led-red)" stroke="#8f1832"/>
+<path d="M37 26Q37 13 47 12" fill="none" stroke="#fff" opacity=".76" stroke-width="3.5"/>
+<path d="M60 23V32" stroke="#ffaf91" opacity=".65" stroke-width="1.4"/>
+</g>
+</svg>

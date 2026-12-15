@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.6.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.7.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
 </p>
 
-**Fieldlab** is a virtual physics lab for the browser and Unity. Build an experiment on a 3D canvas, change one variable, and measure the result. Start with **12 mechanics setups** and **4 DC circuits**, or build your own from a blank workspace.
+**Fieldlab** is a virtual physics lab for the browser and Unity. Build an experiment on a 3D canvas, change one variable, and measure the result. Choose from **12 mechanics setups**, **10 circuits** and **4 magnetic field maps**, or start with a blank workspace. The browser also includes **18 guided experiments** with adjustable equipment.
 
 | [Mechanics](docs/Manual.md#make-a-mechanics-design) | [DC circuits](docs/Manual.md#build-a-circuit) |
 | :--- | :--- |
@@ -20,7 +20,7 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.6.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.7.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
 1. In **Ohm’s law**, select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
@@ -29,6 +29,13 @@
 **Unity** · In Unity Hub, add the extracted folder containing `Assets` and `ProjectSettings`. Use **Unity 2022.3.62f1** to open [Classroom.unity](Assets/Scenes/Classroom.unity) and press **Play**. The first import needs an internet connection. For tabletop placement on supported Android and iOS devices, follow the [mobile AR setup](docs/Manual.md#put-the-classroom-in-your-room).
 
 **Camera AR** starts in a native mobile build. Allow camera access, scan a level surface and tap **Place lab**. From the virtual canvas, tap **AR** next to **View** while editing. The browser and installed web app use the virtual canvas only.
+
+## Explore the labs
+
+- **[Mechanics](docs/Manual.md#read-applied-forces)** · Open **Newton’s second law**. The amber arrows show equal pushes on two carts. Run the experiment and compare their accelerations under **Live data → Customize**. Choose from 36 measurements for your graph.
+- **[Circuits](docs/Manual.md#graph-a-circuit-over-time)** · Choose **RC charging → Time graph** in the browser. Inspect the capacitor voltage at one second, then switch to **Discharge through resistor**. What happens to the curves if you double the capacitance?
+- **[Magnetism](docs/Manual.md#map-magnetic-fields)** · Choose **Straight wire** and move the compass around it. Reverse the current and watch the needle. In the browser, **Use ammeter** copies a reading from your circuit.
+- **[More labs](docs/Manual.md#more-labs-in-the-browser)** · Search the browser lab for a pulley, lens, ripple tank or gas syringe. Change a setting, record a reading and choose **Graph** to plot one measurement against one input.
 
 ## Resize equipment
 
@@ -39,7 +46,7 @@ Select a piece and drag a blue corner to resize it. Drag the body to move it. Op
 | [Compare motion](docs/Manual.md#record-and-compare) | [Sweep a circuit setting](docs/Manual.md#sweep-a-circuit-setting-in-the-browser) |
 | :--- | :--- |
 | [![Speed against time for two carts driven by the same force](docs/images/comparison.png)](docs/images/comparison.png) | [![Current through a 100 Ω resistor as the supply varies from 1 to 12 V](docs/images/sweep.png)](docs/images/sweep.png) |
-| Choose **Newton’s second law** and press **Run → Compare**. Select the second cart and compare the slopes. Pin a trial to compare it with your next run. | Open **Ohm’s law → Sweep**. Select a point to inspect the current. **Apply** changes the circuit to that setting. **CSV** exports the whole series. |
+| Choose **Newton’s second law** and press **Run**, then open **Live data → Customize**. Select the second cart under **Compare with** and compare the slopes. Pin a trial to compare it with your next run. | Open **Ohm’s law → Sweep**. Select a point to inspect the current. **Apply** changes the circuit to that setting. **CSV** exports the whole series. |
 
 Press **/** to search the equipment shelf or **M** to measure a distance. Click the question above the canvas for a short guide to the experiment. **Designs** stores named setups in this browser. Use **Export JSON** to move one to another device.
 
@@ -51,7 +58,7 @@ Each Fieldlab SVG contains an editable copy of the starting setup. In the browse
 | :--- | :--- |
 | [![Weight, normal force, and friction on a 0.50 kg cart](examples/ramp.svg)](examples/ramp.svg) | [![Ohm’s law schematic showing current and voltage readings](examples/ohms-law.svg)](examples/ohms-law.svg) |
 
-Use **JSON** to transfer designs between Unity and the browser. Export **CSV** for motion traces or meter readings. The [classroom guide](Classroom-guide.md) includes all 16 investigations and a table for recording trials.
+Use **JSON** to transfer mechanics and circuit designs between Unity and the browser. Magnetism and More labs support JSON in the browser only. Export **CSV** for motion traces or meter readings. The [classroom guide](Classroom-guide.md) includes all 44 investigations and a table for recording trials.
 
 ## Explore the project
 
@@ -60,6 +67,6 @@ Use **JSON** to transfer designs between Unity and the browser. Export **CSV** f
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.6)** · The browser build passed 123 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.7)** · The browser build passed 189 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

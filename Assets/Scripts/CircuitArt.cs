@@ -62,7 +62,9 @@ namespace Fieldlab
                 case DeviceKind.Ammeter: return d.current;
                 case DeviceKind.Voltmeter: return d.voltage;
                 case DeviceKind.Switch: return d.closed ? 1 : 0;
+                case DeviceKind.LED:
                 case DeviceKind.Lamp: return d.power;
+                case DeviceKind.Fuse: return d.tripped ? -d.value : d.value;
                 default: return d.value;
             }
         }
@@ -479,11 +481,13 @@ namespace Fieldlab
                 case DeviceKind.Voltmeter:
                     bool amps = p.kind == DeviceKind.Ammeter;
                     double value = amps ? p.current : p.voltage;
+                    bool milli = Math.Abs(value)>0 && Math.Abs(value)<.01;
+                    if (milli) value*=1000;
                     if (Math.Abs(value) < (amps ? .0005 : .005)) value = 0;
                     string digits = fault || p.floating || double.IsNaN(value) || double.IsInfinity(value) ?
                         "--" : value.ToString(amps ? "0.000" : "0.00",CultureInfo.InvariantCulture);
                     var lit = amps ? Lit : Sunlit;
-                    b.Label(amps ? "A" : "V",V(0,.0505f,.026f),X,Z,.024f,lit);
+                    b.Label((milli ? "m" : "")+(amps ? "A" : "V"),V(0,.0505f,.026f),X,Z,.024f,lit);
                     b.Label(digits,V(0,.0505f,-.012f),X,Z,Mathf.Min(.028f,.130f/digits.Length),lit);
                     break;
                 case DeviceKind.Battery:
@@ -512,6 +516,18 @@ namespace Fieldlab
                     readout = p.closed ? "ON" : "OFF";
                     if (!p.closed) ink = new Finish(0xFF9785,.2f,0,110);
                     break;
+                case DeviceKind.Capacitor:
+                case DeviceKind.Inductor:
+                case DeviceKind.Diode:
+                case DeviceKind.LED:
+                case DeviceKind.Fuse:
+                case DeviceKind.Thermistor:
+                case DeviceKind.LDR:
+                    LabComponent(b,p);
+                    readout = p.tripped ? "OFF" : p.kind == DeviceKind.Diode ? "0.7 V" :
+                        p.kind == DeviceKind.LED ? "LED" : p.ShortValue;
+                    if(p.tripped) ink = new Finish(0xFF9785,.2f,0,110);
+                    break;
                 case DeviceKind.Lamp:
                     float power = fault || p.floating || double.IsNaN(p.power) ? 0 : Mathf.Max(0,(float)p.power);
                     Lamp(b,power);
@@ -522,6 +538,77 @@ namespace Fieldlab
             if (readout.Length > 0) b.Label(readout,V(0,.0249f,-.047f),X,Z,
                 Mathf.Min(.019f,.144f/readout.Length),ink);
             b.Bake(root,"Display and controls");
+        }
+
+        static void LabComponent(Builder b, Device p)
+        {
+            var at=V(0,.046f,.012f);
+            foreach(int s in Sides)
+                b.Taper(V(.095f*s,.036f,0),at+.018f*s*X,.003f,.003f,Nickel,12);
+            switch (p.kind)
+            {
+                case DeviceKind.Capacitor:
+                    b.Disk(at+.006f*Y,.031f,.056f,0x244F9B,.003f,32);
+                    b.Disk(at+.035f*Y,.028f,.004f,Steel,.001f,32);
+                    foreach(int s in Sides)
+                        b.Line(at+V(-.015f,.0373f,s*.015f),at+V(.015f,.0373f,-s*.015f),.002f,Y,Slate);
+                    break;
+                case DeviceKind.Inductor:
+                    b.Taper(at-.058f*X,at+.058f*X,.013f,.013f,Slate,20);
+                    foreach(int s in Sides) b.Dot(at+.058f*s*X,s*X,.013f,Steel,20);
+                    // A continuous copper winding around the ferrite core.
+                    Vector3 Wire(float f)
+                    {
+                        float t=16*Mathf.PI*f;
+                        return at+V((f-.5f)*.088f,.017f*Mathf.Cos(t),.017f*Mathf.Sin(t));
+                    }
+                    for(int j=0;j<128;++j) b.Taper(Wire(j/128f),Wire((j+1)/128f),.0036f,.0036f,Copper,8);
+                    break;
+                case DeviceKind.Diode:
+                    b.Taper(at-.041f*X,at+.041f*X,.016f,.016f,Rubber,20);
+                    foreach(int s in Sides) b.Dot(at+.041f*s*X,s*X,.016f,Navy,20);
+                    b.Taper(at+.021f*X,at+.032f*X,.0165f,.0165f,White,20);
+                    break;
+                case DeviceKind.LED:
+                    float level=Mathf.Sqrt(Mathf.Clamp01((float)p.current/.015f));
+                    var red=new Finish(level>0?0xFF332A:0x8E2131,.6f,0,(byte)(level*232));
+                    b.Disk(at-.009f*Y,.029f,.009f,Dark,.002f);
+                    b.Disk(at+.002f*Y,.024f,.021f,red,.002f);
+                    for(int j=0;j<8;j++)
+                    {
+                        float a=Mathf.PI*j/16,z=Mathf.PI*(j+1)/16;
+                        b.Taper(at+(.012f+.024f*Mathf.Sin(a))*Y,at+(.012f+.024f*Mathf.Sin(z))*Y,
+                            .024f*Mathf.Cos(a),j==7?.001f:.024f*Mathf.Cos(z),red,24);
+                    }
+                    break;
+                case DeviceKind.Fuse:
+                    foreach(int s in Sides)
+                    {
+                        b.Taper(at+.033f*s*X,at+.054f*s*X,.018f,.018f,Steel,20);
+                        b.Dot(at+.054f*s*X,s*X,.018f,Nickel,20);
+                        b.Taper(at+.033f*s*X,at+(p.tripped?.010f:0)*s*X,.003f,.003f,p.tripped?Red:Copper,12);
+                    }
+                    foreach(int s in Sides) b.Bar(at+V(-.034f,0,s*.014f),at+V(.034f,0,s*.014f),.004f,0x7CC6D9);
+                    break;
+                case DeviceKind.Thermistor:
+                    var temperature=new Finish(Color.Lerp(new Color32(31,112,210,255),
+                        new Color32(232,83,44,255),p.value/100),.44f);
+                    b.Disk(at,.031f,.013f,temperature,.003f,32);
+                    b.Line(at+V(-.012f,.007f,.012f),at+V(.013f,.007f,.012f),.004f,Y,White);
+                    b.Line(at+V(0,.007f,.012f),at+V(0,.007f,-.013f),.004f,Y,White);
+                    break;
+                case DeviceKind.LDR:
+                    b.Disk(at,.033f,.012f,Navy,.002f,32);
+                    b.Disk(at+.007f*Y,.030f,.004f,0xF7C875,.0008f,32);
+                    for(int j=0;j<5;j++)
+                    {
+                        float dx=(j-2)*.008f;
+                        b.Line(at+V(dx,.0094f,-.017f),at+V(dx,.0094f,.017f),.004f,Y,0x9D4138);
+                        float z=j%2==0?.017f:-.017f;
+                        if(j<4)b.Line(at+V(dx-.002f,.0094f,z),at+V(dx+.010f,.0094f,z),.004f,Y,0x9D4138);
+                    }
+                    break;
+            }
         }
 
         static void Cell(Builder b,float x1,float x2,float radius,Finish paint)

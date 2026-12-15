@@ -13,11 +13,11 @@ npm test
 npm run build
 ```
 
-Open the rebuilt `Fieldlab.html` in the project root. Run one mechanics trial and one circuit, then try importing an [example SVG](examples). Make browser changes in [Browser](Browser) and include the rebuilt HTML and [PWA](PWA) directory with changes to the app. Serve the PWA directory from localhost or HTTPS to test installation. Confirm **Ready offline**, disconnect, reopen the lab and run a trial before reconnecting.
+Open the rebuilt `Fieldlab.html` in the project root. Run a mechanics trial and a circuit, then try importing an [example SVG](examples). For a field map or guided experiment, check the measurements against a known case and verify the exported graph data. Make browser changes in [Browser](Browser) and include the rebuilt HTML and [PWA](PWA) directory with changes to the app. Serve the PWA directory from localhost or HTTPS to test installation. Confirm **Ready offline**, disconnect, reopen the lab and run a trial before reconnecting.
 
 ## Unity
 
-Open the project in Unity 2022.3.62f1 and load [Classroom.unity](Assets/Scenes/Classroom.unity). Run **Fieldlab → Test experiment layouts** and **Fieldlab → Test DC circuits**. For motion changes, enter Play mode and run **Fieldlab → Test motion in Play mode** before starting a trial. Follow the [AR checks](docs/Manual.md#place-and-check-the-lab) for changes to tracking or placement.
+Open the project in Unity 2022.3.62f1 and load [Classroom.unity](Assets/Scenes/Classroom.unity). Run **Fieldlab → Test experiment layouts**, **Fieldlab → Test DC circuits** and **Fieldlab → Test magnetism**. For motion changes, enter Play mode and run **Fieldlab → Test motion in Play mode** before starting a trial. Follow the [AR checks](docs/Manual.md#place-and-check-the-lab) for changes to tracking or placement.
 
 ## Changes that cross both apps
 

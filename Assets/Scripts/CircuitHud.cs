@@ -11,7 +11,9 @@ namespace Fieldlab
     {
         static readonly DeviceKind[] Instruments={
             DeviceKind.Battery,DeviceKind.Switch,DeviceKind.Resistor,DeviceKind.Rheostat,
-            DeviceKind.Ammeter,DeviceKind.Voltmeter,DeviceKind.Lamp
+            DeviceKind.Ammeter,DeviceKind.Voltmeter,DeviceKind.Lamp,
+            DeviceKind.Capacitor,DeviceKind.Inductor,DeviceKind.Diode,DeviceKind.LED,
+            DeviceKind.Fuse,DeviceKind.Thermistor,DeviceKind.LDR
         };
         static readonly Color RedPost=C(0xc93440), BlackPost=C(0x25354a), Mint=C(0xe4f6f2), Blush=C(0xffeaec);
         bool circuitSize;
@@ -20,7 +22,8 @@ namespace Fieldlab
         {
             if(double.IsInfinity(value) || double.IsNaN(value)) return "—";
             if(Math.Abs(value)<1e-10) value=0;
-            if(value!=0 && Math.Abs(value)<.001) { value*=1000; unit="m"+unit; }
+            if(value!=0 && Math.Abs(value)<1e-5) { value*=1e6; unit="µ"+unit; }
+            else if(value!=0 && Math.Abs(value)<.01) { value*=1000; unit="m"+unit; }
             return value.ToString(unit=="A"?"0.000":"0.00#",CultureInfo.InvariantCulture)+" "+unit;
         }
 
@@ -48,7 +51,7 @@ namespace Fieldlab
             WorkspaceHeader();
             var c=lab.circuit;
             int lesson=Mathf.Clamp(c.lesson,0,Circuit.Names.Length-1);
-            Button(315,15,181,43,Circuit.Names[lesson],"BookOpen",()=>Open("Circuit experiments"),Bg,Ink,15);
+            Button(356,15,140,43,Circuit.Names[lesson],"BookOpen",()=>Open("Circuit experiments"),Bg,Ink,Circuit.Names[lesson].Length>14?12:14);
 
             // A pending lead remains visible and cancellable even with the
             // inspector folded or when the user is choosing a device from a list.
@@ -139,7 +142,10 @@ namespace Fieldlab
             }
 
             Panel(x,432,286,h-449);
-            Label("Live DC",x+17,442,136,39,19,Ink,true);
+            if(lab.circuit.lesson==5 || lab.circuit.lesson==6)
+                Button(x+17,443,120,37,"Trace","ChartSpline",()=>Open("Circuit trace"),Pale,Blue,14)
+                    .interactable=!lab.circuit.fault;
+            else Label("Live DC",x+17,442,136,39,19,Ink,true);
             Button(x+144,443,125,37,"Readings","Gauge",()=>Open("Readings"),Pale,Blue,14);
             Area(x+16,490,254,1,Line);
             if(d==null)
@@ -159,6 +165,12 @@ namespace Fieldlab
             var note=Label("",x+18,609,250,46,13,Sub);
             Bind(note,()=>lab.circuit.fault?FaultHint(lab.circuit.status):
                 d.floating?"The terminals have no shared voltage reference.":
+                d.kind==DeviceKind.Capacitor?"Steady DC  ·  "+Quantity(d.Charge,"C")+"  ·  "+Quantity(d.Energy,"J"):
+                d.kind==DeviceKind.Inductor?"Steady DC  ·  "+Quantity(d.Energy,"J")+" stored":
+                d.kind==DeviceKind.Thermistor || d.kind==DeviceKind.LDR ?
+                    "Resistance   "+Quantity(d.Resistance,"Ω"):
+                d.kind==DeviceKind.Fuse ? d.tripped ? "Tripped. Reduce current or increase the rating to reset." :
+                    "Intact. The fuse opens above its current rating.":
                 d.kind==DeviceKind.Battery?"Positive current leaves the red terminal of a supplying battery.":
                 "Positive current enters the red terminal.");
         }
@@ -199,23 +211,28 @@ namespace Fieldlab
                 Label(amps?"Connect in series so current flows through the meter.":
                     "Connect in parallel across the two points you want to compare.",x,y+47,250,50,15,Sub);
             }
+            else if (d.Junction)
+            {
+                Bind(Label("",x,y,250,36,19,Teal,true),()=>lab.circuit.fault?"Check wiring":
+                    d.current>0?"Conducting":"Off");
+                Label((d.kind==DeviceKind.LED?"2 V LED":"0.7 V diode")+
+                    ". Red is the anode. Connect a resistor in series.",x,y+38,250,55,15,Sub);
+            }
             else
             {
-                bool source=d.kind==DeviceKind.Battery;
-                float max=source?12:d.kind==DeviceKind.Rheostat?500:1000;
-                float inc=source?.1f:1f;
+                float min=d.Minimum,max=d.Maximum,inc=d.kind==DeviceKind.Battery?.1f:1f;
                 void Set(float v)
                 {
-                    d.value=Mathf.Clamp(v,1,max);
+                    d.value=Mathf.Clamp(v,min,max);
                     lab.RefreshCircuit();
                 }
-                Slider(x,y,source?"Source voltage":"Resistance",source?" V":" ohm",1,max,inc,()=>d.value,Set);
+                Slider(x,y,d.Setting," "+d.Unit,min,max,inc,()=>d.value,Set);
                 void Change(float delta)
                 {
                     lab.Checkpoint(); Set(Mathf.Round((d.value+delta)*10)*.1f); lab.dirty=true;
                 }
-                Button(x,y+60,58,36,"","Minus",()=>Change(-inc),Bg,Ink).interactable=d.value>1;
-                Label(source?"0.1 V steps":"1 ohm steps",x+60,y+60,130,36,14,Sub,false,TextAnchor.MiddleCenter);
+                Button(x,y+60,58,36,"","Minus",()=>Change(-inc),Bg,Ink).interactable=d.value>min;
+                Label((inc<1?"0.1 ":"1 ")+d.Unit+" steps",x+60,y+60,130,36,14,Sub,false,TextAnchor.MiddleCenter);
                 Button(x+192,y+60,58,36,"","Plus",()=>Change(inc),Bg,Ink).interactable=d.value<max;
             }
         }
@@ -223,6 +240,7 @@ namespace Fieldlab
         void CircuitDialog()
         {
             if(modal=="Readings" || modal=="Wires" || modal=="New wire") { CircuitList(); return; }
+            if(modal=="Circuit trace") { CircuitTraceDialog(); return; }
             if(modal=="Circuit experiments") { ExperimentPicker(true); return; }
             float x=(w-560)/2,y=(h-510)/2;
             Panel(x,y,560,510);
@@ -244,7 +262,7 @@ namespace Fieldlab
                     "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Turn off Multi-select to wire on the table. Tap two terminals or drag between them. Tap a wire to remove it.",
                     "Connect an ammeter in series and a voltmeter in parallel. Tap the switch to open or close it.",
-                    "Select Size to stretch a component without changing its readings. Choose Diagram to see the schematic.",
+                    "At steady DC, capacitors block current and inductors have zero voltage. Try Trace in RC and RL experiments.",
                     "Use the save menu to import or export circuit designs. Choose Export for a CSV of the readings."
                 };
                 for(int i=0;i<tips.Length;i++)

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {alignTraces, makeTrace, pinTrial, plotBounds, plotRows, timeTicks} from './plots.js';
+import {alignTraces, makeTrace, nearestSample, pinTrial, plotBounds, plotRows, timeTicks} from './plots.js';
 import {preset, tick} from './model.js';
 import {environment} from './lessons.js';
 
@@ -66,5 +66,81 @@ test('Two-body momentum includes the cart load in a simulated Newton’s law tri
   for(const [t,a,b] of alignTraces(traces)){
     assert(Math.abs(a-.8*t)<.005);
     assert(Math.abs(b-.8*t)<.005);
+  }
+});
+
+const loaded={id:3,label:'Cart 03',mass:2,gravity:4,gravityX:3,gravityZ:12};
+const forceRun=()=>({runId:3,lesson:'Force and mass',samples:[
+  {t:0,data:{3:[1,0,1,0,1,0,1,0,0,0,0,0,null,null,null,0,-2,0]}},
+  {t:1,data:{3:[5,2,25,-1,2,3,-3,4,0,2,3,-6,-4,4,0,3,0,-4]}}
+]});
+
+test('Graph quantities retain the signs of world vectors, mass, gravity and applied power',()=>{
+  const state=forceRun(),body={...loaded},saved=pinTrial(state,body);
+  body.mass=1; body.gravity=1;
+  state.samples[1].data[3][15]=8;
+  const value=metric=>makeTrace(saved,saved.body,metric).points[1].value;
+  for(const [metric,expected] of Object.entries({
+    ax:-4,ay:4,az:0,acceleration:Math.hypot(-4,4),
+    fx:-8,fy:8,fz:0,netForce:Math.hypot(-8,8),
+    appliedFx:3,appliedFy:0,appliedFz:-4,appliedForce:5,
+    weight:26,potential:-50,power:-9,momentum:10,spin:7,
+    jx:-8,jy:8,jz:0,impulse:Math.hypot(-8,8)
+  }))assert.equal(value(metric),expected,metric);
+});
+
+test('Interval quantities leave the initial sample empty. Zero applied force and impulse are valid measurements',()=>{
+  const state=forceRun();
+  for(const metric of ['acceleration','ax','ay','az','netForce','fx','fy','fz']){
+    const trace=makeTrace(state,loaded,metric);
+    assert.equal(trace.points[0].value,null,metric);
+    assert.equal(trace.min,trace.points[1].value);
+    assert.equal(trace.max,trace.points[1].value);
+    assert.equal(plotRows([trace])[1][1],'');
+  }
+  for(const metric of ['appliedFx','impulse','jx','jy','jz','power']){
+    assert.equal(makeTrace(state,loaded,metric).points[0].value,0,metric);
+  }
+  state.samples[0].data={};
+  for(const metric of ['impulse','jx','jy','jz']){
+    assert.equal(makeTrace(state,loaded,metric).points[1].value,null);
+  }
+});
+
+test('Custom axes export time, a shared horizontal coordinate and both quantities with units',()=>{
+  const state=forceRun();
+  const [x,a,f]=['y','ax','fx'].map(metric=>makeTrace(state,loaded,metric));
+  assert.deepEqual(plotRows([a,f],[x,x]),[
+    ['time_s','trial_3_cart_03_y_m','trial_3_cart_03_ax_m_s2','trial_3_cart_03_fx_n'],
+    [0,1,'',''],[1,2,-4,-8]
+  ]);
+  assert.deepEqual(plotRows([f],[a]),[
+    ['time_s','trial_3_cart_03_ax_m_s2','trial_3_cart_03_fx_n'],[0,'',''],[1,-4,-8]
+  ]);
+});
+
+test('Two trials keep separate X coordinates and do not extrapolate at unmatched times',()=>{
+  const a=run();
+  const b={runId:2,samples:[sample(0,2),sample(1,-3),sample(1.5,6)]};
+  const data=plotRows([a,b].map(s=>makeTrace(s,ball,'speed')),[a,b].map(s=>makeTrace(s,ball,'vx')));
+  assert.deepEqual(data.slice(1),[[0,1,2,1,2],[1,-2,-3,2,3],[1.5,'',6,'',6]]);
+});
+
+test('Scrubbing a loop resolves the nearest point on either axis rather than assuming monotone X',()=>{
+  const area={time:false,x:v=>100+v*20,ys:[v=>80-v*10,v=>40-v*2]};
+  const rows=[[0,null,null,3,-2],[1,4,7,3,-2],[2,8,9,0,3],[3,-3,-5,3,0]];
+  assert.equal(nearestSample(rows,area,159,42),1);
+  assert.equal(nearestSample(rows,area,159,109),3);
+  assert.equal(nearestSample(rows,area,162,22),2);
+  assert.equal(nearestSample(rows.slice(0,1),area,160,80),-1);
+  assert.equal(nearestSample(rows,{...area,time:true},130,110),2);
+  assert.equal(nearestSample(rows,{...area,time:true},90,110),0);
+});
+
+test('Include zero shows the origin for either axis without concealing a nonzero flat force',()=>{
+  for(const [min,max] of [[-100,-99],[.6,.61],[8,8],[-9.81,-9.81]]){
+    const a=plotBounds([{min,max,points:[{t:1}]}],4,true);
+    assert(a.lo<=0&&a.hi>=0&&a.lo<=min&&a.hi>=max);
+    if(min===max)assert(a.hi-a.lo>=Math.abs(min));
   }
 });

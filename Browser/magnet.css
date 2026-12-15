@@ -1,0 +1,140 @@
+.dc #forceVisible,.labMode #diagram,.labMode #right,.labMode #shortcuts{display:none}
+@media(min-width:761px) and (max-width:1220px){
+  header #labs{position:static;transform:none;order:2;margin-inline:auto}
+  header nav{order:3;margin-left:0}
+  header #labs button{padding-inline:9px;gap:6px}
+  header #labs{gap:1px}
+}
+@media(min-width:761px) and (max-width:1050px){
+  header #labs button{padding-inline:7px;gap:4px}
+  header #labs svg{display:none}
+  header .brand{font-size:0;gap:0}
+}
+@media(max-width:760px) and (min-height:581px){
+  header #labs{width:min(390px,calc(100% - 88px));min-width:0;justify-content:center}
+  header #labs button{padding-inline:6px;gap:5px;flex:1}
+}
+@media(max-width:435px){
+  header #labs button{padding-inline:4px}
+  header #labs button svg{display:none}
+}
+@media(max-width:760px) and (max-height:580px){
+  header #labs{position:static;transform:none;order:2;margin-inline:auto;min-width:0}
+  header #labs button{flex:auto}
+  header nav{order:3;margin:0}
+  header #experiments span{max-width:14vw}
+}
+@media(max-width:620px) and (max-height:580px){
+  header .edits,header .brand,header #experiments span{display:none}
+  header #experiments svg:first-child{display:block}
+  header #experiments{padding-inline:0;margin:0}
+  header #labs button{font-size:11px;padding-inline:3px}
+}
+#maglab{position:relative;display:grid;grid-template-columns:var(--tool) minmax(0,1fr) var(--side);height:calc(100% - var(--top));background:white}
+#maglab h2{font-size:14px;font-weight:650;gap:9px;min-height:var(--rail);margin:0}
+#maglab h2 svg{color:var(--muted);width:17px}
+#maglab h3,.mgCoordsHead{font-size:12px;color:var(--muted);font-weight:590;margin:19px 0 9px}
+#maglab p{color:var(--muted);line-height:1.5;font-size:13px;font-weight:450;margin:14px 0 0}
+#maglab aside{background:white;min-width:0;overflow:auto;overscroll-behavior:contain}
+#mgShelf{border-right:1px solid var(--line);padding:0 12px 16px}
+#mgShelf h2,#mgInspector h2{border-bottom:1px solid var(--line);padding:0 16px}
+#mgShelf h2{margin-inline:-12px}
+#mgShelf h3,#mgShelf p{padding-inline:5px}
+#mgShelf p{font-size:12px}
+.mgKit{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:12px 0;border-bottom:1px solid var(--line)}
+.mgKit button{flex-direction:column;font-size:12px;font-weight:530;min-width:0;padding:8px 0;gap:6px}
+.barArt,.wireArt{height:37px;width:56px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.barArt{transform:rotate(-16deg);filter:drop-shadow(0 3px 2px #1c324332)}
+.barArt b{display:grid;place-items:center;height:18px;width:26px;border-radius:3px 0 0 3px;color:white;font:700 11px Inter,sans-serif;
+background:linear-gradient(#6b9cf6,#316fcf 20%,#2961b9 86%,#1a468f 87%)}
+.barArt b+b{background:linear-gradient(#ff8374,#ec5341 20%,#d8403b 86%,#a62c28 87%);border-radius:0 3px 3px 0}
+.wireArt:before{content:'';display:block;width:29px;height:29px;box-shadow:0 3px 3px #182d4545;border:1px solid #96521a;border-radius:50%;background:radial-gradient(circle,#734515 25%,#fff8df 26% 52%,#cf8445 54%,#fec469 72%)}
+#mgSources button{width:100%;justify-content:flex-start;padding:0 8px;font-size:13px;font-weight:540;margin-bottom:4px}
+#mgSources button[aria-pressed=true],#mgToolbar button[aria-pressed=true]{background:#e8effd;color:#1d4db9}
+#mgSources button svg,#mgToolbar button svg{width:16px;height:16px}
+#mgBench{display:flex;flex-direction:column;min-height:0;min-width:0}
+#mgToolbar,#mgStatus,#mgTabs{display:flex;align-items:center;gap:4px;flex:none}
+#mgToolbar{height:var(--rail);padding-inline:12px;border-bottom:1px solid var(--line)}
+#mgToolbar button{padding-inline:8px;min-width:29px;height:31px;min-height:30px;gap:6px;font-size:13px;font-weight:550;color:#425467}
+#mgToolbar span{flex:1}
+#mgTitle{flex:none;justify-content:start;display:grid;grid-template-columns:auto 1fr;gap:4px 8px;text-align:left;white-space:normal;padding:14px 20px 11px;border-radius:0;background:#f9fbfd}
+#mgTitle strong{font-size:19px;font-weight:660;letter-spacing:-.035em}
+#mgTitle span{grid-row:2;grid-column:1/3;color:#4f6170;font-size:13px;font-weight:475;line-height:1.4}
+#mgTitle svg{width:15px;height:15px;color:var(--muted)}
+#mgTitle:hover span{color:var(--blue)}
+#mgStage{flex:1;position:relative;min-height:0;isolation:isolate;overflow:hidden}
+#mgCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#mgScale{position:absolute;bottom:14px;left:16px;font-size:12px;line-height:22px;background:#f9fbfdd9;color:#435569;text-align:center;pointer-events:none}
+#mgScale:after{content:'';display:block;height:5px;border:1px solid;border-top:none}
+#mgToast{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#182533;color:white;border-radius:5px;padding:10px 14px;font-size:13px;pointer-events:none;text-align:center;width:max-content;max-width:95%}
+#mgStatus{border-top:1px solid var(--line);gap:8px;padding:10px 16px}
+#mgStatus button{font-size:14px;gap:7px}
+#mgStatus svg{width:17px;height:17px}
+#mgReading{margin-right:auto;padding:0 3px;color:#126e73}
+#mgReading strong{font-weight:650;font-size:16px}
+#mgReading span{padding-left:12px;border-left:1px solid var(--line);font-weight:500;color:#516176}
+#mgTabs{display:none}
+#mgInspector{border-left:1px solid var(--line)}
+#mgInspector section{padding:0 var(--pad) var(--pad)}
+#mgInspector h2{margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}
+#mgProperties{border-bottom:1px solid var(--line)}
+#mgInspector button{font-size:13px;min-height:33px;font-weight:560}
+#mgInspector button svg{width:16px}
+#mgReverse,#mgCSV,.mgCurrent{width:100%}
+#mgCSV{margin-top:12px}
+#mgSense,#mgInspector .mgCurrent{margin:4px 0 9px}
+#mgInspector .mgCurrent{color:var(--blue);background:#eef3fe}
+.mgProduct,.mgControl label,.mgControl label span,.mgMetric,.mgCoords,.mgCoords label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mgProduct{justify-content:start;margin:10px 0 14px;font-size:15px}
+.mgProduct b{font-weight:620}
+#mgDelete{margin-left:auto;color:#ae4040;min-width:30px;padding:0 6px}
+.mgControl{margin-bottom:11px}
+.mgControl label,.mgMetric{font-weight:480;font-size:14px}
+.mgControl label span,.mgCoords label{border:1px solid #d6dce4;border-radius:4px;background:white;padding:2px 7px;gap:4px;color:#526476;font-size:12px;height:28px}
+#mgInspector input[type=number]{font:540 13px Inter,sans-serif;color:var(--ink);outline:none;appearance:textfield;-moz-appearance:textfield;width:61px;background:none;border:none;min-width:0;padding:2px 0;text-align:right}
+#mgInspector input[type=number]::-webkit-inner-spin-button{appearance:none}
+.mgControl span:focus-within,.mgCoords label:focus-within{outline:2px solid #6898eb}
+.mgCoords label{flex:1;min-width:0}
+#mgInspector .mgCoords input{flex:1;width:0}
+.mgCoordsHead{margin-top:14px}
+#mgProbe .mgMetric{margin-top:11px}
+.mgMetric b{font-weight:570}
+.mgMetric strong{font-weight:650;color:#146f75;font-size:17px}
+@media(min-width:901px) and (max-width:1080px){
+  #mgToolbar{padding-inline:6px;gap:3px}
+  #mgToolbar button{padding-inline:6px}
+  #mgStatus{padding-inline:10px}
+  #mgReading span{display:none}
+}
+@media(max-width:900px){
+  #maglab{display:flex;flex-direction:column;--rail:44px}
+  #mgBench{flex:1}
+  #mgTabs{display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  #mgTabs button{flex:1;font-size:12px;flex-direction:column;gap:3px;height:48px}
+  #mgTabs button[aria-pressed=true]{color:var(--blue);background:var(--accent)}
+  #maglab aside{display:none;position:absolute;bottom:calc(57px + env(safe-area-inset-bottom));right:0;width:min(325px,100%);max-height:55%;z-index:1;border:1px solid var(--line);box-shadow:0 -2px 14px #17273814}
+  #maglab[data-sheet=equipment] #mgShelf,#maglab:is([data-sheet=properties],[data-sheet=probe]) #mgInspector{display:block}
+  #maglab[data-sheet=properties] #mgProbe,#maglab[data-sheet=probe] #mgProperties{display:none}
+  #mgShelf{left:0}
+  #mgStatus{padding:7px 10px}
+  #mgStatus button{font-size:13px;padding:0 8px}
+  #mgReading strong{font-size:14px}
+  #mgTitle{padding:10px 14px}
+  #mgTitle strong{font-size:17px}
+}
+@media(max-width:475px){
+  #mgToolbar{padding-inline:5px;gap:2px}
+  #mgToolbar button{font-size:12px;padding-inline:7px}
+  #mgToolbar [data-show] svg,#mgReading span{display:none}
+  #mgStatus{gap:4px;padding:6px}
+  #mgStatus button{font-size:12px;gap:4px;padding-inline:6px}
+  #mgStatus #mgReading{padding:0 3px}
+  #mgStatus #mgReading strong{font-size:13px}
+}
+@media(max-height:580px){
+  #maglab{--rail:36px}
+  #mgTitle{display:none}
+  #mgStatus{padding-block:3px}
+  #mgTabs button{height:30px;min-height:28px;flex-direction:row}
+  #maglab aside{bottom:39px;max-height:calc(100% - 40px)}
+}

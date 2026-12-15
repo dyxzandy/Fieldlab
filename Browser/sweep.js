@@ -5,7 +5,10 @@ export const ranges={
   Battery:['Supply voltage','V',12,.1],
   Resistor:['Resistance','Ω',1000,1],
   Rheostat:['Resistance','Ω',500,1],
-  Lamp:['Lamp resistance','Ω',1000,1]
+  Lamp:['Lamp resistance','Ω',1000,1],
+  Capacitor:['Capacitance','µF',10000,1],Inductor:['Inductance','mH',10000,1],
+  Thermistor:['Temperature','°C',100,1,0],LDR:['Illuminance','lx',10000,1],
+  Fuse:['Current rating','mA',2000,1,10]
 };
 
 const metrics={current:['Current','A'],voltage:['Voltage','V'],power:['Power','W']};
@@ -19,7 +22,7 @@ export function sweepRange(p){
   if(p.kind==='Battery')return {from:1,to:12,steps:12};
   const end=ranges[p.kind][2],center=Math.round(p.value);
   const half=Math.max(5,Math.round(center/10)*5);
-  const from=Math.max(1,center-half),to=Math.min(end,center+half);
+  const from=Math.max(ranges[p.kind][4]??1,center-half),to=Math.min(end,center+half);
   return {from,to,steps:Math.min(11,to-from+1)}
 }
 
@@ -28,7 +31,8 @@ export function initialSweep(c,selected){
   const battery=first('Battery');
   if(!battery)return {error:'Add a battery to your circuit to explore voltage, current and power.'};
   const lamp=first('Lamp');
-  const input=(c.lesson===3&&lamp&&first('Rheostat'))||battery;
+  const probe=byId(c,selected);
+  const input=(['Thermistor','LDR','Fuse'].includes(probe?.kind)&&probe)||(c.lesson===3&&lamp&&first('Rheostat'))||battery;
   const output=(input!==battery&&lamp)||byId(c,selected)||first('Resistor')||first('Ammeter')||lamp||battery;
   const metric=c.lesson===1&&output.kind==='Resistor'?'voltage':probeMetric(output);
   return {input:input.id,output:output.id,metric,...sweepRange(input)}
@@ -41,9 +45,9 @@ export function sampleCircuit(c,{input,output,metric,from,to,steps}){
   const source=byId(model,input),probe=byId(model,output);
   if(!source||!ranges[source.kind]||!probe||!Object.hasOwn(metrics,metric))
     return {error:'Choose the setting and the component to measure.'};
-  const [,unit,max,step]=ranges[source.kind],scale=1/step;
-  if(![from,to].every(x=>x>=1&&x<=max&&Number.isInteger(x*scale)))
-    return {error:'Enter values from 1 to '+max+' '+unit+' in steps of '+step+' '+unit+'.'};
+  const [,unit,max,step,min=1]=ranges[source.kind],scale=1/step;
+  if(![from,to].every(x=>x>=min&&x<=max&&Number.isInteger(x*scale)))
+    return {error:'Enter values from '+min+' to '+max+' '+unit+' in steps of '+step+' '+unit+'.'};
   if(from>=to)return {error:'Choose an end value greater than the start value.'};
   const span=Math.round((to-from)*scale),limit=Math.min(pointLimit,span+1);
   if(!Number.isInteger(steps)||steps<2||steps>limit)
@@ -62,7 +66,7 @@ export function sampleCircuit(c,{input,output,metric,from,to,steps}){
 }
 
 export function sweepCSV({points,unit,source,probe,metric}){
-  return [['varied_component',unit==='V'?'voltage_V':'resistance_ohm','measured_component',metric+'_'+metrics[metric][1]],
+  return [['varied_component',({V:'voltage_V','Ω':'resistance_ohm','°C':'temperature_degC',lx:'illuminance_lx',mA:'rating_mA',mH:'inductance_mH','µF':'capacitance_uF'})[unit],'measured_component',metric+'_'+metrics[metric][1]],
     ...points.map(({x,y})=>[source,x,probe,+y.toPrecision(12)])]
 }
 
@@ -222,8 +226,8 @@ export function openSweep(c,selected,{$,dialog,icon,download,apply}){
 
   function setRange(){
     const source=byId(c,+input.value),defaults=sweepRange(source);
-    const [,unit,max,step]=ranges[source.kind];
-    for(const n of [from,to]){n.min=1;n.max=max;n.step=step}
+    const [,unit,max,step,min=1]=ranges[source.kind];
+    for(const n of [from,to]){n.min=min;n.max=max;n.step=step}
     $('#sweepFromLabel').textContent='Start ('+unit+')';
     $('#sweepToLabel').textContent='End ('+unit+')';
     from.value=defaults.from;to.value=defaults.to;steps.value=defaults.steps;

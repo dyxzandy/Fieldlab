@@ -15,6 +15,8 @@
   <div id="labs" role="group" aria-label="Workspace">
     <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
     <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
+    <button id="magnetism" aria-pressed="false"><i data-icon="Magnet"></i>Magnetism</button>
+    <button id="moreLabs" aria-pressed="false"><i data-icon="LayoutGrid"></i>More labs</button>
   </div>
   <button id="experiments" class="ghost" title="Choose an experiment"><i data-icon="FlaskConical"></i><b>Experiments</b><span>Free fall</span><i data-icon="ChevronDown"></i></button>
   <div class="edits"><button class="ghost" id="undo" title="Undo (Ctrl Z)"><i data-icon="Undo2"></i></button><button class="ghost" id="redo" title="Redo (Ctrl Shift Z)"><i data-icon="Redo2"></i></button></div>
@@ -55,6 +57,7 @@
         <button data-paper="1" aria-pressed="false"><i data-icon="GripVertical"></i>Dots</button>
         <button data-paper="2" aria-pressed="false"><i data-icon="Square"></i>Plain</button>
       </div>
+      <button class="pref" id="forceVisible" aria-pressed="true"><i data-icon="MoveUpRight"></i>Applied forces<span></span></button>
       <button class="pref" id="guides" aria-pressed="true" title="Alignment guides (G)"><i data-icon="Crosshair"></i>Alignment guides<span></span></button>
       <button class="pref" id="grid" aria-pressed="false" title="Snap to grid (B)" data-step="0.01"><i data-icon="Magnet"></i>Snap to grid<span></span></button>
       <label>Snap distance<select id="gridStep"><option value="0.01">1 cm</option><option value="0.05">5 cm</option><option value="0.1">10 cm</option></select></label>
@@ -106,6 +109,8 @@
   </section>
   <div id="tabs"><button data-tab="tools"><i data-icon="Plus"></i>Equipment</button><button data-tab="inspect"><i data-icon="SlidersHorizontal"></i>Properties</button><button data-tab="sensor"><i data-icon="ChartSpline"></i>Data</button></div>
 </main>
+<section id="teaching" hidden aria-label="More physics labs"></section>
+<section id="maglab" hidden aria-label="Magnetism lab"></section>
 <input type="file" id="openDesign" accept=".json,.svg,application/json,image/svg+xml" hidden>
 <dialog aria-labelledby="dialogtitle"><div class="row"><h2 id="dialogtitle"></h2><button id="blankDesign" class="alt"></button><button id="close" class="soft" title="Close"><i data-icon="X"></i></button></div><div id="contents"></div></dialog>
 <script>JSHERE</script>

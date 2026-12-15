@@ -11,7 +11,7 @@ function buildPwa(html,dir){
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
-    '<meta name="description" content="Run 16 virtual physics experiments, design your own setups, and compare motion and DC circuits in Fieldlab.">',
+    '<meta name="description" content="Build experiments in mechanics, circuits and magnetism. Measure motion, map magnetic fields and customize graphs in Fieldlab.">',
     '<link rel="manifest" href="./manifest.webmanifest">',
     '<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">'
   ].join('\n');

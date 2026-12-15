@@ -1,0 +1,115 @@
+/* Four benches share the app bar. Keep navigation clear of the editing tools. */
+@media(min-width:761px){
+  header #labs{order:2;position:static;transform:none;margin-inline:auto;gap:3px}
+  header nav{order:3;margin-left:0}
+  header #labs button{padding-inline:clamp(6px,.9vw,16px)}
+}
+@media(min-width:761px) and (max-width:1150px){
+  header #labs button{padding-inline:6px;gap:4px}
+  header #labs button svg{display:none}
+  header .brand{gap:0;font-size:0}
+  header .edits button{min-width:26px;padding-inline:4px}
+  header #diagram span{display:none}
+}
+@media(min-width:581px) and (max-width:900px){
+  header #labs button{padding-inline:5px;font-size:12px}
+  header #experiments span{max-width:102px}
+}
+@media(max-width:760px) and (min-height:581px){
+  header #labs{width:min(470px,calc(100% - 62px));left:calc(50% - 14px);gap:0}
+  header #labs button{padding-inline:3px;gap:4px}
+}
+@media(max-width:525px){
+  header #labs button svg{display:none}
+}
+@media(max-width:380px) and (min-height:581px){
+  header #labs{left:5px;transform:none;width:calc(100% - 46px)}
+  header #labs button{font-size:11px;padding-inline:2px}
+}
+@media(max-width:680px) and (max-height:580px){
+  header .edits,header .brand,header #experiments span{display:none}
+  header #experiments svg:first-child{display:block}
+  header #experiments{padding:0;margin:0;gap:0}
+  header #labs{gap:0}
+  header #labs button{font-size:11px;padding-inline:3px}
+}
+@media(max-width:480px) and (max-height:580px){
+  header #labs{max-width:calc(100vw - 155px);overflow-x:auto;scrollbar-width:thin}
+}
+#teaching{height:calc(100% - var(--top));display:grid;grid-template-columns:clamp(186px,16.5vw,246px) minmax(0,1fr) var(--side);background:white;position:relative}
+#teaching aside{overflow:auto;background:white;min-width:0;overscroll-behavior:contain;scrollbar-width:thin}
+#teaching h2{height:var(--rail);padding:0 16px;font-size:14px;font-weight:650;letter-spacing:-.01em;margin:0;gap:9px}
+#teaching h2 svg,#teaching button svg{width:17px;height:17px}
+#teaching h2 svg{color:var(--muted)}
+#teachShelf{border-right:1px solid var(--line)}
+.teachSearch{display:flex;align-items:center;gap:7px;background:#f4f6f8;border-radius:5px;border:1px solid #dde3e8;color:#647487;padding:0 9px;height:35px;margin:0 10px 12px}
+.teachSearch input{border:0;padding:0;font:460 13px Inter,sans-serif;letter-spacing:-.01em;flex:1;min-width:0;background:transparent;color:var(--ink)}
+.teachSearch svg{width:16px}
+.teachSearch input:focus{outline:0}
+.teachSearch:focus-within{border-color:#6287dc}
+#teachList section{padding:12px 9px;border-top:1px solid var(--line)}
+#teachList h3,#teachChoices h3{font-size:12px;color:var(--muted);margin:2px 7px 7px;font-weight:650}
+#teachList button,#teachChoices button{display:flex;width:100%;justify-content:flex-start;text-align:left;white-space:normal;min-height:33px;font-size:13px;font-weight:500;padding:7px}
+#teachList button[aria-pressed=true],#teachChoices button[aria-pressed=true]{background:#e8effd;color:#1e4cba;font-weight:625}
+#teachList p{font-size:13px;padding:0 17px}
+#teachScene{display:flex;flex-direction:column;min-width:0;min-height:0}
+#teachTitle{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;text-align:left;white-space:normal;padding:18px 22px;border-radius:0;background:#f9fbfd;flex:none}
+#teachTitle strong{font-size:20px;letter-spacing:-.035em;font-weight:665}
+#teachTitle svg{color:var(--muted)}
+#teachTitle span{grid-row:2;grid-column:1/3;color:#4d6474;font-size:14px;font-weight:460;line-height:1.4}
+#teachTitle:hover span{color:var(--blue)}
+#teachStage{flex:1;position:relative;overflow:hidden;min-height:0}
+#teachCanvas{width:100%;height:100%;position:absolute;inset:0}
+#teachToast{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:white;background:#213244;border-radius:5px;padding:10px;font-size:13px;width:max-content;max-width:95%}
+#teachDock,#teachTabs{align-items:center;gap:6px;display:flex;border-top:1px solid var(--line);padding:10px 14px}
+#teachDock span{flex:1}
+#teachDock button,#teachPanel button{font-size:13px}
+#teachPanel{border-left:1px solid var(--line)}
+#teachPanel h2{padding-inline:0}
+#teachPanel section{border-bottom:1px solid var(--line);padding:0 var(--pad) var(--pad)}
+#teachPanel .mgControl{margin:4px 0 14px}
+#teachPanel .mgControl:last-child{margin-bottom:0}
+#teachPanel input[type=number]{border:none;font:550 13px Inter,sans-serif;appearance:textfield;-moz-appearance:textfield;text-align:right;width:56px;color:var(--ink);padding:2px 0}
+#teachPanel input[type=number]::-webkit-inner-spin-button{appearance:none}
+#teachPanel .mgMetric{margin-block:12px;font-size:13px}
+#teachPanel .mgMetric b{white-space:nowrap;font-size:14px}
+#teachPanel .mgMetric:first-child{margin-top:4px}
+#teachPanel .mgMetric:first-child b{font-size:17px;font-weight:640;color:#146f75}
+#teachExport{width:100%;min-height:34px;margin-top:4px}
+#teachKit p{color:var(--muted);margin:0;font-size:13px;line-height:1.65}
+#teachTabs{display:none}
+#teachChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+#teachChoices button{display:grid;gap:4px;font-weight:625;font-size:14px;line-height:1.35}
+#teachChoices small{font-size:12px;font-weight:455;color:var(--muted)}
+#teachChoices h3{border-bottom:1px solid var(--line);padding-bottom:8px}
+.teachDialog .teachSearch{margin:0 0 20px;height:39px}
+.teachTable{overflow:auto;margin-bottom:14px}
+@media(max-width:900px){
+  #teaching{display:flex;flex-direction:column;--rail:42px}
+  #teachScene{flex:1}
+  #teachShelf{display:none}
+  #teachTabs{display:flex;padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+  #teachTabs button{flex:1;font-size:12px;flex-direction:column;gap:3px;height:47px}
+  #teachTabs button[aria-pressed=true]{color:var(--blue);background:var(--accent)}
+  #teachPanel{display:none;position:absolute;bottom:calc(57px + env(safe-area-inset-bottom));right:0;width:min(340px,100%);max-height:56%;box-shadow:var(--shadow);border:1px solid var(--line)}
+  #teaching:is([data-sheet=settings],[data-sheet=data]) #teachPanel{display:block}
+  #teaching[data-sheet=settings] #teachOutput,#teaching[data-sheet=data] #teachSettings{display:none}
+  #teachTitle{padding:12px 15px}
+  #teachTitle strong{font-size:18px}
+  #teachTitle span{font-size:13px}
+  #teachDock{padding:6px 9px;gap:4px}
+  #teachDock button{padding-inline:8px;gap:5px}
+}
+@media(max-width:580px){
+  #teachChoices{grid-template-columns:minmax(0,1fr)}
+  #teachDock button{font-size:12px}
+}
+@media(max-height:580px){
+  #teachTabs button{height:30px;min-height:28px;flex-direction:row}
+  #teachPanel{bottom:40px;max-height:calc(100% - 41px)}
+  #teachTitle{padding:4px 15px;min-height:33px}
+  #teachTitle span{display:none}
+  #teachTitle strong{font-size:15px}
+  #teachDock{padding-block:4px}
+  #teachDock button{min-height:31px}
+}

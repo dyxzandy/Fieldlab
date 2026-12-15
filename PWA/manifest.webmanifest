@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Fieldlab – Virtual Physics Lab",
   "short_name": "Fieldlab",
-  "description": "Build mechanics and DC experiments, measure motion, compare trials and explore circuits in a virtual physics classroom.",
+  "description": "Design experiments, graph forces and acceleration, build circuits and map magnetic fields.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -18,6 +18,8 @@
   ],
   "shortcuts": [
     {"name": "Mechanics", "url": "./#mechanics", "description": "Open the mechanics lab"},
-    {"name": "Circuits", "url": "./#circuits", "description": "Open the circuit lab"}
+    {"name": "Circuits", "url": "./#circuits", "description": "Open the circuit lab"},
+    {"name": "Magnetism", "url": "./#magnetism", "description": "Map magnetic fields"},
+    {"name":"More labs","url":"./#labs","description":"Explore optics, waves, heat, gases and other experiments"}
   ]
 }

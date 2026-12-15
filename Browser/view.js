@@ -7,6 +7,7 @@ import {CanvasRenderer,scaleAtFocus} from './canvas-renderer.js';
 import {make,stretch,cartGeometry} from './catalog.js';
 import {bracketShape,pickCorner,cornerDrag} from './corners.js';
 import {resizeHandles} from './resize-handles.js';
+import {forceLayer} from './force-vectors.js';
 import { Ruler } from './ruler.js';
 
 // All dimensions and contact points are in metres. The camera looks toward -Z.
@@ -725,6 +726,8 @@ export class View {
       m.castShadow=m.receiveShadow=false;m.renderOrder=9;
     }
     this.resizeHandles=resizeHandles(this);
+    this.forceVisible=true;
+    this.drawForces=forceLayer(this);
     this.home(); this.input();
     this.observer=new ResizeObserver(()=>this.resize());
     this.observer.observe(canvas);
@@ -736,6 +739,10 @@ export class View {
     this.table.visible=enabled;
     this.floor.visible=!enabled;
     this.renderer.shadowMap.needsUpdate=true;
+  }
+  setForceVisible(enabled) {
+    this.forceVisible=!!enabled;
+    this.draw();
   }
   setGridStyle(style){
     const uniform=this.floor.material.uniforms.gridStyle;
@@ -944,6 +951,7 @@ export class View {
       this.renderer.render(this.scene,this.camera);
       this.ruler.render();
       this.resizeHandles();
+      this.drawForces();
     });
   }
   guides(x,y,z,alignedX,alignedZ){
@@ -1273,7 +1281,7 @@ export class View {
       space=false;
       this.clearGesture(true);
     });
-    const typing=e=>e.target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]');
+    const typing=e=>document.body.classList.contains('labMode')||e.target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]');
     window.addEventListener('keydown',e=>{
       if(e.target.closest?.('#ruler'))return;
       if(e.code==='Space'&&!typing(e)&&!e.metaKey&&!e.ctrlKey){

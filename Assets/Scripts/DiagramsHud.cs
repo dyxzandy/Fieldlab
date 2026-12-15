@@ -416,8 +416,9 @@ namespace Fieldlab
 
         string DeviceCaption(Device d)
         {
-            if(d.kind==DeviceKind.Battery) return d.value.ToString("0.#")+" V";
-            if(d.Load) return d.value.ToString("0.#")+" ohm";
+            if(d.tripped) return "Tripped";
+            if(d.Adjustable) return d.ShortValue;
+            if(d.Junction) return d.current>0?"On":"Off";
             if(d.kind==DeviceKind.Switch) return d.closed?"Closed":"Open";
             return d.floating?"Floating":Reading(d,d.kind==DeviceKind.Ammeter?1:0);
         }
@@ -440,7 +441,8 @@ namespace Fieldlab
             pick.onClick.AddListener(()=>{page=index; lab.dirty=true;});
 
             int gap=d.Load && d.kind!=DeviceKind.Lamp ? 22 :
-                d.kind==DeviceKind.Battery ? 5 : d.kind==DeviceKind.Switch ? 16 : 13;
+                d.kind==DeviceKind.Battery || d.kind==DeviceKind.Capacitor ? 5 :
+                d.kind==DeviceKind.Switch || d.kind==DeviceKind.Inductor ? 16 : 13;
             g.Stroke(At(-reach),At(-gap),ink,2.4f);
             g.Stroke(At(gap),At(reach),ink,2.4f);
             switch(d.kind)
@@ -451,6 +453,48 @@ namespace Fieldlab
                     g.Stroke(At(-17,-9),At(-11,-9),RedPost,1.7f);
                     g.Stroke(At(-14,-12),At(-14,-6),RedPost,1.7f);
                     break;
+                case DeviceKind.Capacitor:
+                    g.Stroke(At(-5,-13),At(-5,13),ink,2.8f);
+                    g.Stroke(At(5,-13),At(5,13),ink,2.8f);
+                    break;
+                case DeviceKind.Inductor:
+                    for(int turn=0;turn<4;turn++)
+                    {
+                        var start=At(-16+turn*8);
+                        for(int j=1;j<=10;j++)
+                        {
+                            float a=j*Mathf.PI/10;
+                            var next=At(-12+turn*8-4*Mathf.Cos(a),-9*Mathf.Sin(a));
+                            g.Stroke(start,next,ink,2.3f);
+                            start=next;
+                        }
+                    }
+                    break;
+                case DeviceKind.Diode:
+                case DeviceKind.LED:
+                    g.Stroke(At(-13),At(-7),ink);
+                    g.Stroke(At(-7,-9),At(-7,9),ink,2.3f);
+                    g.Stroke(At(-7,-9),At(7),ink,2.3f);
+                    g.Stroke(At(-7,9),At(7),ink,2.3f);
+                    g.Stroke(At(7,-9),At(7,9),ink,2.3f);
+                    g.Stroke(At(7),At(13),ink);
+                    if(d.kind==DeviceKind.LED)
+                    {
+                        var light=d.current>0?RedPost:Sub;
+                        g.Arrow(At(0,-8),At(7,-14),light,1.8f);
+                        g.Arrow(At(9,-8),At(16,-14),light,1.8f);
+                    }
+                    break;
+                case DeviceKind.Fuse:
+                    g.Stroke(At(-13,-6),At(13,-6),ink);
+                    g.Stroke(At(-13,6),At(13,6),ink);
+                    g.Stroke(At(-13,-6),At(-13,6),ink);
+                    g.Stroke(At(13,-6),At(13,6),ink);
+                    g.Stroke(At(-13),At(d.tripped?-5:13),ink);
+                    if(d.tripped) g.Stroke(At(5),At(13),ink);
+                    break;
+                case DeviceKind.Thermistor:
+                case DeviceKind.LDR:
                 case DeviceKind.Resistor:
                 case DeviceKind.Rheostat:
                     Vector2 last=At(-22);
@@ -459,6 +503,16 @@ namespace Fieldlab
                         Vector2 next=j==6?At(22):At(-18+7.2f*j,j%2==0?-7:7);
                         g.Stroke(last,next,ink,2.3f);
                         last=next;
+                    }
+                    if(d.kind==DeviceKind.Thermistor)
+                    {
+                        g.Stroke(At(-17,12),At(-11,12),Teal);
+                        g.Stroke(At(-11,12),At(13,-12),Teal);
+                    }
+                    if(d.kind==DeviceKind.LDR)
+                    {
+                        g.Arrow(At(-15,-14),At(-8,-8),Teal,1.8f);
+                        g.Arrow(At(-2,-14),At(5,-8),Teal,1.8f);
                     }
                     if(d.kind==DeviceKind.Rheostat) g.Arrow(At(-16,13),At(16,-13),Teal,2.4f);
                     break;

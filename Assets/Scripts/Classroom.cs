@@ -432,16 +432,11 @@ namespace Fieldlab
         public void Export()
         {
             if (Editing) return;
-            var csv = new StringBuilder("id,kind,total_mass_kg,time_s,speed_m_per_s,distance_m,kinetic_energy_J,x_m,y_m,z_m,vx_m_s,vy_m_s,vz_m_s,wx_rad_s,wy_rad_s,wz_rad_s\n");
+            var csv = new StringBuilder(TrialChannel.Header);
             foreach (var p in experiment.parts)
             {
                 if (!p.Moving || p.mount != 0 || p.locked) continue;
-                foreach (var sample in bench.Readings(p))
-                    csv.AppendFormat(CultureInfo.InvariantCulture,"{0},{1},{2:F3},{3:F5},{4:F5},{5:F5},{6:F5},{7:F5},{8:F5},{9:F5},{10:F5},{11:F5},{12:F5},{13:F5},{14:F5},{15:F5}\n",
-                        p.id,p.kind,p.mass+p.payload,sample.time,sample.speed,sample.distance,sample.energy,
-                        sample.position.x,sample.position.y,sample.position.z,
-                        sample.velocity.x,sample.velocity.y,sample.velocity.z,
-                        sample.angularVelocity.x,sample.angularVelocity.y,sample.angularVelocity.z);
+                foreach (var sample in bench.Readings(p)) TrialChannel.Append(csv,p,sample);
             }
             SaveCsv("Fieldlab",csv);
         }

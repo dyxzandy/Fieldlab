@@ -59,8 +59,27 @@ namespace Fieldlab
 
         public struct Sample
         {
-            public float time, speed, distance, energy;
-            public Vector3 position, velocity, angularVelocity;
+            public float time, speed, distance, energy, mass;
+            public Vector3 position, velocity, angularVelocity, acceleration, appliedForce, impulse;
+            public float weight, potential;
+            public Vector3 NetForce => mass*acceleration;
+            public Vector3 Momentum => mass*velocity;
+            public float Power => Vector3.Dot(appliedForce,velocity);
+            internal int step;
+
+            // The finite difference is an interval average. Use simulation ticks
+            // to avoid amplifying roundoff in long trials. There is no value at t=0.
+            internal void Measure(List<Sample> history)
+            {
+                if(history.Count==0)
+                {
+                    acceleration=new Vector3(float.NaN,float.NaN,float.NaN);
+                    return;
+                }
+                var last=history[history.Count-1];
+                acceleration=step>last.step ? (velocity-last.velocity)/((step-last.step)*Step) : last.acceleration;
+                impulse=mass*(velocity-history[0].velocity);
+            }
         }
 
         struct BeltContact
@@ -678,6 +697,27 @@ namespace Fieldlab
             obj.previousVelocity=velocity;
         }
 
+        // Use the exact same applied vector for the solver, arrows and graph.
+        // X/Z rotate with the body. The Y control is vertical in the lab.
+        Vector3 Applied(Piece obj)
+        {
+            var p=obj.part;
+            var orientation=obj.body ? obj.body.rotation : table.rotation*p.Rotation;
+            return orientation*new Vector3(p.force,0,p.sideForce)+table.up*p.upForce;
+        }
+
+        internal bool ForceAt(Part p,out Vector3 center,out Vector3 force)
+        {
+            center=force=Vector3.zero;
+            if(!p.Moving || p.locked || p.mount!=0 || (p.force==0 && p.sideForce==0 && p.upForce==0))
+                return false;
+            var obj=Lookup(p);
+            if(obj==null) return false;
+            force=Applied(obj);
+            center=obj.body ? obj.body.worldCenterOfMass : DesignBalance(obj);
+            return force.sqrMagnitude>1e-10f;
+        }
+
         public void Advance()
         {
             if(OutOfBounds) return;
@@ -688,7 +728,7 @@ namespace Fieldlab
                 if(!rb.useGravity && p.gravityScale!=0)
                     rb.AddForce(Physics.gravity*p.gravityScale,ForceMode.Acceleration);
                 if(p.force!=0 || p.sideForce!=0 || p.upForce!=0)
-                    rb.AddForce(rb.rotation*new Vector3(p.force,0,p.sideForce)+table.up*p.upForce,ForceMode.Force);
+                    rb.AddForce(Applied(obj),ForceMode.Force);
             }
             foreach(var link in links)
                 if(link.part.kind==Kind.Spring && link.a!=null && link.b!=null) Spring(link);
@@ -746,9 +786,14 @@ namespace Fieldlab
             var velocity=rb ? table.InverseTransformDirection(rb.velocity) : MotionLaws.InitialVelocity(obj.part);
             var angular=rb ? table.InverseTransformDirection(rb.angularVelocity) : MotionLaws.InitialSpin(obj.part);
             var position=table.InverseTransformPoint(rb ? rb.worldCenterOfMass : DesignBalance(obj));
-            return new Sample { time=time, position=position, velocity=velocity, angularVelocity=angular,
-                speed=velocity.magnitude, distance=obj.distance,
-                energy=.5f*(obj.part.mass+obj.part.payload)*velocity.sqrMagnitude };
+            float mass=obj.part.mass+obj.part.payload;
+            var gravity=new Vector3(design.gravityX,-design.gravity,design.gravityZ)*obj.part.gravityScale;
+            var sample=new Sample { time=time, step=steps, position=position, velocity=velocity, angularVelocity=angular,
+                speed=velocity.magnitude, distance=obj.distance, mass=mass, energy=.5f*mass*velocity.sqrMagnitude,
+                potential=-mass*Vector3.Dot(gravity,position), weight=mass*gravity.magnitude,
+                appliedForce=obj.part.locked ? Vector3.zero : table.InverseTransformDirection(Applied(obj)) };
+            sample.Measure(obj.samples);
+            return sample;
         }
         public List<Sample> Readings(Part p) => Lookup(p)?.samples;
         public float Peak(Part p) => Lookup(p)?.peak ?? 0;

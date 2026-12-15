@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Classroom activities](../Classroom-guide.md) · [Mobile AR](#put-the-classroom-in-your-room) · [Model assumptions](#model-and-verification)
 
-Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Export diagrams and reopen the designs behind them. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
+Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Map magnetic fields in two dimensions. In the browser, **More labs** adds 18 guided investigations with adjustable equipment, graphs and data export. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
 
 ## First run
 
@@ -29,11 +29,11 @@ For a single-file copy, open `Fieldlab.html` from the extracted ZIP. To install 
 - **Android** · Open the link in Chrome. Tap **Install Fieldlab** if available, or use the browser menu and choose **Add to Home screen → Install**.
 - **Computer** · In Chrome or Edge, use the install icon in the address bar or the browser's app installation menu. Safari on macOS Sonoma or later has **File → Add to Dock**.
 
-Launch the new app once while online. Open **… → App & offline use** (or **Install Fieldlab** in a browser). Wait for **Ready offline** before disconnecting. The 16 setups, equipment and analysis tools run locally. The Unity download requires internet access.
+Launch the new app once while online. Open **… → App & offline use** (or **Install Fieldlab** in a browser). Wait for **Ready offline** before disconnecting. The 44 investigations, equipment and analysis tools run locally. The Unity download requires internet access.
 
 Saved designs stay in the current browser or app on this device. Existing files and hosted versions can have separate storage. To move a setup, choose **Designs → Export JSON** in the old copy, then **Designs → Import JSON / SVG** in the new app. Back up your designs before clearing site data. The browser checks for updates when you reopen the lab online. An update leaves open trials running.
 
-## Navigate the canvas
+## Navigate the mechanics and circuits canvas
 
 Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New equipment appears near the current view. In the browser the wheel zooms around the pointer, and holding a piece or the end of a wire at the canvas edge pans the view. Use **Fit all** if you lose your place. The camera menu also offers top, front and side views.
 
@@ -77,23 +77,66 @@ Select the ruler or press **M**. Tap two points or drag from A to B. Drag either
 
 ![The Ohm’s law circuit with a 6 V source and a 100 Ω resistor](images/circuit.png)
 
-Open **Experiments** or select the experiment name to try **Ohm’s law**, **Electric power**, **Series circuits** or **Parallel circuits**. Use **Blank circuit** to wire your own design. Select a battery, switch, resistor, rheostat, lamp, ammeter or voltmeter from the equipment shelf. Select a placed component to set its value. The supply ranges from 1 to 12 V. Resistors and lamps range from 1 to 1,000 Ω, and rheostats from 1 to 500 Ω.
+Open **Experiments** or select the experiment name. The ten setups cover Ohm’s law, electric power, series and parallel circuits, RC and RL transients, LEDs, temperature and light sensors, and fuses. Use **Blank circuit** to wire your own design. Select a battery, switch, resistor, rheostat, lamp, ammeter or voltmeter from the equipment shelf. Select a placed component to set its value. The supply ranges from 1 to 12 V. Resistors and lamps range from 1 to 1,000 Ω, and rheostats from 1 to 500 Ω.
+
+| Additional component | Setting and behavior |
+| --- | --- |
+| Capacitor | 1–10,000 µF. At steady DC it acts as an open circuit. Charge is CV and stored energy is ½CV². |
+| Inductor | 1–10,000 mH. At steady DC it acts as an ideal wire. Stored energy is ½LI². |
+| Diode | Conducts forward from the red terminal above 0.7 V with a 1 Ω slope resistance. |
+| LED | Forward threshold of 2 V with a 10 Ω slope resistance. Add a series resistor to control current. |
+| Fuse | 10–2,000 mA. Opens immediately above its rating. The model tests it again on the next solve. |
+| Thermistor | Set 0–100 °C. Resistance falls as temperature rises, with 1 kΩ at 25 °C and a beta value of 3,950 K. |
+| Photoresistor (LDR) | Set 1–10,000 lx. Resistance falls as illumination rises, with 1 kΩ at 100 lx. |
 
 **Drag from one terminal to another** to add a wire. Alternatively, tap the terminals in sequence. Several leads may share a terminal. To remove a wire, tap the middle of it. Undo restores it. Where wires cross or are hard to reach, choose **Wires** and pick the named endpoints or remove the desired connection from the list.
 
 For a new loop, connect the battery's red terminal to the switch. Connect the other side of the switch to the resistor, the resistor to the ammeter's red terminal and the ammeter's black terminal back to the battery's black terminal. Connect the voltmeter across the resistor. Close the switch to see the current. The model updates immediately.
 
 - An ideal ammeter measures current **in series**. Positive current enters its red terminal. A voltmeter measures red potential minus black potential across two points. Reversing a meter reverses the sign. A dash indicates that a reading is undefined.
-- The switch changes the conducting path. The rheostat adjusts resistance, and the lamp's glow responds to power. The model assumes ideal DC sources, wires and meters, and a constant lamp resistance. It computes steady states without electrical transients or heating. Current and power for a battery are positive when it supplies the circuit.
+- The switch changes the conducting path. The rheostat adjusts resistance, and the lamp's glow responds to power. The model assumes ideal DC sources, wires and meters, and a constant lamp resistance. The main meters and sweep show the DC steady state. The model ignores self-heating. Current and power for a battery are positive when it supplies the circuit.
 - A direct short, bypassed ammeter or redundant ideal source loop can leave no unique solution. Remove a lead or undo the last change. Use **Readings** and **Export** in Unity. In the browser use **Meter readings → Record** for successive snapshots or **CSV** for the current solution.
+
+### Graph a circuit over time
+
+Try **RC charging**. The time constant τ is RC for a series RC circuit or L/R for a series RL circuit. Use ohms, farads and henries to obtain seconds. After one time constant the charging capacitor voltage or rising inductor current reaches about 63% of its final value. During discharge about 37% of its starting value remains.
+
+1. In the browser, add a capacitor or inductor and open **Time graph**. Set **Start** to **Energize from zero** for zero initial capacitor voltage and inductor current in the circuit as drawn.
+2. To study switching, choose a switch to change state at time zero after the original circuit reaches steady DC. In the RC and RL setups, **Discharge through resistor** disconnects the supply and completes the return path together. Keep the two switches from closing simultaneously.
+3. Select **Component**, **Reading** and **Duration (s)**. Compare voltage, current or power. A capacitor also has charge in coulombs, and both storage devices have energy in joules. Export the trace as CSV.
+
+The graph uses a copy of the circuit and numerical integration. It shows 501 samples including time zero. Shorten the duration to resolve rapid changes. If the circuit cannot be solved, check for a series resistance and a path for inductor current after switching.
+
+In Unity, **Trace** works with the original RC and RL layouts. Change the component values while preserving the wiring. Compare **Energize** and **Discharge** over five time constants. These traces use the analytical series-circuit equations.
 
 ### Sweep a circuit setting in the browser
 
 ![Current through a 100 Ω resistor plotted from 1 to 12 V](images/sweep.png)
 
-Open **Meter readings → Sweep**. On a phone, open **Data** first. Under **Vary**, pick a battery, resistor, rheostat or lamp. Under **Measure on**, choose the component to observe, then select current, voltage or power under **Reading**. Set **Start**, **End** and **Points**. A sweep includes both endpoints and accepts up to 41 distinct settings within the component’s range.
+Open **Meter readings → Sweep**. On a phone, open **Data** first. Under **Vary**, pick an adjustable component, such as a battery or light sensor. Under **Measure on**, choose the component to observe, then select current, voltage or power under **Reading**. Set **Start**, **End** and **Points**. A sweep includes both endpoints and accepts up to 41 distinct settings within the component’s range.
 
 Select a point on the graph or a table row to read a value. Use **CSV** to export all points. Previewing and exporting leave the live circuit unchanged. To try a setting in the lab, choose the button showing its value, such as **Apply 9 V**. Undo restores the previous setting.
+
+## Map magnetic fields
+
+Open **Magnetism** and choose **Bar magnet**, **Opposite poles**, **Like poles** or **Straight wire**. Move the compass probe to read the field strength and signed X and Y components in microteslas (µT). At a point where the fields cancel, the compass has no preferred direction.
+
+- Drag a source to move it. The bar angle gives the north pole direction, measured counterclockwise from positive X. Reverse the poles to test your prediction. In the browser, drag a blue corner to change the bar length.
+- A dot marks wire current toward you and a cross marks current away. In the browser, **Use ammeter** copies the circuit reading once. Repeat after changing the circuit.
+- In the browser, arrange up to ten sources. Choose **Graph** to vary probe X or Y, bar strength or wire current. Read field strength or either signed component. **Record** keeps individual readings and **Export CSV** saves a scan.
+- Unity provides a separate 2D map with up to four sources. Scan X or Y and choose **Export scan CSV** to save 241 samples. Close the map to return to the previous lab. The map is kept for the current session only.
+
+The model adds the static fields of all sources in air. A bar uses two poles with a smoothed field near the ends. Each wire is straight and effectively infinite, with uniform current over a radius of 1.2 cm. The model omits Earth’s field and motion of the sources under magnetic forces.
+
+## More labs in the browser
+
+Search for a tool or question, then select a setup from **Mechanics & fluids**, **Light & optics**, **Waves & sound**, **Heat & gases** or **Fields & modern physics**. Open the title above the apparatus for a guide to the model. Some animations use slow motion. Use the displayed measurements and units for calculations.
+
+1. Change a slider in **Settings** and watch **Measurements**. On a phone, tap **Data** for the readings.
+2. Choose **Graph**. Set any adjustable input on the **X axis** and any measured output on the **Y axis**. The graph varies one setting while holding the others fixed. Select a point to inspect it or export the scan as CSV.
+3. For a table of your own trials, press **Record** after each change. **Export readings** saves the recorded settings and measurements for that experiment. Download them before closing the session.
+
+The browser can save named setups and exchange JSON for Magnetism and More labs. Export data separately. The editable diagram and Unity transfer instructions below apply to Mechanics and Circuits.
 
 ## Diagrams and files
 
@@ -154,10 +197,14 @@ Saved designs and editable SVG diagrams retain these measurements. Older designs
 - **Setup** changes frequently used values such as mass, initial speed and applied force. Select a ramp to change length and incline, or a conveyor to set belt speed and direction. Scale changes dimensions and leaves mass unchanged.
 - **Pose → Move** sets X, Y and Z. X runs across the table and Y points up. Z runs along its depth. Drag a piece horizontally or use Alt and drag to lift it on desktop. **Pose → Rotate** sets roll about X, yaw about Y and tilt about Z.
 - In Unity, **Pose → Options** has controls for scale, a 1 cm grid and switching **Snap** to **Free**. In the browser, **Pose** switches between **Snap to supports** and **Free placement**. Snap seats objects on supports and uses Y as extra lift. Free uses the object's base position directly. Use it for stacks, hanging pieces and unsupported starts. Check that rotated pieces clear the table.
-- **Motion** sets the initial velocity, sustained force and initial spin. X and Z components of velocity and force follow the piece's orientation. Y is vertical relative to the table. Spin starts in the piece's local axes in degrees per second. The arrow shows the initial direction of travel.
+- **Motion** sets the initial velocity, sustained force and initial spin. X and Z components of velocity and force follow the piece's orientation. Y is vertical relative to the table. Spin starts in the piece's local axes in degrees per second. The blue arrow shows the initial direction of travel.
 - **Body → Material** controls restitution, gravity scale and air resistance. **Body → Locks** can pin a whole piece or lock any combination of the three translations and three rotations. For a slider, lock movement in Y and Z and all rotations. Leave X free.
 - **Surface** changes friction and bounce on supports. The environment settings control the gravity vector, default restitution, table friction and edge rails. Choose the infinite floor for a trial without edge stops.
 - Place a silver mass on a cart or block in snap mode to attach it. One load fits each host. Drag it away to unload. The combined body has the total mass and shares a motion record.
+
+### Read applied forces
+
+Set a nonzero force on an unpinned body. The amber arrow shows the applied force in newtons. When the arrow points toward you it appears as a dot, and when it points away it appears as a cross. Read the number for magnitude because the display scales the arrow for visibility. Toggle **Grid and snapping → Applied forces** in the browser or **Forces** in Unity. Use the free-body diagram to inspect other forces.
 
 ### Connect two pieces
 
@@ -182,18 +229,22 @@ Use the rate button to cycle through normal, half and quarter speed. Pause befor
 
 ![Speed graphs for two carts with different masses under the same driving force](images/comparison.png)
 
-In the browser, run a mechanics experiment and choose **Compare** under **Live data**. On a phone, tap **Data** first. Opening the graph pauses the run.
+Run a mechanics experiment and choose **Live data → Customize** in the browser. On a phone, tap **Data** first. Opening the graph pauses the run.
 
-1. Choose a **Quantity** to plot over time. Speed, distance and kinetic energy are scalars. Position, velocity, momentum and spin have separate X, Y and Z components. Momentum includes mounted mass.
-2. Choose a second body under **Compare with**. Move along the graph or use the time slider and arrow keys to read both values at the same instant.
-3. For two runs, select **Pin trial** before resetting. Change one setting and run again. The graph overlays the pinned body from the earlier trial. A dash marks a missing sample. **Replace pin** saves the new reference in this tab.
-4. **Export CSV** in the graph exports the displayed traces. **CSV** in **Live data** exports the full current trial. Keep a file before closing the tab.
+1. Choose a **Y axis** from 36 measurements. For example, select net force X to study a collision or acceleration Y to study a fall. Keep **Time** in seconds on the **X axis** or choose a measurement such as position X.
+2. Use **Compare with** to overlay another quantity for the same body or the same quantity for a second body. Check both scales when the units differ. Try **Include zero** and **Points**. Move the time slider to inspect both readings at the same instant.
+3. For two runs, choose **Pin trial** before resetting. Change one setting and run again. A dash marks a missing sample. **Replace pin** stores a new reference for this tab.
+4. **Export CSV** in the graph saves the displayed traces. **CSV** in **Live data** saves the full current trial. Save a copy before closing the tab.
+
+In Unity, use the **Vertical axis** and **Horizontal axis** selectors in **Live data**. Choose **Export trial CSV** to keep measurements.
+
+The graph uses the loaded mass for momentum and force. Acceleration is the change in velocity over the preceding 1/60 s. Net force is mass times this acceleration, so impact readings are averages over a sample interval. Both are undefined at the initial sample. Applied force is the sustained force set in **Motion**. Compare it with net force to detect effects such as friction. Net impulse is the change in momentum since the start. Applied power is the dot product of applied force and velocity. Gravitational potential energy uses the world origin as its reference.
 
 A **photogate** detects a body's center passing through its opening and reports the crossing count, latest time and speed. Size and orient the opening across the path. It does not block the body. For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
 
 **Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
 
-At 60 samples per simulated second, the CSV records each independent body's time, identity, mass, speed, distance, translational kinetic energy, position in meters, velocity in m/s and angular velocity in rad/s. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
+At 60 samples per simulated second, the CSV records each independent body's time in seconds and measurements including mass in kg, position in m, velocity in m/s, acceleration in m/s², force in N and angular velocity in rad/s. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
 
 Unity writes CSV files to `Application.persistentDataPath` and logs the exact path.
 
@@ -203,7 +254,7 @@ Unity writes CSV files to `Application.persistentDataPath` and logs the exact pa
 | Android | App-specific storage under Android/data/org.fieldlab.classroom/files |
 | iOS | Documents inside the app container, accessible through Xcode Devices and Simulators |
 
-See [Sixteen investigations](../Classroom-guide.md) for activities and prediction prompts.
+See [44 investigations](../Classroom-guide.md) for activities and prediction prompts.
 
 ## Put the classroom in your room
 
@@ -229,7 +280,7 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 
 - Unity advances PhysX at 180 Hz. Carts use four low-resistance spherical contacts and animated wheels. Their friction multiplier is 0.12, compared with 0.25 for pucks and 1 for other moving bodies. This approximates rolling resistance. Static and dynamic friction share a setting. Surface and body bounce combine using the larger value. Objects such as wheels, cones and hoops use simplified collision shapes.
 - The browser companion uses Three.js and the Cannon-es 3D rigid-body solver at 240 Hz with extra substeps for demanding motion. Contact and constraint approximations differ between engines. At the starting camera orientation, positive Z is away from the viewer in Unity and toward the viewer in the browser. Use one engine for a comparison, especially when studying rolling, collisions or stiff springs. Both models use finite simulation steps. Small, fast bodies or heavily constrained designs can produce larger errors.
-- **Fieldlab → Test DC circuits** checks current, voltage, power balance, reversed probes and fault recovery. **Fieldlab → Test experiment layouts** runs editor checks on the catalog, supports, links, rotations, overlaps and presets. With Classroom in Play mode and the lab in design mode, **Fieldlab → Test motion in Play mode** runs the native motion checks, then restores the design. The separate browser tests are in `Browser/`.
+- **Fieldlab → Test DC circuits** checks current, voltage, power balance, reversed probes and fault recovery. **Fieldlab → Test magnetism** checks magnetic field calculations. **Fieldlab → Test experiment layouts** runs editor checks on the catalog, supports, links, rotations, overlaps and presets. With Classroom in Play mode and the lab in design mode, **Fieldlab → Test motion in Play mode** runs the native motion checks, then restores the design. The separate browser tests are in `Browser/`.
 - The C# source was compiler-checked against Unity 2022.3 runtime and AR package references. The editor check used a 2021.1 UnityEditor API reference alongside the XR editor packages. Layout and motion formula tests ran outside Unity with equivalent vector math. The DC solver ran independently. File transfer was tested against C# field models using .NET serialization outside Unity. Unity import, native PhysX tests, shader compilation, mobile builds and device tracking still require verification in Unity and on hardware.
 
 ## Source map
@@ -243,6 +294,9 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Resources/FieldlabSurface.shader and FieldlabCanvas.shader | Surface rendering and continuous grid |
 | Assets/Scripts/LabHud.cs, EquipmentHud.cs and SpeedPlot.cs | Touch controls, equipment, inspector, readings and graph |
 | Assets/Scripts/Circuit.cs, CircuitController.cs, CircuitHud.cs and CircuitArt.cs | DC model, interaction, controls and 3D equipment |
+| Assets/Scripts/GraphHud.cs, TrialMetrics.cs and AppliedForceGraphic.cs | Mechanics plots, sample calculations and force arrows |
+| Assets/Scripts/CircuitTraceHud.cs | RC and RL graphs |
+| Assets/Scripts/MagneticField.cs, MagneticMap.cs and MagnetismHud.cs | Magnetic field model, map and probe controls |
 | Assets/Scripts/AlignGuides.cs, GroupSelection.cs, GroupDrag.cs and GroupMarkers.cs | Alignment and multi-selection |
 | Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
 | Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |

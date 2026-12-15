@@ -34,7 +34,7 @@ export function enableInstall({$,icon,dialog,notify}) {
     status.textContent=ready?'Ready offline':offline==='pending'?'Preparing offline access…':'Offline access unavailable';
     $('#installHint').innerHTML=installed?'Open Fieldlab from your device’s app launcher.':
       offer?'Install the virtual lab to open it in its own window.':browserGuide[platform];
-    $('#installNote').textContent=ready?'The lab and all 16 experiments are saved on this device. Export your designs before clearing site data.':
+    $('#installNote').textContent=ready?'The lab and all built-in experiments are saved on this device. Export your designs before clearing site data.':
       offline==='failed'?'Use a regular browser window with an internet connection and allow site storage. You can still use the online lab.':
       'Keep this page open while the browser saves the lab for offline use.';
     $('#installConfirm').hidden=installed||!offer;

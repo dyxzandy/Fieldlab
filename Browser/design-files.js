@@ -1,11 +1,13 @@
 // Portable v1 designs use Unity's coordinate system, enum order and SI units.
 // Keep this contract in sync with DesignFiles.cs. Only design inputs travel.
+import {readInvestigation} from './investigations.js';
+import {readField} from './field-design.js';
 import {make,layout,moving,link} from './model.js';
 import {mechanics as setups, circuits} from './lessons.js';
 import {WORLD_LIMIT} from './catalog.js';
 import {solve,MAX_COMPONENTS,MAX_WIRES} from './circuit.js';
 const mechanics='Cart Block Mass Ramp Mat Ball Marble Cylinder Puck Domino Plank Crate Wheel Cone Hoop Beam Platform Wall Bumper Post Steps Wedge Trampoline Conveyor Ice Sand Anchor Spring Rope Rod Hinge Gate'.split(' ');
-const devices='Battery Resistor Rheostat Ammeter Voltmeter Switch Lamp'.split(' ');
+const devices='Battery Resistor Rheostat Ammeter Voltmeter Switch Lamp Capacitor Inductor Diode LED Fuse Thermistor LDR'.split(' ');
 const horizontal=[-WORLD_LIMIT,WORLD_LIMIT];
 const limits={
   x:horizontal,z:horizontal,mass:[0,10],angle:[0,80],length:[0,30000],mu:[0,1],speed:[-4,4],force:[-10,10],tilt:[-180,180],roll:[-180,180],
@@ -44,20 +46,26 @@ export function decodeDesign(text){
   const embedded=text.match(/<metadata id="fieldlab">([^<]*)<\/metadata>/);
   if(embedded)text=embedded[1];
   const file=JSON.parse(text.replace(/^\uFEFF/,''));
-  valid(file?.format==='Fieldlab'&&file.version===1&&['mechanics','circuits'].includes(file.workspace));
+  valid(file?.format==='Fieldlab'&&file.version===1&&['mechanics','circuits','magnetism','labs'].includes(file.workspace));
+  if(file.workspace==='labs')return {electric:'labs',data:readInvestigation(file.investigation)};
+  if(file.workspace==='magnetism')return {electric:'magnetism',data:readField(file.magnetism)};
   const electric=file.workspace==='circuits';
   const input=electric?file.circuit:file.mechanics;
   valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?MAX_COMPONENTS:80)&&integer(input.lesson,0,(electric?circuits:setups).length-1));
   const ids=new Set(),lesson=input.lesson;
   for(const p of input.parts){
-    valid(p&&integer(p.id,1)&&!ids.has(p.id)&&integer(p.kind,0,electric?6:31));
+    valid(p&&integer(p.id,1)&&!ids.has(p.id)&&integer(p.kind,0,electric?devices.length-1:31));
     ids.add(p.id)
   }
   if(electric){
     const parts=input.parts.map(p=>{
       const kind=devices[p.kind];
       valid(bool(p.closed)&&integer(p.yaw,0,359));
-      check(p,{x:horizontal,z:horizontal,value:[0,1000]});
+      check(p,{x:horizontal,z:horizontal,value:[0,10000]});
+      if(['Capacitor','Inductor','LDR'].includes(kind))valid(p.value>=1);
+      if(kind==='Thermistor')valid(p.value<=100);
+      if(kind==='Fuse')valid(p.value>=10&&p.value<=2000);
+      if(['Diode','LED'].includes(kind))valid(p.value===0);
       if(['Battery','Resistor','Lamp','Rheostat'].includes(kind))
         valid(p.value>=1&&p.value<=(kind==='Battery'?12:kind==='Rheostat'?500:1000));
       const part={...copy(p,dFields),kind};

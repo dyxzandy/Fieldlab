@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="inductor-soft" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<linearGradient id="inductor-metal" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#667e91"/><stop offset="0.143" stop-color="#b2ced9"/><stop offset="0.286" stop-color="#f8ffff"/><stop offset="0.429" stop-color="#cedce4"/><stop offset="0.571" stop-color="#99aaba"/><stop offset="0.714" stop-color="#688095"/><stop offset="0.857" stop-color="#465a6e"/><stop offset="1.0" stop-color="#97b2bf"/></linearGradient>
+<linearGradient id="inductor-black" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#202332"/><stop offset="0.167" stop-color="#48505b"/><stop offset="0.333" stop-color="#616c7b"/><stop offset="0.5" stop-color="#33394a"/><stop offset="0.667" stop-color="#1e2735"/><stop offset="0.833" stop-color="#111725"/><stop offset="1.0" stop-color="#070c16"/></linearGradient>
+<linearGradient id="inductor-copper" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#873810"/><stop offset="0.167" stop-color="#e77f35"/><stop offset="0.333" stop-color="#ffcd84"/><stop offset="0.5" stop-color="#f79547"/><stop offset="0.667" stop-color="#db5b21"/><stop offset="0.833" stop-color="#c04918"/><stop offset="1.0" stop-color="#762809"/></linearGradient>
+</defs>
+<path d="M6 35L72 57L94 50L34 32Z" fill="#1a293d" opacity=".24" filter="url(#inductor-soft)"/>
+<g transform="matrix(1 .233 0 1 5 23.5)">
+<path d="M2 6V2Q2 0 4 0H86Q88 0 88 2V7" fill="none" stroke="#52677d" stroke-width="4.8"/>
+<path d="M2 4V1Q2 0 4 0H86Q88 0 88 2V5" fill="none" stroke="#ccdce4" stroke-width="3.1"/>
+<path d="M3 -.6H87" fill="none" stroke="#fff" stroke-width=".94"/>
+<rect x="14" y="-12" width="62" height="24" rx="4" fill="url(#inductor-black)" stroke="#111f34"/>
+<ellipse cx="15" rx="4" ry="12" fill="url(#inductor-metal)"/>
+<path d="M8 0H15" stroke="#9fb7bd" stroke-width="4.1"/><path d="M8 -.6H15" stroke="#fff"/>
+<path d="M18 -15C26 -18 26 15 21 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M18 -15C26 -18 26 15 21 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M25 -15C33 -18 33 15 28 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M25 -15C33 -18 33 15 28 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M32 -15C40 -18 40 15 35 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M32 -15C40 -18 40 15 35 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M39 -15C47 -18 47 15 42 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M39 -15C47 -18 47 15 42 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M46 -15C54 -18 54 15 49 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M46 -15C54 -18 54 15 49 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M53 -15C61 -18 61 15 56 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M53 -15C61 -18 61 15 56 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M60 -15C68 -18 68 15 63 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M60 -15C68 -18 68 15 63 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+<path d="M67 -15C75 -18 75 15 70 15" stroke="#84330c" stroke-width="7.9" fill="none"/>
+<path d="M67 -15C75 -18 75 15 70 15" stroke="url(#inductor-copper)" stroke-width="6.2" fill="none"/>
+
+</g>
+</svg>

@@ -14,7 +14,7 @@ const legendAngle=yaw=>yaw>90&&yaw<=270?Math.PI:0;
 function meterValue(v,amps) {
   if(!Number.isFinite(v))return '—';
   if(Math.abs(v)<1e-10)return amps?'0.000':'0.00';
-  if(amps && Math.abs(v)<.001)return v.toExponential(1);
+  if(amps && Math.abs(v)<.01)return Math.abs(v)<.00001?v.toExponential(1):v.toFixed(5);
   return v.toFixed(amps && Math.abs(v)<10 ? 3 : 2);
 }
 
@@ -45,6 +45,104 @@ function display(parent,w,h,y,kit,labels) {
     map.needsUpdate=true;
   };
 }
+// Meter-like legends share units with the canvas fallback. The red post is
+// the anode on both diodes. The metal band identifies the cathode.
+export function componentLabel(p){
+  switch(p.kind){
+    case 'Capacitor':return tidy(p.value)+' µF';
+    case 'Inductor':return tidy(p.value)+' mH';
+    case 'Diode':return '0.7 V';
+    case 'LED':return '2 V';
+    case 'Fuse':return p.tripped?'OPEN':tidy(p.value)+' mA';
+    case 'LDR':return tidy(p.value)+' lx';
+    case 'Thermistor':return tidy(p.value)+' °C'
+  }
+}
+export const ledLevel=(p,fault)=>fault||p.floating?0:Math.min(1,Math.sqrt(Math.max(0,p.current||0)/.02));
+
+function labComponent(root,d,k){
+  const {ink,disk,mesh,box,group,satin,material}=k;
+  const digits=display(group(root,0,.027,.052),.13,.027,0,k,root.userData.labels);
+  const axial=(finish,x,r,w,y=.046)=>disk(root,finish,x,y,0,r,w,32).rotation.z=HALF;
+  const coat=props=>{
+    const mat=new THREE.MeshStandardMaterial(props);
+    mat.userData.local=true;
+    return mat
+  };
+  let refresh;
+  for(const sign of [-1,1])axial(satin,sign*.063,.004,.073);
+  if(d.kind==='Capacitor'){
+    axial(material('#1557b8',.32),0,.030,.109,.057);
+    for(const sign of [-1,1]){
+      axial(satin,sign*.054,.027,.004,.057);
+      axial('#183966',sign*.056,.013,.003,.057);
+      axial('#2d74d9',sign*.045,.0306,.004,.057);
+      box(root,'#eef8ff',sign*.005,.087,0,.003,.0015,.029)
+    }
+    for(const sign of [-1,1])box(root,'#eef8ff',sign*.016,.087,0,.019,.0015,.003)
+  }else if(d.kind==='Inductor'){
+    axial(ink,0,.015,.124,.055);
+    const points=[];
+    for(let i=0;i<=144;i++){
+      const a=i*TAU/16;
+      points.push(vector((i/144-.5)*.108,.055+.022*Math.cos(a),.022*Math.sin(a)))
+    }
+    const winding=new THREE.CatmullRomCurve3(points);
+    mesh(root,new THREE.TubeGeometry(winding,144,.0051,8,false),material('#f67b30',.27,.4),0,0,0);
+    for(const sign of [-1,1])axial('#223749',sign*.059,.026,.008,.055)
+  }else if(d.kind==='Diode'){
+    axial(material('#202330',.32),0,.022,.114,.049);
+    axial(satin,.037,.0225,.012,.049);
+    for(const sign of [-1,1])axial('#343c47',sign*.056,.019,.005,.049)
+  }else if(d.kind==='LED'){
+    disk(root,'#5e1829',0,.041,0,.040,.019);
+    disk(root,'#bf132f',0,.051,0,.037,.008);
+    const glass=coat({color:'#af1430',roughness:.2,emissive:'#ff1717'});
+    disk(root,glass,0,.063,0,.031,.021);
+    mesh(root,new THREE.SphereGeometry(.031,32,16,0,TAU,0,HALF),glass,0,.073,0);
+    const halo=coat({color:'#ff3131',transparent:true,depthWrite:false,emissive:'#ff1515'});
+    const glow=mesh(root,new THREE.SphereGeometry(.053,24,18),halo,0,.075,0);
+    box(root,'#ffdddd',.031,.053,0,.003,.006,.03);
+    refresh=(p,fault)=>{
+      const lit=ledLevel(p,fault);
+      glass.emissiveIntensity=lit*2;
+      glass.color.set('#af1430').lerp(new THREE.Color('#ff8173'),lit);
+      halo.opacity=.39*lit;glow.visible=lit>0
+    }
+  }else if(d.kind==='Fuse'){
+    for(const sign of [-1,1]){
+      axial(material('#a5bace',.24,.6),sign*.054,.022,.026,.05);
+      axial(satin,sign*.043,.023,.005,.05);
+      axial('#ac5b27',sign*.029,.0025,.025,.05)
+    }
+    axial(coat({color:'#bedff3',roughness:.15,transparent:true,opacity:.34,depthWrite:false}),0,.020,.087,.05);
+    const link=group(root,0,.05,0);
+    disk(link,'#a6532d',0,0,0,.0025,.036,12).rotation.z=HALF;
+    refresh=p=>{link.visible=!p.tripped}
+  }else if(d.kind==='Thermistor'){
+    const ceramic=coat({color:'#087f99',roughness:.28});
+    disk(root,ceramic,0,.044,0,.038,.028);
+    disk(root,ceramic,0,.058,0,.035,.005);
+    const name=display(root,.056,.023,.061,k,root.userData.labels);
+    refresh=p=>{
+      ceramic.color.set('#007f9b').lerp(new THREE.Color('#b83521'),clamp((p.value-30)/70,0,1));
+      name('NTC','#fff',legendAngle(p.yaw))
+    }
+  }else if(d.kind==='LDR'){
+    disk(root,'#9f5e2e',0,.042,0,.040,.026);
+    disk(root,'#f4da93',0,.056,0,.038,.004);
+    for(let i=-2;i<=2;i++){
+      box(root,'#a04d2c',i*.011,.0585,0,.004,.001,.04);
+      if(i<2)box(root,'#a04d2c',(i+.5)*.011,.0585,i%2?.018:-.018,.012,.001,.004)
+    }
+    for(const sign of [-1,1])disk(root,satin,sign*.031,.059,0,.004,.003,16);
+  }
+  return (p,fault)=>{
+    refresh?.(p,fault);
+    digits(componentLabel(p),p.tripped?'#bc2730':ink,legendAngle(p.yaw))
+  }
+}
+
 function buildDevice(root,d,k){
   const {ink,box,group,disk,mesh,material,satin,steel,contact,bake}=k;
   const data=root.userData;
@@ -178,7 +276,7 @@ function buildDevice(root,d,k){
       aura.opacity=.39*strength;
       halo.visible=strength>0;
     };
-  }
+  }else update=labComponent(root,d,k);
   bake(root);
   data.update=update;
   data.marker=k.selection(root,{length:.27,width:.15});

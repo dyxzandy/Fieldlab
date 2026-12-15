@@ -60,7 +60,7 @@ namespace Fieldlab
         {
             if (!circuits || i < 0 || i >= Circuit.Names.Length) return;
             Checkpoint();
-            SetCircuit(Circuit.Preset(i));
+            SetCircuit(Circuit.Preset(i),i>=5 ? 6 : 0);
             Home();
         }
 
@@ -310,15 +310,19 @@ namespace Fieldlab
             if (!circuits) return;
             if (circuit.fault) { Notify("Resolve the circuit fault before exporting readings."); return; }
             if (circuit.parts.Count == 0) { Notify("Add a component to collect readings."); return; }
-            var csv = new StringBuilder("id,kind,source_V,resistance_ohm,switch_closed,voltage_V,current_A,power_W,floating,red_terminal,black_terminal\n");
+            var csv = new StringBuilder("id,kind,source_V,resistance_ohm,switch_closed,voltage_V,current_A,power_W,floating,red_terminal,black_terminal,capacitance_uF,inductance_mH,fuse_mA,tripped,temperature_C,illuminance_lx,charge_C,energy_J\n");
             foreach (var d in circuit.parts)
             {
-                bool resistance = d.kind == DeviceKind.Resistor || d.kind == DeviceKind.Rheostat || d.kind == DeviceKind.Lamp;
-                csv.AppendFormat(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}\n",
+                string Setting(DeviceKind k) => d.kind==k ? Reading(d.value) : "";
+                csv.AppendFormat(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15},{16},{17},{18}\n",
                     d.id,d.kind,d.kind==DeviceKind.Battery ? Reading(d.value) : "",
-                    resistance ? Reading(d.value) : "",d.kind==DeviceKind.Switch ? d.closed.ToString() : "",
+                    d.Load ? Reading(d.Resistance) : "",d.kind==DeviceKind.Switch ? d.closed.ToString() : "",
                     d.floating ? "" : Reading(d.voltage),Reading(d.current),d.floating ? "" : Reading(d.power),
-                    d.floating,2*d.id,2*d.id+1);
+                    d.floating,2*d.id,2*d.id+1,Setting(DeviceKind.Capacitor),Setting(DeviceKind.Inductor),
+                    Setting(DeviceKind.Fuse),d.kind==DeviceKind.Fuse ? d.tripped.ToString() : "",
+                    Setting(DeviceKind.Thermistor),Setting(DeviceKind.LDR),
+                    !d.floating && d.kind==DeviceKind.Capacitor ? Reading(d.Charge) : "",
+                    !d.floating && d.Storage ? Reading(d.Energy) : "");
             }
             SaveCsv("Fieldlab-DC",csv);
         }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="70" viewBox="0 0 100 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<filter id="ldr-soft" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<linearGradient id="ldr-metal" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#667e91"/><stop offset="0.143" stop-color="#b2ced9"/><stop offset="0.286" stop-color="#f8ffff"/><stop offset="0.429" stop-color="#cedce4"/><stop offset="0.571" stop-color="#99aaba"/><stop offset="0.714" stop-color="#688095"/><stop offset="0.857" stop-color="#465a6e"/><stop offset="1.0" stop-color="#97b2bf"/></linearGradient>
+<linearGradient id="ldr-gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0.0" stop-color="#703823"/><stop offset="0.25" stop-color="#c47535"/><stop offset="0.5" stop-color="#fab660"/><stop offset="0.75" stop-color="#b2481a"/><stop offset="1.0" stop-color="#743815"/></linearGradient>
+<radialGradient id="ldr-cream" cx=".3" cy=".25" r=".8"><stop offset="0.0" stop-color="#ffffc5"/><stop offset="0.5" stop-color="#fadc98"/><stop offset="1.0" stop-color="#eea94e"/></radialGradient>
+</defs>
+<ellipse cx="49" cy="58" rx="24" ry="5" fill="#253e50" opacity=".24" filter="url(#ldr-soft)"/>
+<g transform="rotate(-16 50 35)">
+<path d="M42 25V60M56 25V65" stroke="#4f6374" stroke-width="4.6"/>
+<path d="M42 25V59M56 25V64" stroke="#becfd6" stroke-width="3"/>
+<path d="M41.4 25V59M55.4 25V64" stroke="#fff" stroke-width="1"/>
+<ellipse cx="52" cy="29" rx="22" ry="21" fill="url(#ldr-gold)" stroke="#723513"/>
+<ellipse cx="48" cy="27" rx="21" ry="21" fill="url(#ldr-cream)" stroke="#a04512" stroke-width="2"/>
+<path d="M32 27H36V17H42V37H48V17H54V37H60V27H64" stroke="#9b421e" stroke-width="3.3" fill="none"/>
+<g fill="url(#ldr-metal)" stroke="#805442"><circle cx="32" cy="27" r="2.8"/><circle cx="64" cy="27" r="2.8"/></g>
+</g>
+</svg>

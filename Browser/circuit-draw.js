@@ -1,3 +1,4 @@
+import {componentLabel,ledLevel} from './circuit-art.js';
 import {Vector3} from 'three';
 import {bracketShape} from './corners.js';
 
@@ -14,7 +15,7 @@ const tidy=x=>String(+Number(x).toFixed(2));
 function reading(p,fault,amps){
   const v=amps?p.current:p.voltage;
   if(fault||p.floating||!Number.isFinite(v))return '—';
-  if(amps&&Math.abs(v)>=1e-10&&Math.abs(v)<.001)return v.toExponential(1);
+  if(amps&&Math.abs(v)>=1e-10&&Math.abs(v)<.01)return Math.abs(v)<.00001?v.toExponential(1):v.toFixed(5);
   return (Math.abs(v)<1e-10?0:v).toFixed(amps&&Math.abs(v)<10?3:2);
 }
 function blend(g,colors){
@@ -226,6 +227,84 @@ function resistor(d,rheostat){
   }
   label(c,at(0,49,27),tidy(p.value)+' Ω',23*s,120*s,ink,angle);
 }
+// Project the cross-section of a horizontal cylinder independently of its
+// length to preserve proportions when a device is stretched or turned.
+function axialPart(d){
+  const {at,c,s,p,angle}=d;
+  const cap=p.kind==='Capacitor',coil=p.kind==='Inductor',fuse=p.kind==='Fuse';
+  const y=cap?57:coil?55:50,r=cap?30:coil?27:22;
+  const a=at(-60,0,y),b=at(60,0,y),w=dist(a,b);
+  const normal=q=>((q.y-a.y)*(b.x-a.x)-(q.x-a.x)*(b.y-a.y))/Math.max(.001,w);
+  const h=Math.max(.01,Math.hypot(normal(at(0,r,y)),normal(at(0,0,y+r))));
+  c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+  function tube(start,end,radius,colors){
+    c.beginPath();c.roundRect(start*w,-radius*h,(end-start)*w,2*h*radius,Math.min(.3*h,.06*w));
+    c.fillStyle=blend(c.createLinearGradient(0,-radius*h,0,radius*h),colors);c.fill()
+  }
+  if(cap){
+    tube(.06,.94,.94,metal);
+    tube(.08,.92,1,['#174387','#5facfa','#2466d3','#0c4d9a','#09336b']);
+    for(const x of [.15,.83])tube(x,x+.025,1,['#85c4f6','#bbdffb','#4283d8']);
+    const penWidth=Math.max(.8,Math.min(w*.028,h*.19));
+    for(const sign of [-1,1]){
+      const x=w*(.5+sign*.06);
+      stroke(c,[{x,y:-h*.53},{x,y:h*.53}],'white',penWidth);
+      stroke(c,[{x,y:0},{x:w*(.5+sign*.22),y:0}],'white',penWidth)
+    }
+  }else if(coil){
+    tube(0,1,.94,['#1e354b','#5b697e','#202f41','#132431']);
+    for(let i=0;i<9;i++)tube(.065+i*.098,.153+i*.098,1,['#904215','#ffce7f','#ef7b34','#bf4e1d','#7d2a0d'])
+  }else if(fuse){
+    tube(.1,.9,.84,['#71a5b9','#fff','#bfe3f2','#8cbbcf']);
+    const wire=(a,b)=>stroke(c,[{x:a*w,y:0},{x:b*w,y:0}],'#a04b26',5*s);
+    if(p.tripped){wire(.25,.4);wire(.6,.75)}else wire(.25,.75);
+    tube(0,.27,1,metal);tube(.73,1,1,metal)
+  }else{
+    tube(.06,.94,1,['#262c39','#5f6978','#293143','#1a1f2c','#080f1d']);
+    tube(.73,.83,1,metal)
+  }
+  c.restore()
+}
+function labComponent(d){
+  const {at,c,p,s,angle,fault}=d;
+  const text=componentLabel(p);
+  if(!text)return;
+  for(const sign of [-1,1]){
+    stroke(c,[at(sign*100,0,45),at(sign*25,0,45)],'#546e82',9*s);
+    stroke(c,[at(sign*100,0,47),at(sign*25,0,47)],'#dae6ef',5*s)
+  }
+  const o={x:0,y:0};
+  const ring=(y,r,color)=>roundShape(c,at,y,false,()=>ellipse(c,o,r,r,color));
+  if(p.kind==='LED'){
+    const brightness=ledLevel(p,fault);
+    ring(40,40,'#5e1829');ring(50,38,['#fa5254','#bb1524','#80071c']);
+    roundShape(c,at,74,true,()=>{
+      const glass=blend(c.createRadialGradient(-8,-12,1,0,0,32),['#ffaba3','#f5373d','#b40e2d','#63031a']);
+      ellipse(c,o,31,31,glass);
+      if(brightness){
+        c.save();c.globalAlpha=brightness;
+        const aura=blend(c.createRadialGradient(0,0,0,0,0,74),['#fff4c0','#ff7c5c','#ff1b2c77','#ff030400']);
+        ellipse(c,o,74,74,aura);c.restore()
+      }
+      ellipse(c,{x:-10,y:-14},5,7,'#ffffffaf')
+    })
+  }else if(p.kind==='Thermistor'){
+    ring(36,38,'#134d60');
+    ring(55,38,p.value<45?['#49c2c6','#15869b','#05485c']:['#dc9765','#be5439','#822c1b']);
+    label(c,at(0,0,57),'NTC',20*s,54*s,'#fff',angle)
+  }else if(p.kind==='LDR'){
+    ring(41,41,'#905223');ring(53,41,'#be5d28');
+    ring(55,36,['#ffffd4','#ffe1a6','#e9a443']);
+    const trace=[];
+    for(let i=-2;i<=2;i++){
+      const z=i%2?18:-18;
+      trace.push(at(i*11,z,57),at(i*11,-z,57))
+    }
+    stroke(c,trace,'#984424',5*s)
+  }else axialPart(d);
+  label(c,at(0,52,27),text,22*s,130*s,p.tripped?'#bc2730':ink,angle)
+}
+
 function toggle(d){
   const {c,s,p,at,angle}=d;
   for(const sign of [-1,1]){
@@ -353,6 +432,7 @@ export function drawCircuit(ctx,view,project){
       case 'Rheostat':resistor(d,true);break;
       case 'Switch':toggle(d);break;
       case 'Lamp':lamp(d);break;
+      default:labComponent(d);
     }
     terminals(d);
   }

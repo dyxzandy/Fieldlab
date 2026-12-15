@@ -39,8 +39,9 @@ namespace Fieldlab
                         Enum.IsDefined(typeof(DeviceKind),p.kind) && p.yaw>=0 && p.yaw<360 &&
                         Mathf.Abs(p.x)<=Circuit.CanvasLimit && Mathf.Abs(p.z)<=Circuit.CanvasLimit);
                     Require(p.ValidateSize());
-                    if(p.kind==DeviceKind.Battery) Require(Within(p.value,1,12));
-                    if(p.Load) Require(Within(p.value,1,p.kind==DeviceKind.Rheostat?500:1000));
+                    Require(Within(p.value,0,10000));
+                    if(p.Adjustable) Require(Within(p.value,p.Minimum,p.Maximum));
+                    if(p.Junction) Require(p.value==0);
                 }
                 var wires=new HashSet<long>();
                 foreach(var w in c.wires)

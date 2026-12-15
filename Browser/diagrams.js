@@ -23,11 +23,12 @@ function graph(width){
   return rect(30,93,width,480,'#f9fbfe',14,'#cfdaea')+rect(30,93,width,480,'url(#paper)',14);
 }
 const chip=(x,y,s,c)=>dot(x,y,7,'white',c,2.3)+line('M'+(x-3)+' '+y+'h6'+(s?'m-3 -3v6':''),c,1.8);
-const codes={Battery:'B',Switch:'S',Lamp:'L',Ammeter:'A',Voltmeter:'V',Resistor:'R',Rheostat:'VR'};
+const codes={Battery:'B',Switch:'S',Lamp:'LA',Ammeter:'A',Voltmeter:'V',Resistor:'R',Rheostat:'VR',
+  Capacitor:'C',Inductor:'L',Diode:'D',LED:'LED',Fuse:'F',Thermistor:'RT',LDR:'LDR'};
 function meter(p,fault){
   const a=p.kind==='Ammeter',v=a?p.current:p.voltage;
   if(fault||!Number.isFinite(v)||!a&&p.floating)return '—';
-  return v.toFixed(!a?2:Math.abs(v)>0&&Math.abs(v)<.001?5:3)+(a?' A':' V');
+  return v.toFixed(!a?2:Math.abs(v)>0&&Math.abs(v)<.01?5:3)+(a?' A':' V');
 }
 function symbol(p,fault){
   let icon='',v='',tint=ink;
@@ -41,6 +42,30 @@ function symbol(p,fault){
     icon=span(33)+line('M-33 0l6 -11 11 22 11 -22 11 22 11 -22 11 22 5 -11');
     if(p.kind==='Rheostat')icon+=line('M-23 20L23 -20m-11 2 11 -2 -3 11',blue,2.8);
     v=p.value+' Ω';
+  }else if(p.kind==='Capacitor'){
+    icon=span(6)+line('M-6 -19V19M6 -19V19');
+    v=p.value+' µF';
+  }else if(p.kind==='Inductor'){
+    icon=span(32)+line('M-32 0a8 11 0 0 1 16 0a8 11 0 0 1 16 0a8 11 0 0 1 16 0a8 11 0 0 1 16 0');
+    v=p.value+' mH';
+  }else if(p.kind==='Diode'||p.kind==='LED'){
+    const led=p.kind==='LED',lit=led&&!fault&&p.current>1e-8;
+    tint=lit?red:ink;
+    icon=span(13)+'<path d="M-13 -15L13 0L-13 15Z" fill="'+tint+'"/>'+line('M13 -15V15');
+    if(led)icon+=line('M19 -5l12 -12m-7 0h7v7M30 -5l12 -12m-7 0h7v7',tint,2.3);
+    v=led?'2 V':'0.7 V';
+  }else if(p.kind==='Fuse'){
+    tint=p.tripped?red:ink;
+    icon=span(25)+line('M-25 -10H25V10H-25Z',tint,2.6)+
+      line(p.tripped?'M-25 0H-12M12 0H25':'M-25 0H25',tint,2.6);
+    v=p.tripped?'Open':p.value+' mA';
+  }else if(p.kind==='Thermistor'||p.kind==='LDR'){
+    const ldr=p.kind==='LDR',r=ldr?24:33;
+    icon=span(r)+(ldr?dot(0,0,24,'white',ink,2.4)+line('M-24 0H-17M17 0H24',ink,2.6):'')+
+      line(ldr?'M-17 -8H17V8H-17Z':'M-33 -10H33V10H-33Z',ink,2.6);
+    icon+=ldr?line('M-47 -21l13 13m0 -6v6h-6M-38 -24l12 12m0 -6v6h-6',blue,2.3):
+      line('M-31 18H-19L23 -18',blue,2.7);
+    v=p.value+(ldr?' lx':' °C');
   }else if(p.kind==='Lamp'){
     const lit=!fault&&p.power>.00001;
     icon=span(20)+dot(0,0,20,lit?'#ffe5a5':'white',ink,3)+line('M-14 -14L14 14M-14 14L14 -14',ink,2.6);
@@ -56,7 +81,7 @@ function symbol(p,fault){
   const px=Math.round(60*Math.cos(p.yaw*DEG)),py=Math.round(60*Math.sin(p.yaw*DEG));
   out+=chip(-px,-py,true,red)+chip(px,py,false,ink);
   if(meterText)out+=txt(0,7,codes[p.kind],21,tint,700,'middle');
-  const caption=txt(0,-26,id,15,muted,700,'middle')+txt(0,38,v,17,tint,700,'middle');
+  const caption=txt(0,p.kind==='LDR'?-28:-26,id,15,muted,700,'middle')+txt(0,p.kind==='LDR'?41:38,v,17,tint,700,'middle');
   if(vertical&&p.kind==='Battery'){
     out+=txt(-11,-30,id,15,muted,700,'end')+txt(-9,43,v,16,tint,700,'end');
   } else out+=vertical?'<g transform="rotate(-90)">'+caption+'</g>':caption;
@@ -218,7 +243,7 @@ export function schematic(input){
   svg+=line('M501 605h28M515 591v8M515 611v8',wire,2.6)+txt(541,610,'No connection',15);
   if(supply.length===1&&!c.fault){
     const b=supply[0];
-    const value=x=>x.toFixed(Math.abs(x)>0&&Math.abs(x)<.001?5:3);
+    const value=x=>x.toFixed(Math.abs(x)>0&&Math.abs(x)<.01?5:3);
     svg+=txt(1086,610,'Supply   '+value(b.current)+' A    ·    '+value(b.power)+' W',16,ink,700,'end');
   }
   return svg+txt(32,640,alias?'Matching N labels also connect.':'Terminal signs show meter polarity. Lines that cross without a dot are separate wires.',15,muted)+'</svg>';

@@ -6,7 +6,8 @@ const prefix='fieldlab.library.1.';
 const legacy=['fieldlab.design','fieldlab.circuit.1'];
 const clean=name=>name.trim().replace(/\s+/g,' ');
 const fold=name=>clean(name).normalize('NFKC').toLowerCase();
-const keyFor=(name,electric)=>prefix+(electric?'circuit.':'mechanics.')+fold(name);
+const workspaceLabel=key=>key==='labs'?'More labs':key==='magnetism'?'Magnetism':key?'Circuits':'Mechanics';
+const keyFor=(name,electric)=>prefix+(electric==='labs'?'labs.':electric==='magnetism'?'magnetism.':electric?'circuit.':'mechanics.')+fold(name);
 const temporary=new Map();
 
 export function suggestName(title,list,electric){
@@ -35,6 +36,11 @@ function unpack(key,raw,session=false){
   }
   const {text,name,updated}=entry;
   const file=JSON.parse(text);
+  if(['magnetism','labs'].includes(file.workspace)){
+    const {electric}=decodeDesign(text);
+    if(key!==keyFor(name,electric)||!Number.isFinite(updated)||!Number.isFinite(new Date(updated).valueOf()))throw Error('Unreadable design');
+    return {key,raw,old,text,name,updated,electric,session}
+  }
   const electric=file.workspace==='circuits';
   const meta=electric?file.circuit:file.mechanics;
   const info=(electric?circuits:mechanics)[meta.lesson];
@@ -172,10 +178,10 @@ export function openLibrary({icon,pic,dialog,close,notify,currentDesign,readFile
       'Saved in this browser. Export JSON to keep a separate copy.';
     if(damaged)note.textContent+=' Some saves could not be read.';
     list.replaceChildren();
-    designs.filter(d=>fold(d.name+' '+(d.electric?'circuits':'mechanics')).includes(query)).forEach((entry,i)=>{
+    designs.filter(d=>fold(d.name+' '+workspaceLabel(d.electric)).includes(query)).forEach((entry,i)=>{
       const row=document.createElement('div');
       row.className='savedDesign';
-      const preview=entry.art?pic(entry.art):icon(entry.electric?'Zap':'Orbit');
+      const preview=entry.art?pic(entry.art):icon(entry.electric==='labs'?'FlaskConical':entry.electric==='magnetism'?'Magnet':entry.electric?'Zap':'Orbit');
       row.innerHTML='<button data-open-design><span class="designArt">'+preview+'</span>'+
         '<span><b></b><small></small></span></button>'+
         (!entry.old&&entry.electric===electric?'<button data-update-design>Update</button>':'')+
@@ -186,7 +192,7 @@ export function openLibrary({icon,pic,dialog,close,notify,currentDesign,readFile
       open.title='Open '+entry.name;
       open.querySelector('b').textContent=entry.name;
       const when=entry.old?'Earlier save':entry.session?'This tab only':date.format(entry.updated);
-      open.querySelector('small').textContent=(entry.electric?'Circuits':'Mechanics')+' · '+when;
+      open.querySelector('small').textContent=workspaceLabel(entry.electric)+' · '+when;
       open.onclick=()=>readFileText(entry.text);
       if(update){
         update.title='Update '+entry.name+' with current design';
@@ -199,7 +205,7 @@ export function openLibrary({icon,pic,dialog,close,notify,currentDesign,readFile
     });
     if(!list.children.length){
       const empty=document.createElement('p');
-      empty.textContent=designs.length?'No matching designs.':'Save a setup or circuit to reopen it here.';
+      empty.textContent=designs.length?'No matching designs.':'Save a design to reopen it here.';
       list.append(empty);
     }
   }

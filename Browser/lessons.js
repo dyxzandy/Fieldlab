@@ -28,9 +28,15 @@ export const circuits = [
   ["Series circuits", "How is voltage shared by two resistors in series?", "Voltmeter"],
   ["Parallel circuits", "How do the branch currents compare with the total?", "Ammeter"],
   ["Electric power", "How does the rheostat change the lamp’s power?", "Lamp"],
-  ["Blank circuit", "Add a battery and a load, then connect the terminals.", ""]
+  ["Blank circuit", "Add a battery and a load, then connect the terminals.", ""],
+  ["RC charging", "How long does the capacitor take to reach 63% of the supply voltage?", "Capacitor"],
+  ["RL circuit", "How does inductance change the rate at which current rises?", "Inductor"],
+  ["LED circuit", "How does a series resistor limit the current through an LED?", "LED"],
+  ["Temperature sensor", "How does temperature affect the voltage across an NTC thermistor?", "Thermistor"],
+  ["Light sensor", "How does illuminance change the output of a voltage divider?", "LDR"],
+  ["Fuse protection", "What current opens the fuse and stops the flow?", "Fuse"]
 ];
-export const circuitsOrder = [0, 3, 1, 2];
+export const circuitsOrder = [0, 3, 1, 2, 5, 6, 7, 8, 9, 10];
 
 export function environment(lesson){
   return {gravity:9.81,gravityX:0,gravityZ:0,friction:[2,3,17,18].includes(lesson)?0:.18,bounce:.35,rails:false};

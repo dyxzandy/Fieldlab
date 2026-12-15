@@ -17,7 +17,7 @@ function balanced(c){
 }
 
 test('All starters obey Ohm’s law and conserve power',()=>{
-  assert.equal(names.length,5);
+  assert.equal(names.length,11);
   assert.equal(preset(4).parts.length,0);
   for(const [i,amps,volts] of [[0,.06,6],[1,.02,2],[2,.09,6],[3,6/110,360/110]]){
     const c=preset(i),[src,r,a,v,s]=c.parts;
