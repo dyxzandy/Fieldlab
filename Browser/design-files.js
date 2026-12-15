@@ -1,3 +1,5 @@
+import {updateLinks} from './lab-transfer.js';
+import {readLabItems} from './lab-objects.js';
 // Portable v1 designs use Unity's coordinate system, enum order and SI units.
 // Keep this contract in sync with DesignFiles.cs. Only design inputs travel.
 import {readInvestigation} from './investigations.js';
@@ -38,6 +40,8 @@ export function encodeDesign(data,electric){
     wires:data.wires.map(w=>({a:w.a,b:w.b}))};
   else file.mechanics={lesson,schemaVersion:2,...data.settings,gravityZ:-data.settings.gravityZ,
     parts:data.parts.map(p=>mirror({...copy(p,fields),kind:mechanics.indexOf(p.kind)}))};
+  if(!electric&&data.labItems?.length)file.mechanics.labItems=readLabItems(data.labItems);
+  if(!electric&&data.labLinks?.length)file.mechanics.labLinks=data.labLinks;
   return JSON.stringify(file,null,2)
 }
 export function decodeDesign(text){
@@ -104,8 +108,15 @@ export function decodeDesign(text){
     if(p.mount)valid(p.kind==='Mass'&&['Cart','Block'].includes(find(p.mount)?.kind));
     if(link(p))valid(p.length>0&&p.a!==p.b&&[p.a,p.b].every(id=>find(id)&&!link(find(id))&&find(id).kind!=='Gate'))
   }
+  const extra={};
+  if('labItems' in input)extra.labItems=readLabItems(input.labItems);
+  if('labLinks' in input){
+    valid(Array.isArray(input.labLinks)&&input.labLinks.length<=100);
+    extra.labLinks=updateLinks(input.labLinks,extra.labItems||[],parts.filter(moving));
+    valid(extra.labLinks.length===input.labLinks.length)
+  }
   layout(parts);
-  return {electric,data:{parts,settings,lesson,selected:parts[0]?.id??null,sensor:parts.find(moving)?.id??null}}
+  return {electric,data:{parts,settings,lesson,...extra,selected:parts[0]?.id??null,sensor:parts.find(moving)?.id??null}}
 }
 
 export function editableDiagram(svg,text){

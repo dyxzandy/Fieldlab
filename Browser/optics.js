@@ -46,6 +46,20 @@ function gradient(c,x1,y1,x2,y2,colors){
   colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
   return g
 }
+// Rail positions are fixed in the apparatus coordinate system. The pointer
+// can grab a knob off-center without introducing a jump in the reading.
+function rail(c,pin,v,key,hint,x,y,width,min,max,color,steps=0){
+  line(c,x,y,x+width,y,'#e0e7ee',8);
+  line(c,x,y,x+width,y,color,5);
+  if(steps)for(let i=0;i<=steps;i++)dot(c,x+i*width/steps,y,2.6,slate);
+  const px=x+width*(v[key]-min)/(max-min);
+  dot(c,px,y,6,ink);dot(c,px,y,4,'white');
+  pin?.({x:px,y,key,hint,r:19,map:({start,dx})=>({[key]:start[key]+dx*(max-min)/width})})
+}
+function spectrumRail(c,pin,v,x,y,width){
+  const g=gradient(c,x,y,x+width,y,[390,445,500,550,590,640,720].map(n=>spectrum(n)));
+  rail(c,pin,v,'wavelength','Drag to tune the wavelength',x,y,width,380,750,g)
+}
 function imaging({distance:p,height,power,curvature}){
   const P=power??2*curvature; // For a spherical mirror P = 2/R.
   const f=P===0?null:100/P, denom=P*p/100-1;
@@ -56,19 +70,18 @@ function imaging({distance:p,height,power,curvature}){
 function glass(c,x,y,r,mirror,P){
   // Icon thickness and curvature are exaggerated. Rays change direction
   // at the principal plane in this first-order image construction.
-  const d=Math.min(15,r*.12);
+  const d=Math.min(18,r*.14),bend=P/20*d;
   c.save();c.translate(x,y);
-  const sign=Math.sign(P);
   if(mirror){
-    c.beginPath();c.moveTo(-sign*d,-r);
-    c.quadraticCurveTo(sign*d,0,-sign*d,r);
-    c.lineTo(6-sign*d,r);c.quadraticCurveTo(sign*d+6,0,6-sign*d,-r);
+    c.beginPath();c.moveTo(-bend,-r);
+    c.quadraticCurveTo(bend,0,-bend,r);
+    c.lineTo(6-bend,r);c.quadraticCurveTo(bend+6,0,6-bend,-r);
     c.closePath();c.fillStyle=gradient(c,0,-r,0,r,['#516479','#b3c5d5','#778d9e']);c.fill();
     c.lineWidth=1.2;c.strokeStyle='#3f5664';c.stroke();
-    c.beginPath();c.moveTo(-sign*d,-r);c.quadraticCurveTo(sign*d,0,-sign*d,r);
+    c.beginPath();c.moveTo(-bend,-r);c.quadraticCurveTo(bend,0,-bend,r);
     c.strokeStyle='#f3fdff';c.lineWidth=1.3;c.stroke()
   }else{
-    const edge=P>0?1:d+2,center=P>0?d:P<0?3:edge;
+    const edge=3-Math.min(0,bend),center=3+Math.max(0,bend);
     c.beginPath();c.moveTo(-edge,-r);
     c.quadraticCurveTo(edge-2*center,0,-edge,r);c.lineTo(edge,r);
     c.quadraticCurveTo(2*center-edge,0,edge,-r);c.closePath();
@@ -78,22 +91,18 @@ function glass(c,x,y,r,mirror,P){
   c.restore()
 }
 function bench(mirror){
-  return (c,w,h,v)=>{
+  return (c,w,h,v,t,pin)=>{
     const compact=begin(c,w,h),{f,q,hi,m,P}=imaging(v);
     const type=mirror?(P>0?'Concave':P<0?'Convex':'Plane'):(P>0?'Converging':P<0?'Diverging':'Flat');
     heading(c,w,type+(mirror?' mirror':' lens'),q==null?'Parallel rays':m>0?'Virtual · upright':'Real · inverted',compact);
     const top=36,bottom=h-36,mid=(top+bottom)/2,R=(bottom-top)*.47;
-    const p=v.distance,obj=v.height,dir=mirror?-1:1;
+    const p=v.distance,obj=v.height,dir=mirror?-1:1,position=v.position??0;
     const xImage=q===null?null:dir*q,xf=dir*f;
-    // Avoid a disappearing object right at focus. Continue the output rays
-    // to the edge of the visible bench if the image falls beyond the scale.
-    const maxRange=Math.max(40,5*p),visible=q!==null&&Math.abs(q)<=maxRange;
-    const focus=f!==null&&Math.abs(f)<=2*p?xf:0;
-    const extents=[-p,0,focus,mirror?focus*2:-focus];
-    if(visible)extents.push(xImage);
-    const lo=Math.min(...extents),high=Math.max(...extents),span=high-lo;
-    const sx=w*.77/span,x0=w*.115-lo*sx,sy=R*.69/Math.max(obj,visible?Math.abs(hi):0);
+    // A fixed scale keeps the object attached to the cursor, even as the
+    // image recedes to infinity. Distances on the rule are relative to the optic.
+    const sx=(w-44)/220,x0=22+(130+position)*sx,sy=.88*R/15;
     const objectX=x0-p*sx,imageX=x0+xImage*sx;
+    const visible=q!==null&&imageX>=12&&imageX<=w-12&&Math.abs(hi*sy)<R;
     const step=[.5,1,2,5,10,20,25,50,100,200,500].find(d=>d*sx>=50)||500;
     for(let i=Math.ceil((10-x0)/(step*sx));i<=(w-10-x0)/(step*sx);i++){
       const x=x0+i*step*sx;
@@ -117,23 +126,45 @@ function bench(mirror){
     }
     c.restore();
     const Y=mid-obj*sy;
-    if(focus!==0){
+    if(f!==null){
       for(const [x,name] of [[x0+xf*sx,'F'],[x0+(mirror?2:-1)*xf*sx,mirror?'C':'F′']]){
         if(x<12||x>w-12)continue;
         dot(c,x,mid,3,slate);
         const blocked=Math.abs(x-imageX)<14&&visible&&hi<0;
-        label(c,name,x+(blocked?10:0),mid+14,{color:slate,size:11})
+        label(c,name,x+(blocked?10:0),mid+17,{color:slate,size:11})
       }
     }
     arrow(c,objectX,mid,objectX,Y,blue,P===0&&!mirror?7:3,1,11);
     if(visible)arrow(c,imageX,mid,imageX,mid-hi*sy,purple,3,1,11);
-    const labelY=Y-12,objectText=compact?'O':'Object';
+    const labelY=Y-17,objectText=compact?'O':'Object';
     const tooClose=visible&&Math.abs(imageX-objectX)<62&&hi>0;
     label(c,objectText,objectX,clamp(labelY,top+6,mid-10),{color:blue,bold:true,size:compact?11:12,halo:true});
     if(visible){
       const imageText=compact?'I':'Image',y=mid-hi*sy+(hi<0?12:-12);
       label(c,imageText,imageX,tooClose?mid+23:clamp(y,top+6,bottom-6),{color:purple,bold:true,size:compact?11:12,halo:true})
-    }else if(q!==null)label(c,'Image beyond scale',w/2,bottom-11,{color:purple,bold:true});
+    }else if(q!==null)label(c,'Image beyond scale',w/2,bottom-17,{color:purple,bold:true,halo:true});
+    // The two feet slide independently. Dragging the optic changes the
+    // distance by exactly the same amount, leaving the object in place.
+    for(const [x,color] of [[objectX,blue],[x0,slate]]){
+      line(c,x,mid+2,x,bottom-6,color,1,[2,4]);
+      line(c,x-6,bottom-4,x+6,bottom-4,color,5)
+    }
+    pin?.({x:objectX,y:bottom-4,key:'distance',hint:'Slide the object',r:17,
+      map:({start,dx})=>({distance:start.distance-dx/sx})});
+    pin?.({x:objectX,y:Y,key:'height',hint:'Move and stretch the object',r:22,
+      map:({start,dx,dy})=>({distance:start.distance-dx/sx,height:start.height-dy/sy})});
+    const move=({start,dx})=>{
+      const pos=start.position??0;
+      const d=clamp(dx/sx,Math.max(-30-pos,5-start.distance),Math.min(30-pos,100-start.distance));
+      return {position:pos+d,distance:start.distance+d}
+    };
+    pin?.({x:x0,y:mid,key:'position',hint:mirror?'Slide the mirror':'Slide the lens',w:32,h:R*1.58,map:move});
+    const key=mirror?'curvature':'power',limit=mirror?10:20;
+    const width=Math.min(w*.21,126);
+    // Keep the signed power dial accessible at zero power and beyond the
+    // ends of the ruler, where there is no focal point to grab.
+    rail(c,pin,v,key,mirror?'Bend the mirror':'Change lens power',x0-width/2,top+9,width,-limit,limit,'#8ba9bd');
+    line(c,x0,top+15,x0,top+19,slate,1.5);
     c.restore()
   }
 }
@@ -142,9 +173,11 @@ function imageLab(mirror){
     id:mirror?'mirror':'lens',title:mirror?'Curved mirrors':'Thin lenses',
     question:mirror?'When does the reflected image turn upright?':'How does object distance change image size?',
     kit:(mirror?'Mirror':'Lens')+' · Optical bench · Object arrow',
+    optional:['position'],
     controls:[
       mirror?['curvature','Curvature','m⁻¹',-10,10,.25,2.5]:['power','Optical power','D',-20,20,.25,5],
-      ['distance','Object distance','cm',5,100,1,50],['height','Object height','cm',1,15,.5,6]
+      ['distance','Object distance','cm',5,100,1,50],['height','Object height','cm',1,15,.5,6],
+      ['position','Bench shift','cm',-30,30,1,0]
     ],
     measure(v){
       const {f,q,m,hi}=imaging(v);
@@ -153,7 +186,7 @@ function imageLab(mirror){
     draw:bench(mirror),
     guide:(mirror?'Positive curvature gives a concave mirror, zero a plane mirror and negative curvature a convex one. The focus is halfway to the center of curvature C.':
       'Positive power gives a converging lens. Negative power gives a diverging lens. Focal length in meters equals 1 divided by power in diopters.')+
-      ' Move the blue object O from 50 cm to the 20 cm focus, then closer. The purple image I goes to infinity when the outgoing rays are parallel. Dashed extensions locate virtual images. Negative image distance means virtual, negative height means inverted. The diagram uses paraxial rays with an enlarged vertical scale.'
+      ' Drag the blue object tip to move or resize it. Slide the optic along the bench or tune its power using the control above it. Bench shift translates the entire setup. Move the object from 50 cm to the 20 cm focus, then closer. The purple image goes to infinity when the outgoing rays are parallel. Dashed extensions locate virtual images. Negative image distance means virtual, negative height means inverted. The diagram uses paraxial rays with an enlarged vertical scale.'
   }
 }
 
@@ -181,7 +214,7 @@ const refraction={
     const {refracted,critical,R}=snell(v);
     return [['Refracted angle',refracted,'°'],['Critical angle',critical,'°'],['Reflected power',100*R,'%'],['Transmitted power',100*(1-R),'%']]
   },
-  draw(c,w,h,v){
+  draw(c,w,h,v,t,pin){
     const small=begin(c,w,h),{angle,n1,n2}=v,{refracted,critical,R}=snell(v);
     const cx=w/2,cy=h/2,r=Math.max(22,Math.min(w/2-25,h/2-32));
     const half=Math.PI/2,inc=angle*rad;
@@ -193,7 +226,11 @@ const refraction={
     for(let i=0;i<360;i+=5){
       const a=i*rad,major=i%30===0;
       line(c,...point(a,r),...point(a,r-(major?9:4)),major?'#657e92':'#94acba');
-      if(major&&i%90&&r>98)label(c,Math.min(i%180,180-i%180)+'°',...point(a,r+15),{size:11,color:slate})
+      if(major&&i%90&&r>98){
+        const [x,y]=point(a,r+15);
+        if(x>w*.22+32||Math.min(y,h-y)>55)
+          label(c,Math.min(i%180,180-i%180)+'°',x,y,{size:11,color:slate})
+      }
     }
     line(c,0,cy,w,cy,'#7093a5',1.5);
     line(c,cx,cy-r-9,cx,cy+r+9,slate,1,[5,4]);
@@ -211,6 +248,13 @@ const refraction={
       arrow(c,...endpoints,beam,1.2+2*power,.58,small?7:9)
     };
     ray(-inc,true,1);ray(inc,false,R);
+    const [sx,sy]=point(-inc,.94*r);
+    c.save();c.translate(sx,sy);c.rotate(-inc);
+    c.fillStyle='#4a6076';c.fillRect(-9,-11,18,21);
+    c.fillStyle='#93a9ba';c.fillRect(-7,-9,14,14);
+    line(c,-5,10,5,10,beam,3);c.restore();
+    pin?.({x:sx,y:sy,key:'angle',hint:'Rotate the ray box',r:26,
+      map:({dx,dy})=>({angle:Math.atan2(Math.max(0,cx-sx-dx),Math.max(0,cy-sy-dy))/rad})});
     if(inc>.025)arc(c,cx,cy,.26*r,-half-inc,-half,amber,2);
     if(refracted!==null){
       const angle=refracted*rad;
@@ -219,14 +263,19 @@ const refraction={
     }
     dot(c,cx,cy,3.5,ink);
     const size=small?12:14,offset=small?13:18;
-    for(const [n,y] of [[n1,19],[n2,h-19]])label(c,'n = '+n.toFixed(2),offset,y,{size,align:'left',bold:true});
+    for(const [key,y] of [['n1',19],['n2',h-19]]){
+      label(c,'n = '+v[key].toFixed(2),offset,y,{size,align:'left',bold:true});
+      const s=y+(key==='n1'?22:-22),width=Math.min(112,w*.22);
+      rail(c,pin,v,key,key==='n1'?'Change the upper index':'Change the lower index',offset,s,width,1,2.5,
+        gradient(c,offset,s,offset+width,s,['#e7f6ff','#327ba0']))
+    }
     label(c,angle+'° in',w-offset,19,{size,color:amber,bold:true,align:'right'});
     const msg=refracted==null?(small?'TIR':'Total internal reflection'):fmt(refracted)+'° out';
     label(c,msg,w-offset,h-19,{size,color:teal,bold:true,align:'right'});
     if(r>82)label(c,'Normal',cx,17,{size:11,color:slate});
     c.restore()
   },
-  guide:'Use air (1.00) above glass (1.50). Measure angles from the dashed normal. Compare n₁ sin θ₁ with n₂ sin θ₂. Swap the indices and raise the angle past the purple critical mark. Total internal reflection (TIR) leaves no transmitted ray. Reflected and transmitted power assume unpolarized light and no absorption.'
+  guide:'Drag the ray box around the protractor. Use the two blue scales to set air (1.00) above glass (1.50). Measure angles from the dashed normal. Compare n₁ sin θ₁ with n₂ sin θ₂. Swap the indices and raise the angle past the purple critical mark. Total internal reflection (TIR) leaves no transmitted ray. Reflected and transmitted power assume unpolarized light and no absorption.'
 };
 
 // Normal incidence. λ/d is dimensionless. A grazing ray travels parallel
@@ -250,11 +299,13 @@ const interference={
     const {spacing,angle,y}=fringe(v);
     return [['Fringe spacing ≈',spacing,'mm'],['Bright position',y,'mm'],['Bright angle',angle,'°'],['Path difference',v.wavelength*v.order,'nm']]
   },
-  draw(c,w,h,v){
+  draw(c,w,h,v,t,pin){
     const compact=begin(c,w,h),{ratio,y}=fringe(v),color=spectrum(v.wavelength,38);
     heading(c,w,'Double slit',v.wavelength+' nm',compact);
+    spectrumRail(c,pin,v,w*.36,19,w*.30);
     // The optical path sketch separates the slits so both paths are visible.
-    const mid=w/2,top=34,sy=top+.19*(h-62),plate=top+.55*(h-62),bottom=h-36;
+    const mid=w/2,top=34,sy=top+.19*(h-62),bottom=h-36;
+    const travel=.1*(h-62),plate=top+.4*(h-62)+(v.distance-.2)*travel;
     const gap=w*.13*(.5+v.separation),half=w/2-16;
     const L=v.distance*1000,range=5.6*ratio*L;
     const screenX=value=>mid+half*value/range;
@@ -273,7 +324,9 @@ const interference={
       c.beginPath();c.moveTo(x,sy);c.lineTo(16,plate);c.lineTo(w-16,plate);c.closePath();c.fill();
       c.restore();
       line(c,x,sy,selected,plate,color,2);
-      dot(c,x,sy,2.8,color)
+      dot(c,x,sy,2.8,color);
+      pin?.({x,y:sy,key:'separation',hint:'Adjust slit separation',r:21,
+        map:({start,dx})=>({separation:start.separation+Math.sign(x-mid)*dx/(.13*w)})})
     }
     line(c,mid,sy+4,mid,plate,slate,1,[4,4]);
     const stripHeight=Math.min(46,(bottom-plate)*.4),base=plate+stripHeight;
@@ -293,6 +346,10 @@ const interference={
     line(c,16,bottom,w-16,bottom,lineGrey);
     line(c,selected,plate-8,selected,bottom,ink,1,[3,3]);
     dot(c,selected,plate,4,ink);dot(c,selected,plate,2,'white');
+    pin?.({x:selected,y:plate,key:'order',hint:'Select a bright fringe',r:19,
+      map:({start,dx})=>({order:start.order+dx*5.6/half})});
+    pin?.({x:mid,y:plate+stripHeight*.6,key:'distance',hint:'Move the screen up or down',w:half*1.8,h:stripHeight*.76,
+      map:({start,dy})=>({distance:start.distance+dy/travel})});
     for(const m of [-4,-2,0,2,4]){
       const coord=maxima(ratio,m,L).y,x=screenX(coord);
       line(c,x,bottom,x,bottom+4,slate);
@@ -300,13 +357,13 @@ const interference={
     }
     label(c,'mm',w-6,bottom+15,{align:'right',size:11,color:slate});
     if(!compact){
-      label(c,'Slits',16,sy-14,{align:'left',color:slate});
-      label(c,'Screen',16,plate-15,{align:'left',color:slate});
+      label(c,'Slits · '+fmt(v.separation)+' mm',16,sy-14,{align:'left',color:slate});
+      label(c,'Screen · '+fmt(v.distance)+' m',16,plate-15,{align:'left',color:slate});
       label(c,'m = '+v.order,clamp(selected+12,50,w-60),plate-15,{align:'left',color:ink,bold:true})
     }
     c.restore()
   },
-  guide:'Light reaches a bright fringe when the path difference is an integer number of wavelengths. Select an order and compare its position with mλL/d. The lower trace shows relative intensity for two identical narrow slits in the far field. The screen rescales in millimeters. The paths above it are schematic.'
+  guide:'Slide either slit sideways, drag the screen vertically or tune the wavelength along the spectrum. Drag the marker on the screen edge to choose a bright fringe. Light reaches a bright fringe when the path difference is an integer number of wavelengths. Compare its position with mλL/d. The lower trace shows relative intensity for two identical narrow slits in the far field. The screen rescales in millimeters. The paths above it are schematic.'
 };
 function orders(v){
   const ratio=v.wavelength*v.density*1e-6;
@@ -320,17 +377,20 @@ const grating={
     const {angle,y,maxOrder}=orders(v);
     return [['Line spacing',1000/v.density,'µm'],['Order angle',angle,'°'],['Screen position',y,'cm'],['Highest order',maxOrder,'']]
   },
-  draw(c,w,h,v){
-    const small=begin(c,w,h),{angle,maxOrder,ratio}=orders(v);
-    const cx=w/2,cy=h-clamp(h*.2,34,70),r=Math.max(20,Math.min(w/2-35,cy-55));
+  draw(c,w,h,v,t,pin){
+    const small=begin(c,w,h),{angle,maxOrder,ratio,y:height}=orders(v);
+    const cx=w/2,foot=clamp(h*.2,34,70),r=Math.max(20,Math.min(w/2-35,h-foot-55));
+    const cy=(h-foot+55+r)/2;
     const point=(a,d)=>[cx+d*Math.sin(a),cy-d*Math.cos(a)];
     const color=spectrum(v.wavelength,36);
     heading(c,w,'Order '+v.order,angle===null?'No such order':angle===90?'Grazing ray':fmt(angle)+'°',small);
+    rail(c,pin,v,'order','Select an order',w*.32,19,w*.31,1,5,'#8ea6bd',4);
     arc(c,cx,cy,r,Math.PI,Math.PI*2,lineGrey,1.5);
     for(let deg=-90;deg<=90;deg+=5){
       const a=deg*rad;
       line(c,...point(a,r),...point(a,r-(deg%30?4:9)),slate);
-      if(!(deg%30))label(c,Math.abs(deg)+'°',...point(a,r+16),{size:11,color:slate})
+      if(!(deg%30)&&(deg!==-90||r*.92*v.distance/200>18))
+        label(c,Math.abs(deg)+'°',...point(a,r+16),{size:11,color:slate})
     }
     line(c,12,cy,w-12,cy,lineGrey,1,[5,4]);
     if(angle!=null)arc(c,cx,cy,r*.38,-Math.PI/2,angle*rad-Math.PI/2,teal,2);
@@ -342,16 +402,36 @@ const grating={
       if(active)dot(c,x,y,2,'white');
       c.restore();
     }
-    const width=Math.min(r*.46,70);
-    line(c,cx-width,cy+3,cx+width,cy+3,ink,4);
-    const step=clamp(13-v.density/150,3,12);
-    for(let x=cx-width+4;x<cx+width;x+=step)line(c,x,cy+2,x,cy+4,'#d2e6ed',1);
-    arrow(c,cx,h-5,cx,cy+7,color,3,.74,8);
-    label(c,'Grating',cx-width-9,cy+13,{align:'right',color:slate,size:small?11:12});
-    label(c,v.wavelength+' nm',cx+12,(h+cy+5)/2,{align:'left',color, size:12,bold:true});
+    // Project screen positions with the same spatial scale in both axes.
+    // A dashed line is an observation plane, leaving all orders visible.
+    const scale=r*.92/200,screen=cy-scale*v.distance;
+    line(c,15,screen,w-15,screen,teal,1.5,[5,4]);
+    label(c,fmt(v.distance)+' cm',17,screen-16,{align:'left',size:12,bold:true,color:teal,halo:true});
+    if(height!==null){
+      const x=cx+height*scale;
+      if(x<w-10){
+        if(Math.hypot(x-cx,screen-cy)>r)line(c,...point(angle*rad,r),x,screen,color,2);
+        dot(c,x,screen,5,teal);dot(c,x,screen,2,'white')
+      }else label(c,'→',w-24,screen-13,{color:teal,bold:true})
+    }
+    pin?.({x:23,y:screen,key:'distance',hint:'Move the screen up or down',r:23,
+      map:({start,dy})=>({distance:start.distance-dy/scale})});
+    // The drawn strip contains a fixed count of grooves, so the apparent
+    // width varies inversely with line density.
+    const span=Math.min(.23*w,148)*250,width=span/v.density;
+    line(c,cx-width,cy+8,cx+width,cy+8,ink,12);
+    for(let i=-9;i<=9;i++){
+      const x=cx+width*i/10;line(c,x,cy+4,x,cy+12,'#d2e6ed',1.2)
+    }
+    pin?.({x:cx+width,y:cy+8,key:'density',hint:'Stretch or compress the grating',r:22,
+      map:({dx})=>({density:span/Math.max(1,width+dx)})});
+    arrow(c,cx,cy+foot-5,cx,cy+15,color,3,.74,8);
+    label(c,'Grating',cx-width-13,cy+11,{align:'right',color:slate,size:small?11:12});
+    label(c,v.wavelength+' nm',cx+12,cy+(foot+17)/2,{align:'left',color, size:12,bold:true});
+    spectrumRail(c,pin,v,w*.16,cy+(foot+17)/2,w*.27);
     c.restore()
   },
-  guide:'The incident beam is normal to the grating. Increase the line density to reduce spacing d. Each principal maximum satisfies d sin θ = mλ. A selected order beyond 90° is absent. At exactly 90° the beam cannot reach the flat screen. Other beams show directions only. Use screen distance to convert angle into position.'
+  guide:'Drag the right edge of the grating to vary groove spacing. Move the dashed screen to see where the chosen order lands. The incident beam is normal to the grating. Each principal maximum satisfies d sin θ = mλ. A selected order beyond 90° is absent. At exactly 90° the beam cannot reach the flat screen. Other beams show directions only.'
 };
 
 // The first ideal filter passes half of the unpolarized incident power.
@@ -373,9 +453,10 @@ const polarizers={
     const [a,b,c]=malus(v);
     return [['After first',a,'W/m²'],['After middle',b,'W/m²'],['After final',c,'W/m²'],['Transmission',100*c/v.input,'%']]
   },
-  draw(c,w,h,v){
+  draw(c,w,h,v,t,pin){
     const small=begin(c,w,h),powers=malus(v),fraction=powers[2]/v.input;
-    heading(c,w,'Polarizers',fmt(100*fraction)+'% transmitted',small);
+    heading(c,w,fmt(v.input)+' W/m² in',fmt(100*fraction)+(w<370?'% out':'% transmitted'),small);
+    rail(c,pin,v,'input','Adjust incident light',w*.31,19,w*.26,10,500,'#eab454');
     const spacing=clamp(.045*h,12,22);
     const bar=h>250,top=40+spacing,bottom=h-2*spacing-(bar?64:21);
     const cy=(top+bottom)/2,r=Math.max(11,Math.min(.13*w,(bottom-top)/2,116));
@@ -394,6 +475,15 @@ const polarizers={
       const tone=light>.45?'#133245':'#f6fafc';
       for(const sign of [-1,1])arrow(c,0,0,sign*.82*r,0,tone,2,1,7);
       c.restore();
+      const key=['first','middle','last'][i];
+      pin?.({x,y:cy,key,hint:'Drag around the filter to rotate it',r,
+        map:({x:X,y:Y,start})=>{
+          if(Math.hypot(X-x,Y-cy)<4)return {[key]:start[key]};
+          // Both ends of a transmission axis represent the same setting.
+          let degrees=Math.atan2(cy-Y,X-x)/rad;
+          if(degrees<0)degrees+=180;
+          return {[key]:degrees}
+        }});
       label(c,angle+'°',x,cy+r+spacing+2,{color:blue,size:small?12:15,bold:true});
       label(c,fmt(out)+' W/m²',x,cy+r+spacing*2+8,{size:small?11:13,bold:true})
     }
@@ -406,6 +496,6 @@ const polarizers={
     }
     c.restore()
   },
-  guide:'Light travels through each filter in turn. Angles start at horizontal and increase counterclockwise. The first filter passes half the unpolarized light. Every later filter passes cos²(Δθ) of the light reaching it. With the first and final axes crossed, compare a middle angle of 0°, 45° and 90°. The sensor reports irradiance in watts per square meter.'
+  guide:'Drag around a filter to rotate its axis. Angles start at horizontal and increase counterclockwise. The first filter passes half the unpolarized light. Every later filter passes cos²(Δθ) of the light reaching it. With the first and final axes crossed, compare a middle angle of 0°, 45° and 90°. The sensor reports irradiance in watts per square meter.'
 };
 export const optics=[imageLab(false),imageLab(true),refraction,interference,grating,polarizers];

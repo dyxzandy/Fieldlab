@@ -15,7 +15,7 @@ export function scanDialog({dialog,icon,download},heading,inputs,filename){
     '<div class="fieldScanActions"><p id="scanNote"></p><button class="primary" id="scanCSV">'+icon('FileDown')+'Export CSV</button></div>',
     'sweepDialog fieldSweep');
   const $=q=>document.querySelector('.fieldSweep '+q),slider=$('#scanPoint'),start=$('#scanStart');
-  return ({points,label,unit,xlabel,xunit,note='',index=0,rows,error,reset='Original'})=>{
+  return ({points,label,unit,xlabel,xunit,note='',index=0,initial=index,onInspect,rows,error,reset='Original'})=>{
     $('#scanError').hidden=!error;$('#scanError').textContent=error||'';
     for(const sel of ['#fieldScanValues','.sweepPlot','.fieldScanCursor','.fieldScanActions'])$(sel).hidden=!!error;
     if(error)return;
@@ -29,12 +29,12 @@ export function scanDialog({dialog,icon,download},heading,inputs,filename){
       $('#scanXVal').textContent=x;$('#fieldScanOutput').textContent=y;
       slider.value=i;slider.style.setProperty('--value',100*i/(points.length-1)+'%');
       slider.setAttribute('aria-valuetext',x+', '+label+' '+y);
-      start.disabled=i===index;mark(p)
+      start.disabled=i===index;mark(p);onInspect?.(i)
     }
     const mark=chart($('#fieldScanGraph'),{axis,points},'reading',inspect,label+' '+unit);
     slider.oninput=()=>inspect(+slider.value);
     start.textContent=reset;start.onclick=()=>inspect(index);
     $('#scanCSV').onclick=()=>download(rows(),filename);
-    inspect(index)
+    inspect(initial)
   }
 }

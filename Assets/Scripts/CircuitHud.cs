@@ -142,37 +142,16 @@ namespace Fieldlab
             }
 
             Panel(x,432,286,h-449);
-            if(lab.circuit.lesson==5 || lab.circuit.lesson==6)
-                Button(x+17,443,120,37,"Trace","ChartSpline",()=>Open("Circuit trace"),Pale,Blue,14)
-                    .interactable=!lab.circuit.fault;
-            else Label("Live DC",x+17,442,136,39,19,Ink,true);
-            Button(x+144,443,125,37,"Readings","Gauge",()=>Open("Readings"),Pale,Blue,14);
-            Area(x+16,490,254,1,Line);
             if(d==null)
             {
+                Label("Time graph",x+17,442,136,39,19,Ink,true);
+                Button(x+144,443,125,37,"Readings","Gauge",()=>Open("Readings"),Pale,Blue,14);
+                Area(x+16,490,254,1,Line);
                 Label(lab.circuit.parts.Count+" components     "+lab.circuit.wires.Count+" wires",x+18,501,250,42,16,Ink,true);
-                Label("Select a component to see its voltage, current and power.",x+18,548,251,73,16,Sub);
+                Label("Select a component to graph its voltage, current and power.",x+18,548,251,73,16,Sub);
                 return;
             }
-
-            string[] names={"Voltage","Current","Power"};
-            for(int i=0;i<3;i++)
-            {
-                int n=i;
-                Label(names[i],x+18,496+i*37,110,37,16,Sub);
-                Bind(Label("",x+111,496+i*37,158,37,18,Ink,true,TextAnchor.MiddleRight),()=>Reading(d,n));
-            }
-            var note=Label("",x+18,609,250,46,13,Sub);
-            Bind(note,()=>lab.circuit.fault?FaultHint(lab.circuit.status):
-                d.floating?"The terminals have no shared voltage reference.":
-                d.kind==DeviceKind.Capacitor?"Steady DC  ·  "+Quantity(d.Charge,"C")+"  ·  "+Quantity(d.Energy,"J"):
-                d.kind==DeviceKind.Inductor?"Steady DC  ·  "+Quantity(d.Energy,"J")+" stored":
-                d.kind==DeviceKind.Thermistor || d.kind==DeviceKind.LDR ?
-                    "Resistance   "+Quantity(d.Resistance,"Ω"):
-                d.kind==DeviceKind.Fuse ? d.tripped ? "Tripped. Reduce current or increase the rating to reset." :
-                    "Intact. The fuse opens above its current rating.":
-                d.kind==DeviceKind.Battery?"Positive current leaves the red terminal of a supplying battery.":
-                "Positive current enters the red terminal.");
+            CircuitTimePanel(x,d);
         }
 
         static string FaultHint(string status)
@@ -262,7 +241,7 @@ namespace Fieldlab
                     "Pan on empty space. Right-drag to orbit. Pinch or scroll to zoom. F frames a selection. Home fits all.",
                     "Turn off Multi-select to wire on the table. Tap two terminals or drag between them. Tap a wire to remove it.",
                     "Connect an ammeter in series and a voltmeter in parallel. Tap the switch to open or close it.",
-                    "At steady DC, capacitors block current and inductors have zero voltage. Try Trace in RC and RL experiments.",
+                    "Drag across the time graph to read a sample. Change the quantity or expand the graph to export a CSV.",
                     "Use the save menu to import or export circuit designs. Choose Export for a CSV of the readings."
                 };
                 for(int i=0;i<tips.Length;i++)

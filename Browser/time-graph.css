@@ -1,0 +1,64 @@
+/* One plot underneath Properties on desktop and in the Data sheet on touch. */
+#side #dcTime{padding-bottom:14px;font-variant-numeric:tabular-nums}
+#side #dcTime .head{gap:4px;margin-bottom:10px}
+#dcTime h2{margin-right:auto}
+#side #dcTime #timeGraph{padding-inline:5px;min-width:28px}
+#dcTime .timeOptions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+#dcTime .timeOptions span{position:relative;min-width:0}
+#dcTime .timeOptions svg{position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--muted);width:14px;height:14px;pointer-events:none}
+#dcTime select,#dcTime label{
+  display:flex;align-items:center;min-width:0;width:100%;height:32px;padding:0 7px;
+  border:1px solid #cfd7df;border-radius:4px;background:white;font-size:12px;font-weight:520
+}
+#dcTime select{cursor:pointer;appearance:none;text-overflow:ellipsis;white-space:nowrap;padding-right:21px}
+#dcTime select:disabled{background:#f6f8fa;color:var(--muted);opacity:1;cursor:default}
+#dcTime select:disabled+svg{display:none}
+#dcTime .timeSetup{grid-template-columns:minmax(0,1fr) minmax(72px,30%)}
+#dcTime label{gap:5px;color:var(--muted)}
+#dcTime label:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px #2454c61a}
+#dcTime input{appearance:textfield;min-width:0;width:100%;padding:0;font:inherit;color:var(--ink);text-align:right;border:none;outline:none}
+#dcTime input::-webkit-inner-spin-button{appearance:none}
+#dcTime input:invalid{color:#ab3439}
+#dcTime .timeReadout{font-size:13px;min-height:35px;color:var(--muted)}
+#dcTraceTime:before{content:'Time  ';font-weight:460}
+#dcTraceValue{color:var(--blue);font-weight:630;font-size:15px}
+#dcTracePlot{
+  position:relative;height:clamp(82px,12dvh,140px);margin:6px 14px 29px 44px;touch-action:pan-y;
+  color:var(--muted);font-size:10.5px;user-select:none;cursor:crosshair;outline-offset:6px
+}
+#dcTracePlot .sweepH span{right:calc(100% + 6px)}
+#dcTracePlot .sweepV span{top:calc(100% + 5px)}
+#dcTracePlot .zero{border-color:#acbdcb}
+#dcTracePlot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;color:var(--blue)}
+#dcTracePlot i{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;
+  width:10px;height:10px;border:2px solid white;border-radius:50%;background:#008274;box-shadow:0 0 0 3px #0082741c
+}
+#dcTraceError{min-height:85px;display:flex;align-items:center;font-size:13px;line-height:1.45;color:#9a4621}
+@media(min-width:901px){
+  #dcTime:not([hidden])+#dcLive>.head{border-top:1px solid var(--line)}
+  #side #meters #dcTime .head{margin-bottom:10px}
+  /* The selected part's short tip is also available on its name. */
+  .dc #side #inspect #circuitSetup .info{display:none}
+  .dc #side #inspect #dcDetail{margin:8px 0}
+  .dc #side #inspect .terminals{margin-top:10px}
+  .dc #side #inspect .product{padding-block:9px}
+  .dc #side #inspect .sections{margin-bottom:10px}
+  .dc #side #inspect .branch{padding-block:8px}
+  .dc #side #inspect .actions,.dc #side #inspect .terminals{gap:6px}
+}
+@media(min-width:901px) and (max-height:815px){
+  #side #meters #dcTime .head{margin-bottom:8px}
+  #side #dcTime{padding-bottom:9px}
+  #dcTime .timeReadout{min-height:28px}
+  #dcTime select,#dcTime label{height:29px}
+  .dc #side #inspect .product{padding-block:4px}
+  .dc #side #inspect .product .art{height:40px}
+  .dc #side #inspect .field{margin:0}
+  .dc #side #inspect .sections button{min-height:31px}
+}
+@media(max-width:900px){
+  #side #dcTime:not([hidden])+#dcLive{border-top:1px solid var(--line);padding-top:12px}
+  #dcTime select,#dcTime label{height:36px;font-size:13px}
+  #dcTracePlot{height:clamp(76px,13dvh,126px)}
+}

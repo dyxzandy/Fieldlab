@@ -114,7 +114,7 @@ Use **Diagram** to trace the two paths. Read the current in each resistor’s pr
 
 **When does a capacitor reach 63% of the supply voltage?**
 
-Keep the preset at 6 V, 1,000 Ω and 1,000 µF. Convert the capacitance to farads and predict the time constant τ = RC. Open **Time graph** in the browser or **Trace** in Unity. Read capacitor voltage at 1 s. Compare with 3.79 V. Switch the graph to discharge and check the voltage after the same interval. Why do the two readings add to 6 V?
+Keep the preset at 6 V, 1,000 Ω and 1,000 µF. Convert the capacitance to farads and predict the time constant τ = RC. Find **Time graph** in the right sidebar. On a phone, tap **Data**. Read capacitor voltage at 1 s. Compare with 3.79 V. Switch the graph to discharge and check the voltage after the same interval. Why do the two readings add to 6 V?
 
 ## 18 · RL circuit
 
@@ -216,6 +216,10 @@ Change one setting at a time. Choose **Graph** to plot a reading against an inpu
 | 42 · Faraday induction | Vary the rotation rate of the coil at fixed field strength. | Compare peak induced voltage at two speeds. |
 | 43 · AC transformer | Change the secondary turns while keeping the primary supply fixed. | Compare the voltage ratio with the turns ratio. |
 | 44 · Photoelectric effect | Keep the work function fixed. Vary the light wavelength. | Where does emission stop? How does stopping potential change above threshold frequency? |
+
+## Compare two setups on one table
+
+Open **More labs → Ideal gas law** in the browser. Choose **Add to canvas**, then **Copy**. Select the first setup, choose **Use a reading** and link its temperature to the temperature of the second setup. Keep the amount of gas the same in both. Drag a plunger to set one volume to 50 mL while the other stays at 100 mL. Predict the pressure ratio. Now change the first temperature. Which readings update, and which ratio stays the same?
 
 ## Design your own test
 

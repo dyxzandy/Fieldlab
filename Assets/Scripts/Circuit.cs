@@ -334,8 +334,11 @@ namespace Fieldlab
         }
         static double Clean(double v) => Math.Abs(v) < 1e-10 ? 0 : v;
 
+        internal int Revision { get; private set; }
+
         public void Solve()
         {
+            ++Revision;
             foreach (var d in parts) { d.tripped = false; d.conducting = false; }
             // A change to the wiring or component values resets the fuse.
             // Test one branch at a time, then recompute all currents.
@@ -552,6 +555,106 @@ namespace Fieldlab
                 if (double.IsNaN(result[i]) || double.IsInfinity(result[i])) return null;
             }
             return result;
+        }
+    }
+
+    // Exact response of a linear network with one storage device. Two static
+    // solves give its Thevenin resistance and the voltage/current on every
+    // branch as an affine function of the storage device's terminal voltage.
+    // Always solve a copy so the live meters keep their steady-state readings.
+    public sealed class CircuitTrace
+    {
+        public const int Steps = 500;
+        public readonly Device target;
+        public readonly bool canDischarge, discharging;
+        public readonly string note;
+        public readonly double tau;
+        public double Duration => tau > 0 ? 5*tau : 5;
+        public int Channels => target.kind==DeviceKind.Capacitor ? 5 : target.Storage ? 4 : 3;
+        public string Mode => tau==0 ? "Steady DC" : discharging ? "Discharge" : "Energize";
+        readonly double vFinal, iFinal, vDelta, iDelta;
+
+        // Only the two original switched layouts guarantee a safe return
+        // path and a known initial state for the discharge experiment.
+        static bool HasReturnPath(Circuit c)
+        {
+            if(c.lesson!=5 && c.lesson!=6) return false;
+            var reference=Circuit.Preset(c.lesson);
+            if(c.parts.Count!=reference.parts.Count || c.wires.Count!=reference.wires.Count) return false;
+            foreach(var p in reference.parts)
+                if(c.Find(p.id)?.kind!=p.kind) return false;
+            foreach(var w in reference.wires)
+                if(!c.wires.Exists(k=>k.a==w.a && k.b==w.b || k.a==w.b && k.b==w.a)) return false;
+            return true;
+        }
+
+        public CircuitTrace(Circuit circuit, Device selected, bool discharge)
+        {
+            target=selected;
+            vFinal=target.voltage;
+            iFinal=target.current;
+            note="Constant DC readings are horizontal. Add a capacitor or inductor for a time response.";
+            if(circuit.fault) { note="Check the wiring before taking readings."; return; }
+            var storage=circuit.parts.Find(d=>d.Storage);
+            if(storage==null) return;
+            if(circuit.parts.Exists(d=>d.Storage && d!=storage || d.Junction || d.kind==DeviceKind.Fuse))
+            {
+                note="Steady DC only. Time response requires one capacitor or inductor, linear loads and no fuse.";
+                return;
+            }
+
+            canDischarge=HasReturnPath(circuit);
+            discharging=canDischarge && discharge;
+            var copy=new Circuit { wires=circuit.wires };
+            foreach(var d in circuit.parts)
+                copy.parts.Add(new Device(d.id,d.kind){ value=d.value, closed=d.closed });
+            if(discharging)
+            {
+                copy.Find(5).closed=false;
+                copy.Find(7).closed=true;
+            }
+            var port=copy.Find(storage.id);
+            var observed=copy.Find(target.id);
+            port.kind=DeviceKind.Capacitor; // Open circuit at steady DC
+            copy.Solve();
+            note="Steady DC only. Check the return path and include resistance in the storage loop.";
+            if(copy.fault || port.floating) return;
+            double open=port.voltage, vOpen=observed.voltage, iOpen=observed.current;
+            port.kind=DeviceKind.Battery;
+            port.value=open<1 ? 2 : .5f; // Keep test voltage away from the open-circuit value.
+            copy.Solve();
+            if(copy.fault || port.current==0) return;
+            double step=port.value-open, r=step/port.current;
+            if(!(r>0) || double.IsInfinity(r)) return;
+            double dv=(observed.voltage-vOpen)/step;
+            // The battery reports delivered current. The storage element
+            // instead reports current entering its marked positive post.
+            double di=((observed==port ? -observed.current : observed.current)-iOpen)/step;
+            bool cap=storage.kind==DeviceKind.Capacitor;
+            tau=cap ? r*storage.value*1e-6 : storage.value*.001/r;
+            double initial=cap ? 0 : open, final=cap ? open : 0;
+            if(discharging) initial=(cap ? 1 : -1)*circuit.Find(1).value;
+            vFinal=vOpen+dv*(final-open);
+            iFinal=iOpen+di*(final-open);
+            vDelta=dv*(initial-final);
+            iDelta=di*(initial-final);
+            note=discharging ? "After steady charging, the source opens and the return switch closes. The canvas stays unchanged." :
+                "Starts at zero stored energy using the switches as drawn. The graph spans five time constants.";
+        }
+
+        public double Value(int sample, int channel)
+        {
+            double factor=tau==0 ? 0 : Math.Exp(-5.0*sample/Steps);
+            double v=vFinal+vDelta*factor, i=iFinal+iDelta*factor;
+            switch(channel)
+            {
+                case 0: return v;
+                case 1: return i;
+                case 2: return v*i;
+                case 3: return target.kind==DeviceKind.Capacitor ? .5e-6*target.value*v*v : .0005*target.value*i*i;
+                case 4: return 1e-6*target.value*v;
+                default: throw new ArgumentOutOfRangeException(nameof(channel));
+            }
         }
     }
 }

@@ -101,13 +101,13 @@ For a new loop, connect the battery's red terminal to the switch. Connect the ot
 
 Try **RC charging**. The time constant τ is RC for a series RC circuit or L/R for a series RL circuit. Use ohms, farads and henries to obtain seconds. After one time constant the charging capacitor voltage or rising inductor current reaches about 63% of its final value. During discharge about 37% of its starting value remains.
 
-1. In the browser, add a capacitor or inductor and open **Time graph**. Set **Start** to **Energize from zero** for zero initial capacitor voltage and inductor current in the circuit as drawn.
-2. To study switching, choose a switch to change state at time zero after the original circuit reaches steady DC. In the RC and RL setups, **Discharge through resistor** disconnects the supply and completes the return path together. Keep the two switches from closing simultaneously.
-3. Select **Component**, **Reading** and **Duration (s)**. Compare voltage, current or power. A capacitor also has charge in coulombs, and both storage devices have energy in joules. Export the trace as CSV.
+1. In the browser, **Time graph** appears in the right sidebar under Properties for any nonempty circuit. Tap **Data** on a phone. An ordinary DC circuit produces a flat trace. Add a capacitor or inductor to investigate a transient. Set **Start** to **Energize from zero** for zero initial capacitor voltage and inductor current in the circuit as drawn.
+2. To study switching, choose a switch to change state at time zero after the original circuit reaches steady DC. In the RC and RL setups, **Discharge** (labeled **Discharge through resistor** in the expanded view) disconnects the supply and completes the return path together. Keep the two switches from closing simultaneously.
+3. Choose a component, reading and duration in seconds. Drag across the graph or focus it and use the arrow keys to inspect samples. The expand button opens a larger graph at the same time and keeps the sidebar in sync. Compare voltage, current or power. A capacitor also has charge in coulombs, and both storage devices have energy in joules. Export the trace as CSV.
 
 The graph uses a copy of the circuit and numerical integration. It shows 501 samples including time zero. Shorten the duration to resolve rapid changes. If the circuit cannot be solved, check for a series resistance and a path for inductor current after switching.
 
-In Unity, **Trace** works with the original RC and RL layouts. Change the component values while preserving the wiring. Compare **Energize** and **Discharge** over five time constants. These traces use the analytical series-circuit equations.
+In Unity, select a connected component and use **Time graph** in the right panel. Cycle the measurement with the button above the plot. Expand it for a larger view and CSV export. The analytical response covers a linear circuit with a single capacitor or inductor and a resistive return path. Other configurations show steady DC. The original RC and RL layouts also support **Discharge** over five time constants.
 
 ### Sweep a circuit setting in the browser
 
@@ -132,11 +132,22 @@ The model adds the static fields of all sources in air. A bar uses two poles wit
 
 Search for a tool or question, then select a setup from **Mechanics & fluids**, **Light & optics**, **Waves & sound**, **Heat & gases** or **Fields & modern physics**. Open the title above the apparatus for a guide to the model. Some animations use slow motion. Use the displayed measurements and units for calculations.
 
-1. Change a slider in **Settings** and watch **Measurements**. On a phone, tap **Data** for the readings.
+1. Drag the blue points on the apparatus or change a slider in **Settings**. Watch **Measurements** update. On a phone, tap **Data** for the readings.
 2. Choose **Graph**. Set any adjustable input on the **X axis** and any measured output on the **Y axis**. The graph varies one setting while holding the others fixed. Select a point to inspect it or export the scan as CSV.
 3. For a table of your own trials, press **Record** after each change. **Export readings** saves the recorded settings and measurements for that experiment. Download them before closing the session.
 
 The browser can save named setups and exchange JSON for Magnetism and More labs. Export data separately. The editable diagram and Unity transfer instructions below apply to Mechanics and Circuits.
+
+### Combine equipment on the Mechanics canvas
+
+In **More labs**, choose **Add to canvas** to place a copy with your current settings. You can also search the Mechanics shelf for an item such as a lens or pulley. Click it to add it or drag it onto the table. Each setup stays together as a working diagram that faces the camera. The diagrams share space with the 3D bodies and have their own physical scales and animations. They do not participate in collisions.
+
+- Drag a title to move a setup and a blue corner to resize the drawing. Drag a blue point to adjust the physical apparatus. For example, move either charge, move the probe in two dimensions or change the position of the lens. An overlapping probe can be moved aside first.
+- Use **Position & size** to enter X, Y, Z, width or rotation. Press **F** to frame the selection and **0** to fit everything. On a touch screen use the focus button or double-tap a setup.
+- Shift-click multiple diagrams to move, copy, rotate or remove them together. A canvas holds up to 32 setups alongside the mechanics tools. Copies have separate settings. Use **Graph** on a selected setup or tap **Data** on a phone.
+- Choose **Use a reading**. Pick a measurement or setting and a compatible destination, then choose **Copy once** or **Link**. For example, link the Atwood machine’s string tension to a cart’s Force X. Changing a hanging mass now updates the applied force before you run the trial. The link transfers a number and does not model a rope between the devices.
+- Values convert to the receiving units and round to the available step. Links are one-way. An out-of-range or unavailable reading breaks the link and leaves the last accepted value. Change a receiving setting manually or press the link’s × to disconnect it. Undo restores the previous state.
+- Save the table in **Designs** to keep the apparatus, settings and links. Use browser JSON to exchange the full design. Unity can read the underlying mechanical bodies and their starting values but does not recreate the browser-only diagrams or links.
 
 ## Diagrams and files
 
@@ -169,7 +180,7 @@ An imported file opens its workspace. Undo recovers the previous setup. Import a
 
 Open **Experiments** or select the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
 
-Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 27 tools** to open the library. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
+Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 45 items** in the browser to open the library of 27 mechanics tools and 18 interactive setups. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
 
 | Category | Equipment |
 | --- | --- |
@@ -301,6 +312,8 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
 | Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |
 | Assets/Editor | Platform setup and verification menus |
+| Browser/lab-canvas.js, lab-pins.js, lab-objects.js and lab-transfer.js | Interactive apparatus, projected geometry, drag controls and reading links |
+| Browser/time-graph.js | Shared sidebar and expanded circuit traces |
 | Browser | Browser source, PWA manifest, offline worker, tests and build instructions |
 | PWA | Generated files for HTTPS hosting, including the install icons and versioned service worker |
 

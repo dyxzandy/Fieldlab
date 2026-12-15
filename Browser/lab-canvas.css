@@ -1,0 +1,78 @@
+/* Apparatus floats at a world-space anchor. Empty space belongs to the table. */
+#labLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate}
+#labLayer[data-interactive=true] .labObject{pointer-events:auto}
+.labObject{
+  position:absolute;user-select:none;touch-action:none;cursor:move;
+  background:rgba(250,252,254,.91);outline:1px solid #bbc9d5;border-radius:2px
+}
+.labObject canvas{width:100%;height:100%;display:block}
+.labObject:is(:hover,[data-selected=true]){outline-color:#3771cf;background:#fafcfe}
+.labObject[data-selected=true]{outline:1.5px solid #2c64c8}
+.labObject[data-dragging=true],.labObject[data-dragging=true] canvas{cursor:grabbing!important}
+.labCaption{
+  position:absolute;bottom:100%;left:0;display:flex;align-items:center;gap:6px;height:25px;padding:0 7px;
+  background:#fff;color:#45586b;font-size:12px;max-width:100%;white-space:nowrap;border:1px solid #bbc9d5;
+  border-bottom:0;border-radius:4px 4px 0 0;cursor:move
+}
+.labCaption b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.labCaption svg{width:14px;height:14px;color:#748493}
+.labCaption span{color:#106d72;font-weight:600}
+.labObject[data-selected=true] .labCaption{background:#265abd;color:white;border-color:#265abd}
+.labObject[data-selected=true] .labCaption :is(svg,span){color:inherit}
+.labObject[data-tiny=true] .labCaption :is(svg,span){display:none}
+.labObject[data-tiny=true] .labCaption{height:19px;font-size:10.5px;padding-inline:3px}
+.labObject [data-corner]{display:none;position:absolute;width:24px;height:24px;cursor:nwse-resize}
+.labObject[data-selected=true] [data-corner]{display:grid;place-items:center}
+.labObject [data-corner]:after{content:'';background:white;border:2px solid #225ec6;width:9px;height:9px;border-radius:2px}
+.labObject [data-corner^="-"]{left:-21px}
+.labObject [data-corner^="1"]{right:-21px}
+.labObject [data-corner$=",-1"]{top:-21px}
+.labObject [data-corner$=",1"]{bottom:-21px}
+.labObject :is([data-corner="-1,1"],[data-corner="1,-1"]){cursor:nesw-resize}
+.pinNote{position:absolute;z-index:5;padding:6px 9px;background:#182634;color:white;font-size:12px;
+  border-radius:4px;max-width:calc(100% - 12px);line-height:1.4;pointer-events:none}
+#teachCanvas{touch-action:none}
+#teachDock>button span{flex:none}
+#teachPlace{gap:5px}
+#teachReset,#labReset{min-width:31px}
+#labDelete{flex:0!important;color:#9a4242}
+#labPose{border-bottom:1px solid var(--line);margin:9px 0 12px}
+#labPose summary{font-size:13px;color:var(--muted);font-weight:550;cursor:pointer;padding:6px 0 10px}
+#labPose label,#labPose label span{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+#labPose label{margin-bottom:9px}
+#labPose label span{color:var(--muted)}
+#labPose label input{border:1px solid var(--line);width:85px;background:#fff;text-align:right;border-radius:4px;padding:5px;color:var(--ink)}
+#labInputs .mgControl label{font-size:13px}
+#labInputs .mgControl input[type=number]{border:none;background:transparent;font:inherit;font-size:13px;width:54px;text-align:right;color:var(--ink);padding:0;appearance:textfield}
+#labInputs input::-webkit-inner-spin-button{appearance:none}
+#labInputs input[type=range]{width:100%}
+#labOutput{margin:15px 0 12px;border-top:1px solid var(--line)}
+#labOutput .mgMetric{font-size:13px;margin-top:10px}
+#labOutput b{white-space:nowrap;color:#116f72}
+#labUse{width:100%;font-size:13px}
+.labTransfer label{display:grid;gap:7px;font-size:13px;margin-bottom:14px}
+.labTransfer select{width:100%;min-width:0;padding:9px 6px;color:var(--ink);background:white;border:1px solid #ced7df;border-radius:4px}
+#tools #shelfItems button[data-apparatus]{white-space:normal;height:auto;min-height:83px;text-align:center;line-height:1.2}
+#tools #shelfItems button[data-apparatus] img{max-width:100%}
+@media(max-width:1060px) and (min-width:901px),(max-width:455px){
+  #teachDock{gap:4px;padding-inline:6px}
+  #teachDock button{padding-inline:6px;font-size:12px;min-width:29px;gap:3px}
+  #teachDock button:not(#teachReset) svg{display:none}
+}
+@media(max-width:350px){
+  #teachDock{gap:2px}
+  #teachDock button{padding-inline:4px;font-size:11px}
+}
+.labObject [data-corner^="-"]:after{transform:translateX(8px)}
+.labObject [data-corner^="1"]:after{transform:translateX(-8px)}
+.labObject [data-corner$=",-1"]:after{margin-top:15px}
+.labObject [data-corner$=",1"]:after{margin-bottom:15px}
+#readingLinks:not(:empty){border-top:1px solid var(--line);padding-top:7px;margin-top:10px}
+#readingLinks button{color:#135a71;font-size:12px;line-height:1.48;white-space:normal;text-align:left;font-weight:525;width:100%;padding:6px;gap:6px}
+#readingLinks span{flex:1}
+#readingLinks svg{width:14px;height:14px}
+.labTransfer .row{gap:9px;justify-content:flex-end}
+main.onlyLabs #transport :is(#rate,.time,.split),main.onlyLabs #sensor{display:none!important}
+@media(max-height:550px),(max-width:600px){
+  main.inspectingLab #aim #inquiry{display:none}
+}

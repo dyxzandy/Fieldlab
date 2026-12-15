@@ -1,3 +1,4 @@
+import {drawLab,findPin,beginPin,pinLabel,labControls} from './lab-pins.js';
 import {categories,labs,defaults,scanLab} from './investigations.js';
 import {axisControl,scanDialog} from './scan.js';
 
@@ -7,7 +8,22 @@ const safe=v=>Number.isFinite(v)?v:'';
 const match=(lab,query)=>[lab.title,lab.kit,lab.question,lab.guide,...lab.controls.map(a=>a[1])]
   .join(' ').toLowerCase().includes(query.toLowerCase().trim());
 const col=text=>text.trim().replaceAll(',',' ');
-export function teachingLab({$,dialog,icon,close,download}){
+export function graphLab({$,dialog,icon,download},lab,values){
+    const names=lab.measure(values);
+    const show=scanDialog({dialog,icon,download},lab.title+' graph',
+      '<div class="fieldAxes">'+axisControl('teachX','X axis',lab.controls.map(([key,n,u])=>[key,label(n,u)]),icon)+
+      axisControl('teachY','Y axis',names.map(([n,,u],i)=>[i,label(n,u)]),icon)+'</div>','Fieldlab-'+lab.id+'-graph.csv');
+    const x=$('#teachX'),y=$('#teachY');
+    function update(){
+      const {points,index,xunit}=scanLab(lab,values,x.value,+y.value);
+      const [,xlabel]=lab.controls.find(([k])=>k===x.value);
+      const [name,,unit]=names[+y.value];
+      const rows=()=>[[col(label(xlabel,xunit)),...names.map(([l,,u])=>col(label(l,u)))],...points.map(p=>[p.value,...p.readings.map(v=>safe(v[1]))])];
+      show({points,index,xlabel,xunit,label:name,unit,rows,note:'Only '+xlabel.toLowerCase()+' varies. Gaps indicate an undefined reading.'})
+    }
+    x.onchange=y.onchange=update;update()
+  }
+export function teachingLab({$,dialog,icon,close,download,place}){
   const root=$('#teaching');
   const cache=new Map(),book=new Map();
   let lab=labs[0],active=false,t=0,prev=0,frame=0,paused=false,history=[],future=[],timer;
@@ -21,11 +37,11 @@ export function teachingLab({$,dialog,icon,close,download}){
     </aside>
     <section id="teachScene">
       <button id="teachTitle"><strong></strong>${icon('BookOpen')}<span></span></button>
-      <div id="teachStage"><canvas id="teachCanvas"></canvas><div id="teachToast" role="status" hidden></div></div>
+      <div id="teachStage"><canvas id="teachCanvas"></canvas><span id="pinNote" class="pinNote" hidden></span><div id="teachToast" role="status" hidden></div></div>
       <div id="teachDock"><button id="teachReset" class="soft" title="Reset settings" aria-label="Reset settings">${icon('RotateCcw')}</button>
       <button id="teachPlay" class="soft"></button><span></span>
       <button class="alt" id="teachRecord">${icon('Plus')}Record</button>
-      <button class="primary" id="teachGraph">${icon('ChartSpline')}Graph</button></div>
+      <button class="soft" id="teachGraph">${icon('ChartSpline')}Graph</button><button class="primary" id="teachPlace" title="Add this equipment to the Mechanics canvas">${icon('Plus')}<span>Add to canvas</span></button></div>
     </section>
     <aside id="teachPanel">
       <section id="teachSettings"><h2>${icon('SlidersHorizontal')}Settings</h2><div id="teachControls"></div></section>
@@ -36,7 +52,42 @@ export function teachingLab({$,dialog,icon,close,download}){
     <div id="teachTabs"><button id="teachPick">${icon('FlaskConical')}Experiments</button>
       <button data-teach-tab="settings">${icon('SlidersHorizontal')}Settings</button>
       <button data-teach-tab="data">${icon('Gauge')}Data</button></div>`;
-  const canvas=$('#teachCanvas'),ctx=canvas.getContext('2d');
+  const canvas=$('#teachCanvas'),ctx=canvas.getContext('2d'),note=$('#pinNote');
+  let pins=[],drag,refresh,hover='';
+  const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+  function highlight(pin,pt){
+    hover=pin?.key||'';canvas.style.cursor=drag?'grabbing':pin?'grab':'default';
+    note.hidden=!pin;
+    if(pin){
+      note.textContent=drag?pinLabel(lab,values(),pin):pin.hint;
+      note.style.left=Math.max(6,Math.min(canvas.clientWidth-note.offsetWidth-6,pt.x-note.offsetWidth/2))+'px';
+      note.style.top=(pt.y>62?pt.y-note.offsetHeight-19:pt.y+22)+'px'
+    }
+    request()
+  }
+  canvas.onpointerdown=e=>{
+    if(e.button||drag)return;
+    const pt=local(e),pin=findPin(pins,pt);
+    sheet();if(!pin)return;
+    e.preventDefault();canvas.setPointerCapture(e.pointerId);
+    drag={pointer:e.pointerId,pin,before:design(),move:beginPin(pin,pt,lab,values())};
+    highlight(pin,pt)
+  };
+  canvas.onpointermove=e=>{
+    const pt=local(e);
+    if(!drag)return highlight(findPin(pins,pt),pt);
+    if(e.pointerId!==drag.pointer)return;
+    drag.move(pt);refresh();measure();highlight(drag.pin,pt)
+  };
+  function endDrag(e){
+    if(!drag||drag.pointer!==e.pointerId)return;
+    const before=drag.before;drag=null;highlight(null);
+    if(e.type==='pointercancel'){Object.assign(values(),before.values);refresh();measure()}
+    else remember(before)
+  }
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endDrag;
+  canvas.onpointerleave=()=>{if(!drag)highlight(null)};
+  $('#teachPlace').onclick=()=>place(design());
   function notify(text){
     clearTimeout(timer);$('#teachToast').textContent=text;$('#teachToast').hidden=false;
     timer=setTimeout(()=>$('#teachToast').hidden=true,2400)
@@ -52,12 +103,12 @@ export function teachingLab({$,dialog,icon,close,download}){
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
     }
-    const running=lab.animated&&!paused&&!$('dialog').open;
+    const running=lab.animated&&!drag&&!paused&&!$('dialog').open;
     if(running&&prev)t+=Math.min(.08,(now-prev)/1000);
     prev=running?now:0;
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.fillStyle='#f9fbfd';ctx.fillRect(0,0,w,h);ctx.beginPath();
-    lab.draw(ctx,w,h,values(),t);
+    pins=drawLab(ctx,w,h,lab,values(),t,true,hover);
     ctx.restore();
     if(running)request()
   }
@@ -122,48 +173,11 @@ export function teachingLab({$,dialog,icon,close,download}){
     $('#teachKit p').textContent=lab.kit;
     canvas.setAttribute('aria-label',lab.title+'. '+lab.kit+'. '+lab.question);
     list($('#teachList'),$('#teachSearch').value);
-    $('#teachControls').replaceChildren();
-    for(const [key,title,unit,min,max,step] of lab.controls){
-      const row=document.createElement('div');
-      row.className='mgControl';row.innerHTML='<label>'+title+'<span><input type="number" aria-label="Exact '+title+'">'+unit+'</span></label><input type="range" aria-label="'+title+'">';
-      $('#teachControls').append(row);
-      const [exact,range]=row.querySelectorAll('input');
-      for(const el of [exact,range])Object.assign(el,{min,max,step,value:values()[key]});
-      function display(){
-        exact.value=values()[key];range.value=values()[key];
-        range.style.setProperty('--value',100*(values()[key]-min)/(max-min)+'%')
-      }
-      display();
-      let before;
-      range.oninput=()=>{
-        before??=design();values()[key]=+range.value;t=0;display();measure()
-      };
-      range.onchange=()=>{if(before)remember(before);before=null};
-      exact.onchange=()=>{
-        if(Number.isFinite(exact.valueAsNumber)){
-          range.value=exact.value;range.oninput();range.onchange()
-        }else display()
-      };
-      exact.onkeydown=e=>{if(e.key==='Enter')exact.blur()};
-      exact.onfocus=()=>exact.select()
-    }
+    drag=null;hover='';pins=[];note.hidden=true;
+    refresh=labControls($('#teachControls'),lab,values(),{begin:design,update:()=>{t=0;measure()},finish:remember});
     status();measure()
   }
-  function graph(){
-    const names=lab.measure(values());
-    const show=scanDialog({dialog,icon,download},lab.title+' graph',
-      '<div class="fieldAxes">'+axisControl('teachX','X axis',lab.controls.map(([key,n,u])=>[key,label(n,u)]),icon)+
-      axisControl('teachY','Y axis',names.map(([n,,u],i)=>[i,label(n,u)]),icon)+'</div>','Fieldlab-'+lab.id+'-graph.csv');
-    const x=$('#teachX'),y=$('#teachY');
-    function update(){
-      const {points,index,xunit}=scanLab(lab,values(),x.value,+y.value);
-      const [,xlabel]=lab.controls.find(([k])=>k===x.value);
-      const [name,,unit]=names[+y.value];
-      const rows=()=>[[col(label(xlabel,xunit)),...names.map(([l,,u])=>col(label(l,u)))],...points.map(p=>[p.value,...p.readings.map(v=>safe(v[1]))])];
-      show({points,index,xlabel,xunit,label:name,unit,rows,note:'Only '+xlabel.toLowerCase()+' varies. Gaps indicate an undefined reading.'})
-    }
-    x.onchange=y.onchange=update;update()
-  }
+  function graph(){graphLab({$,dialog,icon,download},lab,values())}
   function record(){
     if(!book.has(lab.id))book.set(lab.id,[]);
     const r=records(),v=values();
@@ -184,7 +198,7 @@ export function teachingLab({$,dialog,icon,close,download}){
   }
   function help(){
     dialog(lab.title,'<p><b>'+lab.question+'</b></p><p>'+lab.guide+'</p><p><b>Equipment</b><br>'+lab.kit+'</p>'+
-      '<p>Use the sliders or enter exact values. Graph a reading against any setting, or record individual trials in the notebook. Save your settings under Designs.</p>')
+      '<p>Drag blue points on the apparatus or enter exact values. Choose Add to canvas to place a copy alongside mechanics equipment. Graph a reading against any setting, or record individual trials in the notebook. Save your settings under Designs.</p>')
   }
   function key(e){
     if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();undo(e.shiftKey||e.code==='KeyY')}
@@ -201,6 +215,6 @@ export function teachingLab({$,dialog,icon,close,download}){
   search($('#teachSearch'),$('#teachList'),false);
   return {design,load,undo,key,help,presets,graph,notebook,notify,
     enter(){active=true;sheet();render()},
-    leave(){active=false;prev=0;cancelAnimationFrame(frame);frame=0}
+    leave(){drag=null;active=false;prev=0;cancelAnimationFrame(frame);frame=0}
   }
 }

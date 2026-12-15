@@ -28,6 +28,26 @@ namespace Fieldlab
             Refresh();
         }
 
+        // Circuit response curves replace the entire series when a component
+        // changes. Their duration may be shorter than a mechanics sample.
+        internal void SetTrace(CircuitTrace trace,int channel)
+        {
+            points.Clear();
+            float low=0,high=0;
+            for(int i=0;i<=CircuitTrace.Steps;i++)
+            {
+                float y=(float)trace.Value(i,channel);
+                low=Mathf.Min(low,y);
+                high=Mathf.Max(high,y);
+                points.Add(new Vector2((float)(trace.Duration*i/CircuitTrace.Steps),y));
+            }
+            X=new TrialRange{low=0,high=(float)trace.Duration};
+            if(high==low) { low=-1; high=1; }
+            float pad=.06f*(high-low);
+            Y=new TrialRange{low=low-pad,high=high+pad};
+            SetVerticesDirty();
+        }
+
         // Append each sample once. Invalid samples form a gap in the line.
         internal void Refresh()
         {

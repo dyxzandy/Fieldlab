@@ -1,14 +1,14 @@
 import {matchesTool,setupShelf} from './shelf.js';
 import {circuits} from './lessons.js';
 import * as dc from './circuit.js';
-import {openTimeGraph} from './time-graph.js';
+import {createTimeGraph,timePanel} from './time-graph.js';
 import {openSweep, ranges} from './sweep.js';
 import {DEG, WORLD_LIMIT} from './catalog.js';
 
 const shelf=['Battery','Switch','Resistor','Rheostat','Ammeter','Voltmeter','Lamp','Wire','Capacitor','Inductor','Diode','LED','Fuse','Thermistor','LDR'];
 const tips={
-  Capacitor:'An ideal capacitor blocks steady DC. Open Time graph to inspect charging and discharging.',
-  Inductor:'An ideal coil has zero steady voltage. Open Time graph to study the changing current.',
+  Capacitor:'An ideal capacitor blocks steady DC. Inspect charging and discharging in the time graph.',
+  Inductor:'An ideal coil has zero steady voltage. Check the changing current on the time graph.',
   Diode:'Current flows from red to black above 0.7 V.',LED:'Connect a resistor in series. Forward conduction starts at 2 V.',
   Thermistor:'This NTC sensor has 1 kΩ resistance at 25 °C.',LDR:'Brighter light reduces the resistance.',
   Fuse:'The fuse opens above its rating. Change the circuit or rating to recalculate.',
@@ -32,6 +32,7 @@ const find=(c,id)=>c.parts.find(p=>p.id===id);
 export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
   let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, section='Setup';
   let corner=null,syncSize=null;
+  const graph=createTimeGraph({$,dialog,download,icon});
   const past=[],future=[],records=[],selection=new Set();
   const picked=()=>find(c,id);
   const ids=()=>[...selection];
@@ -236,6 +237,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     $$('#contents .option').forEach((b,i)=>b.onclick=e=>{close();pick(c.parts[i].id,e.shiftKey||additive());panel('inspect');reveal()})
   }
   function loadLesson(i){
+    graph.reset();
     view?.setMode('select');remember();selection.clear();c=dc.preset(i);pending=-1;section='Setup';
     id=(i>=5?c.parts[5]:c.parts.find(p=>p.kind===(i===3?'Rheostat':'Resistor'))||c.parts[0])?.id??null;
     panel();render();view?.home()
@@ -370,7 +372,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     let body='<p class="info">Select a component or add one from the library.</p>';
     if(p){
       const range=ranges[p.kind];
-      body='<div class="product">'+pic(p.kind)+'<div><b>'+name(p)+'</b><span>'+({Capacitor:'Electric energy storage',Inductor:'Magnetic energy storage',Diode:'Rectifier',LED:'Light-emitting diode',Thermistor:'NTC sensor',LDR:'Photoresistor',Fuse:'Overcurrent protection',Lamp:'Resistive load',Battery:'DC source',Resistor:'Fixed resistor',Rheostat:'Variable resistor',Switch:'Single-pole switch',Ammeter:'Ideal ammeter',Voltmeter:'Ideal voltmeter'})[p.kind]+'</span></div></div>';
+      body='<div class="product" title="'+tips[p.kind]+'">'+pic(p.kind)+'<div><b>'+name(p)+'</b><span>'+({Capacitor:'Electric energy storage',Inductor:'Magnetic energy storage',Diode:'Rectifier',LED:'Light-emitting diode',Thermistor:'NTC sensor',LDR:'Photoresistor',Fuse:'Overcurrent protection',Lamp:'Resistive load',Battery:'DC source',Resistor:'Fixed resistor',Rheostat:'Variable resistor',Switch:'Single-pole switch',Ammeter:'Ideal ammeter',Voltmeter:'Ideal voltmeter'})[p.kind]+'</span></div></div>';
       body+='<div class="sections">'+sections.map(tab=>'<button id="'+tab.toLowerCase()+'DC" class="'+(section===tab?'active':'')+'" aria-pressed="'+(section===tab)+'">'+tab+'</button>').join('')+'</div>'+
         '<div id="circuitSetup" '+(section==='Setup'?'':'hidden')+'>';
       if(range)body+=controls(p,[['value',range[0],range[1],range[4]??1,range[2],range[3]]]);
@@ -417,10 +419,9 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   function dock(){
     const sw=picked()?.kind==='Switch'?picked():c.parts.find(p=>p.kind==='Switch');
     $('#dcDock').innerHTML=pending<0?
-      (dynamic()?'<button id="timeGraph" class="alt">'+icon('ChartSpline')+'Time graph</button>':'<button id="labPresets" class="soft">'+icon('BookOpen')+'Guide</button>')+'<div class="split"></div>'+
+      '<button id="labPresets" class="soft">'+icon('BookOpen')+'Guide</button><div class="split"></div>'+
       (sw?'<button id="toggleDC" class="primary">'+icon(sw.closed?'ToggleRight':'ToggleLeft')+(sw.closed?'Open switch':'Close switch')+'</button>':'<button id="dcWire" class="primary">'+icon('Cable')+'Wire parts</button>'):
       '<span class="wiring">'+icon('Cable')+jack(pending)+'</span><button class="alt" id="cancelWire">'+icon('X')+'Cancel</button>';
-    if($('#timeGraph'))$('#timeGraph').onclick=()=>openTimeGraph(c,id,{dialog,download,icon});
     if($('#toggleDC'))$('#toggleDC').onclick=()=>flip(sw);
     if($('#labPresets'))$('#labPresets').onclick=()=>$('#activities').click();
     if($('#dcWire'))$('#dcWire').onclick=wires;
@@ -460,7 +461,9 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     }).join('');
     compact.hidden=!meters.length;
     compact.onclick=()=>panel('sensor');
-    $('#meters').innerHTML='<div class="row head"><h2>'+icon('Activity')+'Meter readings</h2>'+
+    if(!$('#dcLive'))$('#meters').innerHTML=timePanel(icon)+'<div id="dcLive"></div>';
+    graph.update(c,id);
+    $('#dcLive').innerHTML='<div class="row head"><h2>'+icon('Activity')+'Meter readings</h2>'+
       '<button class="small" id="dcSweep" title="Plot how a reading changes as you vary one setting">'+icon('ChartSpline')+'Sweep</button></div>'+
       '<div class="meterStack">'+(cards||'<p class="info">Add an ammeter in series or a voltmeter across a component.</p>')+'</div>'+
       '<div class="dcStatus '+(c.fault?'fault':'')+'">'+icon(c.fault?'CircleHelp':'CircuitBoard')+'<span></span></div>'+
@@ -502,7 +505,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
       '<p><b>Start with Ohm’s law.</b> Select the resistor and increase it from 100 Ω to 200 Ω. Watch the ammeter change. Values update immediately.</p>'+
       '<p><b>Wire a circuit.</b> Drag between terminals or tap them in turn. Click or tap a wire to remove it. Wires can share a terminal. Choose Wires to add or remove a connection by name.</p>'+
       '<p><b>Measure.</b> Put the ammeter in series. Connect the voltmeter across a component. Reverse its leads to reverse the sign. A dash means a reading is undefined.</p>'+
-      '<p><b>Time graph.</b> Add a capacitor or inductor to plot voltage, current and stored energy over time. Use RC charging to try a discharge. The main canvas always shows the steady DC solution.</p>'+
+      '<p><b>Time graph.</b> Choose a component and reading in the right sidebar or tap Data on a phone. Drag across the graph to inspect a sample. DC traces are flat until you add a capacitor or inductor. Try Discharge through resistor in RC charging. The meters show steady DC.</p>'+
       '<p><b>Sweep.</b> Under Meter readings, choose Sweep to graph a range of voltages or resistances. Pick a point to apply that setting or export all readings as CSV.</p>'+
       '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
       '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
@@ -531,7 +534,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     if(e.code==='KeyW')wires();
   }
   return {boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, canCorner, beginCorner, design:()=>c,
-    load(data){remember();section='Setup';restore({c:data,id:data.parts[0]?.id??null});view?.home()},
+    load(data){graph.reset();remember();section='Setup';restore({c:data,id:data.parts[0]?.id??null});view?.home()},
     enter(){dc.solve(c);render()},
     leave(){corner?.finish(true);pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},
     pick,drag,terminal,end,undo,key,library,lessons,loadLesson,wires,notebook,help}

@@ -17,8 +17,9 @@ export function readInvestigation(input){
   const lab=labs.find(l=>l.id===input?.id);
   if(!lab||!input.values)throw Error('Unknown experiment');
   const values={};
-  for(const [key,,,min,max] of lab.controls){
-    const v=input.values[key];
+  for(const [key,,,min,max,,initial] of lab.controls){
+    const optional=lab.optional?.includes(key);
+    const v=optional&&!Object.hasOwn(input.values,key)?initial:input.values[key];
     if(!Number.isFinite(v)||v<min||v>max)throw Error('Invalid experiment setting');
     values[key]=v
   }

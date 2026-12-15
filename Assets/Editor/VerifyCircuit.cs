@@ -12,6 +12,57 @@ namespace Fieldlab.Editor
         static void Near(double actual, double target, string message) =>
             Require(Math.Abs(actual - target) < 1e-8, message + " expected " + target + ", got " + actual);
 
+        static void CheckTimeGraphs()
+        {
+            var dc=Circuit.Preset(0);
+            var resistor=new CircuitTrace(dc,dc.Find(2),false);
+            Near(resistor.tau,0,"Steady DC");
+            Near(resistor.Value(0,1),.06,"DC start");
+            Near(resistor.Value(CircuitTrace.Steps,1),.06,"DC end");
+            double decay=Math.Exp(-1);
+            for(int lesson=5;lesson<=6;lesson++)
+            {
+                var c=Circuit.Preset(lesson);
+                bool cap=lesson==5;
+                foreach(bool discharge in new[]{false,true})
+                {
+                    var t=new CircuitTrace(c,c.Find(6),discharge);
+                    Require(t.canDischarge && t.discharging==discharge,"Correct return path");
+                    Near(t.tau,cap ? 1 : .1,"Time constant");
+                    double fraction=discharge ? decay : 1-decay;
+                    double residual=discharge ? -decay : decay;
+                    Near(t.Value(100,0),6*(cap ? fraction : residual),"Terminal voltage at one time constant");
+                    Near(t.Value(100,1),cap ? .006*residual : .6*fraction,"Branch current");
+                    Near(t.Value(100,3),(cap ? .018 : .18)*fraction*fraction,"Stored energy");
+                    if(cap) Near(t.Value(100,4),.006*fraction,"Plate charge");
+                    Near(new CircuitTrace(c,c.Find(3),discharge).Value(100,1),t.Value(100,1),"Ammeter trace");
+                    Near(new CircuitTrace(c,c.Find(4),discharge).Value(100,0),t.Value(100,0),"Voltmeter trace");
+                    var traces=c.parts.ConvertAll(d=>new CircuitTrace(c,d,discharge));
+                    for(int sample=0;sample<=CircuitTrace.Steps;sample++)
+                    {
+                        double balance=0;
+                        foreach(var tr in traces) balance+=tr.Value(sample,2)*(tr.target.kind==DeviceKind.Battery ? -1 : 1);
+                        Near(balance,0,"Instantaneous power balance");
+                    }
+                    Require(c.Find(5).closed && !c.Find(7).closed,"Trace cannot mutate the circuit");
+                    Near(c.Find(6).Energy,cap ? .018 : .18,"Trace cannot change the live meter");
+                }
+            }
+            // A custom divider drives a capacitor. Both branches contribute
+            // to the equivalent resistance, even the resistor across the port.
+            var divider=Circuit.Preset(5);
+            var load=divider.Add(DeviceKind.Resistor);
+            load.value=1000;
+            divider.Connect(load.id*2,12);
+            divider.Connect(load.id*2+1,13);
+            var trace=new CircuitTrace(divider,divider.Find(6),false);
+            Require(!trace.canDischarge,"Custom circuit has no preset switching sequence");
+            Near(trace.tau,.5,"Thevenin resistance");
+            Near(trace.Value(100,0),3*(1-decay),"Divider response");
+            divider.Add(DeviceKind.Inductor);
+            Near(new CircuitTrace(divider,divider.Find(6),false).tau,0,"Multiple storage elements use steady DC");
+        }
+
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("Fieldlab/Test DC circuits")]
 #endif
@@ -96,6 +147,7 @@ namespace Fieldlab.Editor
                     Near(c.Find(6).Energy,0,"Discharged after settling");
                 }
             }
+            CheckTimeGraphs();
             var led=Circuit.Preset(7);
             Near(led.Find(6).current,4.0/340,"Forward LED slope");
             led.Find(6).kind=DeviceKind.Diode;

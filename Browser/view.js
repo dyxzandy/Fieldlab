@@ -813,6 +813,7 @@ export class View {
         points.push(new THREE.Vector3(x,y,z).applyMatrix4(m.matrix));
       }
     }
+    if(!this.electrical&&this.h.labCorners)points.push(...this.h.labCorners(this.azimuth,this.elevation,chosen));
     if(!chosen){
       if(this.table.visible || !points.length) {
         for(const x of [-.81,.81])for(const y of [-.054,.109])for(const z of [-.44,.44])
@@ -865,7 +866,7 @@ export class View {
     }
     this.target.addScaledVector(right,(left+rightmost)*.5).addScaledVector(up,(top+bottom)*.5);
     // Keep individual parts at a useful working size when a design starts empty.
-    if(!(this.electrical||this).models.size)this.target.set(0,0,0);
+    if(!(this.electrical||this).models.size&&(this.electrical||!this.h.hasLabItems?.()))this.target.set(0,0,0);
     const minSpan=minimumDistance?0:ids ? .34 : .78;
     this.distance=Math.max(minimumDistance,depth*1.1+.04,minSpan/(2*tangent*Math.min(1,cam.aspect)),
       (rightmost-left)/(2*fx),(top-bottom)/(2*fy));
