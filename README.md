@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.10.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.11.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -20,7 +20,7 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.10.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.11.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
 1. In **Ohm’s law**, select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
@@ -47,7 +47,7 @@ Each instrument moves independently. To compare two benches, choose **Select set
 
 ## Resize equipment
 
-Select a piece and drag a blue corner to resize it proportionally. To change just one dimension, open **Properties → Size**. In the browser, press **S** and drag an axis handle or enter an exact value. Circuit components keep their leads attached. [Read the sizing guide](docs/Manual.md#resize-equipment).
+Drag a blue corner to stretch length and width independently. Open **Properties → Size** to change height, enter exact measurements or enable **Keep proportions**. In the browser, press **S** to show individual axis handles. Circuit components keep their leads attached. [Read the sizing guide](docs/Manual.md#resize-equipment).
 
 Try **Impulse and momentum**. Set the cart’s length to 27 cm and width to 15 cm. Its wheels stay round and the mass stays fixed. Run it through both photogates. Reset, reduce the first gate’s width to 13 cm and try again. The cart hits the frame. [See how the photogate measures a crossing](docs/Manual.md#measure-a-photogate-crossing).
 
@@ -79,6 +79,6 @@ Use **JSON** to transfer mechanics and circuit designs between Unity and the bro
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.10)** · The browser build passed 279 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.11)** · The browser build passed 280 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

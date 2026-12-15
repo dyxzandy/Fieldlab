@@ -71,7 +71,9 @@ namespace Fieldlab
     public sealed partial class Classroom
     {
         CornerDrag corner;
-        internal bool proportionalCorners = true;
+        // Free stretch is the default for both workspaces. The Size panel
+        // can lock the current proportions for subsequent corner drags.
+        internal bool proportionalCorners = false;
         internal bool CanResize => Editing && GroupCount==1 && !Multi && !hand && !lifting &&
             (ar.IsAR || NavigationTool==0) && !ar.IsPlacing && !ar.TrackingLost &&
             (circuits ? terminal<0 && touchedTerminal<0 : !selected.Link);
@@ -266,10 +268,10 @@ namespace Fieldlab
         void CornerMode(float x,float y)
         {
             bool keep=lab.proportionalCorners;
-            Button(x,y,145,36,keep?"Keep proportions":"Free stretch",keep?"Link2":"",()=>{
+            Button(x,y,145,36,"Keep proportions",keep?"Check":"Link2",()=>{
                 lab.proportionalCorners=!keep;
                 lab.dirty=true;
-            },keep?Pale:Bg,keep?Blue:Ink,13);
+            },keep?Blue:Bg,keep?White:Ink,13);
         }
 
         void CreateCorners()

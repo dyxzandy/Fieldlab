@@ -71,6 +71,7 @@ test('Circuit corner preview updates mounted fields and groups every movement in
   const {dc,$}=controller(t);
   const before=preset(0),p=before.parts[1];
   $('#sizeDC').onclick();
+  assert.match($('#inspect').innerHTML,/id="keepProportions">/);
   const tx=dc.beginCorner(p.id);
   for(const length of [.3,.42,.54])tx.update(proposal(p,length,.18));
   assert.equal($('#s-scaleX').value,200);assert.equal($('#s-scaleZ').value,120);

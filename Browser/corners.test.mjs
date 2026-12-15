@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Group,PerspectiveCamera,Vector3} from 'three';
 import {make,layout} from './model.js';
 import {pickCorner,cornerDrag,bracketShape} from './corners.js';
+import {sizePanel} from './size-editor.js';
 
 const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b);
 const bounds={left:164,top:104,width:825,height:680};
@@ -75,6 +76,24 @@ test('Edge-on resizing, thin mats and aperture limits remain finite',()=>{
     const sized=change(start[0]+25,start[1]);
     for(const v of Object.values(sized))assert.ok(Number.isFinite(v));
     assert.ok(sized.length>model.userData.part.length)
+  }
+});
+
+test('Blue corners stretch both axes independently until the user opts into a fixed ratio',()=>{
+  for(const kind of ['Cart','Gate','GlassLens','Block']){
+    const {model,camera,p,at,shape}=setup(kind,.72,1.4);
+    const control=/id="keepProportions"[^>]*checked/;
+    assert.doesNotMatch(sizePanel(p,''),control);
+    assert.match(sizePanel(p,'',true),control);
+    const start=at(-shape.x,shape.z);
+    const hit=pickCorner(model,camera,bounds,...start,true);
+    const drag=cornerDrag(model,camera,bounds,hit,...start);
+    for(const [sx,sz] of [[1.85,1],[1,.63],[1.85,.63],[.66,1.45],[1,1]]){
+      const next=drag(...at(-shape.x-(sx-1)*p.length,shape.z+(sz-1)*p.width));
+      close(next.length,p.length*sx);
+      close(next.width,p.width*sz);
+      assert.equal(next.height,undefined)
+    }
   }
 });
 

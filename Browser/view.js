@@ -741,7 +741,8 @@ function gestureLayer(canvas) {
 
 export class View {
   constructor(canvas,handlers) {
-    this.canvas=canvas; this.h=handlers;this.keepProportions=true;
+    this.canvas=canvas; this.h=handlers;
+    this.keepProportions=false;
     this.scene=new THREE.Scene();
     this.toolLines=new ToolLines();this.scene.add(this.toolLines);
     this.glassTargets=[];

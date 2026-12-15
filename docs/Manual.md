@@ -219,12 +219,12 @@ Select a friction mat and open **Surface** for ice, mat and sand presets. The co
 
 ### Resize equipment
 
-Select one piece in edit mode. Drag its body to move it or a blue corner to resize it. In Mechanics and Circuits, a corner drag preserves the current proportions by default.
+Select one piece in edit mode. Drag its body to move it or a blue corner to resize it. In Mechanics and Circuits, length and width change independently by default.
 
 | Goal | Control |
 | --- | --- |
-| Increase all dimensions together | Drag a blue corner outwards. |
-| Stretch the footprint freely | In the browser, open **Properties → Size** and clear **Keep proportions on corner drag**. In Unity, tap **Keep proportions** to switch to **Free stretch**. |
+| Stretch the footprint freely | Drag a blue corner along an edge to change one dimension, or diagonally to change both. You can make a cart longer and narrower in a single drag. |
+| Scale all dimensions together | In **Properties → Size**, enable **Keep proportions on corner drag** (**Keep proportions** in Unity). Drag a blue corner. Turn the option off to resume free stretching. |
 | Set one dimension precisely | Edit that field in **Size**. In the browser you can also press **S** and drag an axis handle. These controls work independently of the corner setting. |
 
 On a phone, tap **Properties** at the bottom of the web app. The axis handles follow the orientation of the piece. If an axis points toward the camera, rotate the view or use the slider.
