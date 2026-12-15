@@ -1,16 +1,18 @@
-import {labButton,labCanvas,preview} from './lab-canvas.js';
-import {labs,categories} from './investigations.js';
+import {labCanvas,preview} from './lab-canvas.js';
+import {labControls} from './lab-pins.js';
+import {equipmentShelf,toolImage} from './tool-shelf.js';
+import {isTool,toolByKind,toolGroups,groupOf,toolPlan,findStation,nextStation,readingId,readingTools,setRigValues,inferMoved,hasMeasurements,realign} from './tools.js';
 import {labById,labTitle} from './lab-objects.js';
 import {enableInstall} from './install.js';
 import {sampleBody,sampleColumns,derivedColumns,sampleCsv} from './measurements.js';
-import {teachingLab} from './investigations-ui.js';
+import {teachingLab,graphLab} from './investigations-ui.js';
 import {magnetLab} from './magnet-ui.js';
 import {encodeField} from './field-design.js';
 import {createPlots} from './plots.js';
 import {openLibrary} from './library.js';
 import {openActivity} from './activities.js';
 import {mechanics,mechanicsOrder,circuits,circuitsOrder,environment} from './lessons.js';
-import {matchesTool,setupShelf} from './shelf.js';
+import {setupShelf} from './shelf.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
 import {WORLD_LIMIT,resetSize,sizeAxes} from './catalog.js';
 import {sizePanel,bindSize} from './size-editor.js';
@@ -23,7 +25,7 @@ import icons from './icons.json';
 import art from './art.json';
 
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
-const icon=n=>icons[n]??'', pic=k=>'<img class="art" draggable="false" alt="" src="'+art[k]+'">';
+const icon=n=>icons[n]??'', pic=k=>'<img class="art" draggable="false" alt="" src="'+(toolByKind(k)?toolImage(k):art[k])+'">';
 const groups={
   'Bodies':['Cart','Block','Mass','Ball','Puck','Cylinder','Domino','Plank','Wheel','Hoop','Cone','Beam'],
   'Structures':['Ramp','Platform','Wall','Bumper','Post','Steps','Anchor'],
@@ -31,8 +33,7 @@ const groups={
   'Connections':['Spring','Rope','Rod','Hinge'],
   'Sensors':['Gate']
 };
-const kinds=Object.values(groups).flat();
-const name=k=>({Mat:'Friction mat',Gate:'Photogate'}[k]||k);
+const name=k=>toolByKind(k)?.name||({Mat:'Friction mat',Gate:'Photogate'}[k]||k);
 const title=p=>name(p.kind)+' '+String(p.id).padStart(2,'0');
 const fmt=n=>(+n).toFixed(2);
 const defaults=()=>environment();
@@ -244,12 +245,12 @@ try{
     select(id,add,drag){preDrag=drag?snapshot():null;select(id,add,drag)},
     move(id,x,z){
       let p=get(id);if(!p||link(p))return;
-      groupMove(id,snap(x),snap(z));
+      groupMove(id,snap(x),snap(z));onToolMove(p);
       view.frame(parts,settings);guide(p,parts)
     },
     lift(id,y){
       const p=get(id);if(!p||link(p))return;
-      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);view.frame(parts,settings);guide(p,parts)
+      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);onToolMove(p);view.frame(parts,settings);guide(p,parts)
     },
     end(){
       guide();
@@ -261,6 +262,7 @@ try{
 $$('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 if(location.protocol==='file:')$('#unity').hidden=true;
 for(const b of $$('#tabs button'))b.onclick=()=>{
+  if(b.dataset.tab==='sensor'&&!electrical&&edit()&&isTool(get(selected)))return graphTools(groupOf(parts,get(selected)));
   if(b.dataset.tab==='sensor'&&!electrical&&edit()&&apparatus.items().length&&(apparatus.current()||!bodies().length)){
     const p=apparatus.current()||apparatus.items()[0];
     panel();return apparatus.graph(p)
@@ -391,32 +393,126 @@ function nudge(key,step){
   const dx=(key==='ArrowRight'?1:key==='ArrowLeft'?-1:0)*step;
   const dz=(key==='ArrowDown'?1:key==='ArrowUp'?-1:0)*step;
   const before=snapshot();undoPoint(before);
-  moveSelection(parts,before.parts,selection,dx,dz);
+  moveSelection(parts,before.parts,selection,dx,dz);onToolMove(get(selected));
   render();view?.ensureVisible([...selection])
 }
-function library(){
-  let category='All';
-  dialog('Equipment library',
-    '<div class="search">'+icon('Search')+'<input type="search" placeholder="Find equipment" aria-label="Find equipment"><span>45 items</span></div>'+
-    '<div class="filters">'+['All',...Object.keys(groups),'More labs'].map(k=>'<button class="'+(k==='All'?'on':'')+'">'+k+'</button>').join('')+'</div><div class="library"></div>','wide');
-  function list(){
-    let query=$('.search input').value.trim().toLowerCase();
-    let filtered=(category==='More labs'?[]:groups[category]||kinds).filter(k=>matchesTool(k,name(k),query));
-    const extra=['All','More labs'].includes(category)?labs.filter(l=>matchesTool(l.kit,l.title,query)):[];
-    const count=filtered.length+extra.length;
-    $('.search span').textContent=count+(count===1?' item':' items');
-    $('.library').innerHTML=filtered.map(k=>'<button data-kind="'+k+'" title="Add '+name(k).toLowerCase()+'">'+pic(k)+name(k)+'</button>').join('')+extra.map(labButton).join('')||'<p>No matching equipment.</p>';
-    apparatus.bind($('.library'),true);
-    $$('.library [data-kind]:not([data-apparatus])').forEach(b=>b.onclick=()=>{close();add(b.dataset.kind)})
+const equipment=equipmentShelf({$,$$,groups,icon,pic,name,add,placeTool,picker,dialog,close,
+  canDrop:()=>edit()&&!electrical&&!special&&!!view,
+  point(e){
+    const {origin,direction}=view.screenRay(e.clientX,e.clientY);
+    const t=-origin.y/direction.y;
+    return t>0&&direction.y<-.04?{x:snap(origin.x+t*direction.x),z:snap(origin.z+t*direction.z)}:view.center()
   }
-  $('.search input').oninput=list;
-  $('.search input').onkeydown=e=>{if(e.key==='Enter')$('.library button')?.click()};
-  $$('.filters button').forEach(b=>b.onclick=()=>{
-    category=b.textContent;$$('.filters button').forEach(t=>t.classList.toggle('on',t===b));list()
-  });list()
+});
+const library=equipment.library;
+let animateTools=true;
+function placeTool({id,kind,values,station},point,legacy){
+  if(!edit())return;
+  const d=toolByKind(kind);
+  if(d&&!station)station=findStation(parts,d,get(selected)?.station,point)?.uid;
+  const center=point||view?.center()||{x:0,z:0};
+  const drop=d&&(point||!station&&center);
+  let created;
+  try{created=toolPlan(parts,{id,kind,station,drop,center,values},make)}
+  catch(err){notify(err.message);return}
+  if(!station&&!point){
+    // Keep the working area around the camera clear of existing equipment.
+    const radius=p=>.5*Math.max(p.length,p.width)*p.scale;
+    const local=parts.filter(p=>!link(p)&&Math.abs(p.z-center.z)<radius(p)+.6&&Math.abs(p.x-center.x)<radius(p)+1.6);
+    if(local.length){
+      // Leave room for the rest of a kit when clicking its first tool.
+      const footprint=d?toolPlan([],{id:d.id,values,center},make):created;
+      const offset=d?created[0].x-footprint[d.index].x:0;
+      const left=Math.min(...footprint.map(p=>p.x+offset-radius(p)));
+      const delta=Math.max(0,Math.max(...local.map(p=>p.x+radius(p)))+.12-left);
+      for(const p of created)p.x=Math.min(WORLD_LIMIT,p.x+delta)
+    }
+  }
+  undoPoint();view?.setMode('select');panel();
+  parts.push(...created);
+  const first=created[0];
+  if(legacy)apparatus.replace(legacy,readingId(first.station));
+  layout(parts);
+  if(station&&drop)inferMoved(parts,first);
+  tab=sub=0;select(first.id);$('#side').scrollTop=0;
+  const ids=groupOf(parts,first).parts.filter(Boolean).map(p=>p.id);
+  if(!point){
+    if(parts.length===ids.length||parts.length<8)view?.fit(null);
+    else view?.focus(ids)
+  }else view?.ensureVisible([first.id]);
+  if(innerWidth<=760)notify(name(first.kind)+(created.length>1?' + '+(created.length-1)+' tools':'')+' added. Tap Properties to edit.')
+}
+function onToolMove(p){
+  if(!isTool(p)||selection.size>1)return;
+  const keys=inferMoved(parts,p);
+  if(!keys.length)return;
+  for(const key of keys)apparatus.detach('lab',readingId(p.station),key);
+  apparatus.propagate();layout(parts);refreshTool?.();
+  view?.sync(parts,selected,settings);mark(selection)
+}
+function graphTools(g){
+  if(g.parts.every(Boolean))return graphLab({$,dialog,icon,download},g.lab,g.values);
+  select(g.parts.find(Boolean).id);panel('inspect');notify('Add the remaining tools to graph this setup.')
+}
+let refreshTool;
+function toolDetails(p){
+  const g=groupOf(parts,p),n=g.parts.filter(Boolean).length,full=n===g.kit.length;
+  const choices=toolGroups(parts).filter(other=>other.id===g.id&&!other.parts[toolByKind(p.kind).index]);
+  return '<div class="toolDetails"><div class="rigTitle"><strong>'+g.lab.title+'</strong><span>'+n+' / '+g.kit.length+'</span></div>'+
+    '<div class="rigList">'+g.kit.map((d,i)=>{
+      const q=g.parts[i];
+      return '<button data-slot="'+i+'" aria-pressed="'+(p===q)+'" title="'+(q?'Select ':'Add ')+d.name+'">'+(q?pic(d.kind):icon('Plus'))+'<span>'+d.name+'</span></button>'
+    }).join('')+'</div><div class="rigActions">'+
+    (full?mini('rigPlot','Graph',true,'ChartSpline'):mini('rigFinish','Finish setup',true,'Plus'))+
+    (n>1?mini('rigSelect','Select setup',false,'Layers3'):'')+'</div>'+
+    '<div id="labInputs"></div>'+
+    (hasMeasurements(g)?'<div id="labOutput"></div>':'')+
+    (full?mini('labUse','Use a reading',false,'ArrowRight'):'')+
+    (n>1||choices.length?'<details class="rigJoin"><summary>Setup '+g.uid+'</summary><select aria-label="Assign tool to setup"><option value="'+g.uid+'">Setup '+g.uid+' (current)</option>'+
+      choices.map(other=>'<option value="'+other.uid+'">Join setup '+other.uid+'</option>').join('')+(n>1?'<option value="">Separate this tool</option>':'')+'</select>'+(n>1?mini('rigAlign','Align setup',false,'RotateCcw'):'')+'</details>':'')+'</div>'
+}
+function bindTool(p){
+  const g=groupOf(parts,p),values={...g.values},d=toolByKind(p.kind);
+  const controls=g.lab.controls.filter(([k])=>g.parts.some(q=>q&&Object.hasOwn(q.params,k)))
+    .sort(([a],[b])=>Number(d.keys.includes(b))-Number(d.keys.includes(a)));
+  const uid=readingId(p.station);
+  const refresh=labControls($('#labInputs'),{controls},values,{
+    begin:snapshot,finish:undoPoint,
+    update(key){
+      apparatus.detach('lab',uid,key);
+      setRigValues(groupOf(parts,p),{[key]:values[key]});
+      apparatus.propagate();layout(parts);view?.sync(parts,selected,settings);mark(selection);
+      refreshTool();updateData()
+    }
+  });
+  refreshTool=()=>{
+    Object.assign(values,groupOf(parts,p).values);refresh();
+    const out=$('#labOutput');
+    if(out)out.innerHTML=g.lab.measure(values).map(([k,v,u])=>'<div class="mgMetric"><span>'+k+'</span><b>'+(Number.isFinite(v)?+v.toPrecision(5)+' '+u:'—')+'</b></div>').join('')
+  };
+  refreshTool();
+  for(const el of $$('.rigList button')){
+    const i=+el.dataset.slot,q=g.parts[i];
+    el.onclick=()=>q?select(q.id):placeTool({kind:g.kit[i].kind,station:p.station})
+  }
+  if($('#rigFinish'))$('#rigFinish').onclick=()=>placeTool({id:g.id,station:p.station});
+  if($('#rigSelect'))$('#rigSelect').onclick=()=>{
+    selection.clear();for(const q of g.parts)if(q)selection.add(q.id);render()
+  };
+  if($('#rigPlot'))$('#rigPlot').onclick=()=>graphTools(groupOf(parts,p));
+  if($('#labUse'))$('#labUse').onclick=()=>apparatus.transfer(readingTools(parts).find(q=>q.uid===uid));
+  if($('#rigAlign'))$('#rigAlign').onclick=()=>{
+    undoPoint();realign(groupOf(parts,p));layout(parts);render();
+    view?.ensureVisible(g.parts.filter(Boolean).map(q=>q.id))
+  };
+  const choose=$('.rigJoin select');
+  if(choose)choose.onchange=()=>{
+    undoPoint();p.station=+choose.value||nextStation(parts);
+    onToolMove(p);select(p.id)
+  }
 }
 function connectDialog(k){
-  const list=parts.filter(p=>!link(p)&&!p.mount&&p.kind!=='Gate');
+  const list=parts.filter(p=>!link(p)&&!isTool(p)&&!p.mount&&p.kind!=='Gate');
   const start=list.filter(p=>k!=='Hinge'||live(p));
   const heading='Add '+name(k).toLowerCase();
   if(list.length<2||!list.some(live)){
@@ -441,22 +537,12 @@ function connectDialog(k){
     undoPoint();parts.push(p);layout(parts);close();select(p.id);panel('inspect')
   }
 }
-const equipmentHTML=Object.entries(groups).map(([group,items])=>
-  '<h3 class="shelfTitle">'+group+'</h3>'+
-  items.map(k=>'<button data-tool="'+k+'" title="Add '+name(k).toLowerCase()+'">'+pic(k)+name(k)+'</button>').join('')
-).join('');
-let extraEquipment;
-function moreEquipment(){
-  return extraEquipment??=categories.map(([name,group])=>'<h3 class="shelfTitle">'+name+'</h3>'+group.map(labButton).join('')).join('')
-}
 function renderTools(){
-  const building=edit(),rows=building?equipmentHTML+moreEquipment():bodies().map(p=>
+  const count=icon('Layers3')+(parts.length+apparatus.items().length);
+  if(edit())return equipment.render(count);
+  const rows=bodies().map(p=>
     '<button data-track="'+p.id+'" data-kind="'+p.kind+'" class="'+(p.id===sensor?'on':'')+'" title="Track '+title(p)+'">'+pic(p.kind)+title(p)+'</button>').join('');
-  const tools=setupShelf(building?'mechanics':'tracking',building?'Equipment':'Track moving objects',
-    icon('Layers3')+(parts.length+apparatus.items().length),rows,building?'<button id="browse" class="alt">'+icon('LayoutGrid')+'All 45 items</button>':'',
-    ()=>picker(false),library);
-  if(building)apparatus.bind(tools);
-  for(const b of tools.querySelectorAll('[data-tool]'))b.onclick=()=>add(b.dataset.tool);
+  const tools=setupShelf('tracking','Track moving objects',count,rows,'',()=>picker(false));
   for(const b of tools.querySelectorAll('[data-track]'))b.onclick=()=>{select(+b.dataset.track);panel();view?.focus([+b.dataset.track])}
 }
 function render(){
@@ -475,7 +561,13 @@ function render(){
   $('#run').innerHTML=icon(running()?'Pause':'Play')+(edit()?'Run':running()?'Pause':'Resume');
   $('#step').hidden=mode!=='pause';$('#step').disabled=ended||frame>=7200;
   if(mode==='pause'&&(ended||frame>=7200))$('#run').innerHTML=icon('RotateCcw')+'Restart';
-  const model=apparatus.current(),onlyLabs=edit()&&!bodies().length&&apparatus.items().length>0;
+  const model=apparatus.current(),rig=groupOf(parts,get(selected)),anyTools=parts.some(isTool);
+  const onlyLabs=edit()&&!bodies().length&&(apparatus.items().length>0||anyTools);
+  view?.playTools(edit()?animateTools:running());
+  if(edit()&&rig){
+    $('#experimentTitle').textContent=rig.lab.title;
+    $('#aim p').textContent=rig.lab.question
+  }
   $('main').classList.toggle('onlyLabs',!!onlyLabs);
   $('main').classList.toggle('inspectingLab',!!model&&edit());
   if(edit()&&model){
@@ -483,7 +575,12 @@ function render(){
     $('#experimentTitle').textContent=labTitle(model);
     $('#aim p').textContent=lab.question
   }
-  if(onlyLabs)$('#run').innerHTML=apparatus.transport();
+  if(onlyLabs){
+    const active=rig||toolGroups(parts)[0];
+    $('#run').innerHTML=model||!active?apparatus.transport():
+      !active.parts.every(Boolean)?icon('Plus')+'Finish setup':
+      active.rig.animated?icon(animateTools?'Pause':'Play')+(animateTools?'Pause':'Play'):icon('ChartSpline')+'Graph'
+  }
   $('#rate').textContent=rate+'×';
   $('#tabs button:first-child').innerHTML=icon(edit()?'LayoutGrid':'MousePointer2')+(edit()?'Equipment':'Track');
   renderTools();
@@ -535,7 +632,7 @@ function connect(obj,scope){
       output();
       if(obj.id){
         if(['x','z','lift'].includes(key))obj.mount=0;
-        layout(parts,obj.id);updateSubtitle(obj)
+        layout(parts,obj.id);if(['x','z','lift'].includes(key))onToolMove(obj);updateSubtitle(obj)
       }
       view?.sync(parts,selected,settings);mark(selection);updateData();
       if(obj.id&&['x','z','lift'].includes(key))guide(obj,parts)
@@ -563,7 +660,7 @@ function connect(obj,scope){
 function updateSubtitle(p){
   if(!$('#subtitle'))return;
   const s=get(p.support),m=get(p.mount);
-  $('#subtitle').textContent=p.overlap?'Overlapping · adjust pose':link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
+  $('#subtitle').textContent=isTool(p)?toolByKind(p.kind).lab.title+' · Setup '+p.station:p.overlap?'Overlapping · adjust pose':link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
     m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':p.lift?(s?fmt(p.lift)+' m above '+title(s):'Raised '+fmt(p.lift)+' m'):s?'On '+title(s):p.kind==='Gate'?'Non-contact sensor':moving(p)?'On table':'Fixed to table';
   $('#subtitle').classList.toggle('warn',!!p.overlap);
 }
@@ -574,7 +671,7 @@ function mini(id,t,on=false,iconName=''){
   return '<button id="'+id+'" class="'+(on?'alt':'soft')+'">'+icon(iconName)+t+'</button>'
 }
 function inspector(){
-  refreshDimensions=null;
+  refreshDimensions=refreshTool=null;
   const p=get(selected), box=$('#inspect');
   if(apparatus?.inspector(box))return;
   const head=(title,btn)=>'<div class="row head"><h2>'+icon('SlidersHorizontal')+title+'</h2>'+btn+'</div>';
@@ -611,7 +708,7 @@ function inspector(){
         row(mini('match','Match current separation',false,'Ruler'));
     }
   }else{
-    const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size',...(p.kind==='Gate'?[]:['Surface'])];
+    const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size',...(p.kind==='Gate'||isTool(p)?[]:['Surface'])];
     if(tab>=labels.length)tab=sub=0;
     content+=tabs(labels,tab);
     switch(labels[tab]){
@@ -619,6 +716,7 @@ function inspector(){
         content+=sizePanel(p,mini('resetSize','Reset size',false,'RotateCcw'));
         break;
       case 'Setup':{
+        if(isTool(p)){content+=toolDetails(p);break}
         if(p.mount){
           content+=controls(p,[d.mass])+'<p class="info">Drag this mass away from its host to unload it.</p>';
           break
@@ -642,7 +740,7 @@ function inspector(){
         if(sub===0)content+=controls(p,[ctrl('x','Position X','m',-WORLD_LIMIT,WORLD_LIMIT,.001),p.free?ctrl('lift','Position Y','m',0,20,.005):d.lift,ctrl('z','Position Z','m',-WORLD_LIMIT,WORLD_LIMIT,.001)]);
         if(sub===1)content+=controls(p,[ctrl('roll','Roll X','°',-180,180,1),ctrl('yaw','Yaw Y','°',0,360,1),ctrl('tilt','Tilt Z','°',-180,180,1)]);
         if(sub===2)content+=controls(p,[d.scale])+'<p class="info">Scaling changes the dimensions and leaves mass unchanged.</p>';
-        content+=row(mini('free',p.free?'Free placement':'Snap to supports',!p.free,p.free?'Move3d':'Magnet'),mini('zeroPose','Level',false,'RotateCcw'));
+        content+=row(isTool(p)?'':mini('free',p.free?'Free placement':'Snap to supports',!p.free,p.free?'Move3d':'Magnet'),mini('zeroPose','Level',false,'RotateCcw'));
         break;
       case 'Motion':
         content+=tabs(['Velocity','Force','Spin'],sub,'sub');
@@ -664,6 +762,7 @@ function inspector(){
   box.innerHTML=head('Properties','<button class="small" id="env" title="Edit environment">'+icon('Settings2')+'Environment</button>')+
     '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+content+actions;
   connect(p,'#inspect');updateSubtitle(p);
+  if(isTool(p)&&$('#labInputs'))bindTool(p);
   if($('#shapeSize')){
     refreshDimensions=bindSize(box,p,{
       begin:()=>undoPoint(),
@@ -685,7 +784,8 @@ function inspector(){
     tab=i;sub=0;inspector()
   });
   $$('.sub button').forEach((b,i)=>b.onclick=()=>{sub=i;inspector()});
-  apparatus.linkPanel(box,'body',p.id);
+  if(isTool(p))apparatus.linkPanel(box,'lab',readingId(p.station));
+  else apparatus.linkPanel(box,'body',p.id);
   function change(fn){undoPoint();fn();layout(parts,p.id);render()}
   $('#pick').onclick=()=>picker(false);
   $('#env').onclick=()=>select(null);
@@ -796,6 +896,12 @@ function toggle(){
   if(running()){pause();return}
   if(frame>=7200||ended)reset();
   if(edit()){
+    if(!bodies().length&&!apparatus.current()&&parts.some(isTool)){
+      const g=groupOf(parts,get(selected))||toolGroups(parts)[0];
+      if(!g.parts.every(Boolean))return placeTool({id:g.id,station:g.uid});
+      if(!g.rig.animated)return graphTools(g);
+      animateTools=!animateTools;render();return
+    }
     if(!bodies().length&&apparatus.items().length)return apparatus.toggle();
     if(!bodies().length)return notify('Add an unpinned moving body first.');
     const bad=parts.filter(p=>p.crowded||p.overlap);
@@ -804,7 +910,7 @@ function toggle(){
     if(pair)return notify('Unpin one endpoint of '+title(pair)+'.');
     const buried=parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.buried);
     if(buried)return notify('Raise '+title(buried)+' above the table.');
-    const outside=settings.rails&&parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.beyondRails);
+    const outside=settings.rails&&parts.find(p=>!link(p)&&!isTool(p)&&p.kind!=='Gate'&&p.beyondRails);
     if(outside)return notify('Move or resize '+title(outside)+' to fit inside the rails, or switch to the infinite floor.');
     stored=snapshot();layout(parts);tick(parts,0,settings);refreshPlotBodies();
     if(!link(get(selected))&&get(selected)?.kind!=='Gate')selected=sensor;runId++;measure();
@@ -864,7 +970,7 @@ function picker(track){
 }
 $('#track').onclick=()=>picker(true);
 $('#setup').onclick=()=>openLibrary({icon,pic,dialog,close,notify,currentDesign,readFileText,fileControls,
-  electric:special||electrical,title:$('#experiments span').textContent});
+  electric:special||electrical,title:!special&&!electrical&&edit()&&isTool(get(selected))?$('#experimentTitle').textContent:$('#experiments span').textContent});
 $('#record').onclick=()=>{
   const p=tracked();if(!p||edit())return;
   records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0)]);
@@ -887,7 +993,7 @@ $('#book').onclick=()=>{
   if($('#notes'))$('#notes').onclick=()=>download([['trial','object','mass_kg','seconds','distance_m','peak_m_per_s'],...records],'Fieldlab-notebook.csv')
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
-  '<p><b>Build.</b> Try a starter experiment or choose Blank table. Scroll the left shelf to browse all 45 items or open the library to search. Click a piece or pick it in the layers list. For More labs equipment, drag blue points to change the experiment, drag the title to position it, and use a corner to resize. Select Use a reading to link a value to another instrument or a moving body. Drop a mass on a block or cart to load it.</p>'+
+  '<p><b>Build.</b> Try a starter experiment or choose Blank table. Search Tools or pick More labs in the equipment menu. Click or drag individual instruments onto the table. Choose Setups to add all the pieces together. Select an instrument to add missing pieces or move it to a different setup. Drag corners to resize. Select Use a reading to link a value to another instrument or a moving body. Drop a mass on a block or cart to load it.</p>'+
   '<p><b>Resize.</b> Select a piece and drag a blue corner to resize it. For height or exact dimensions, open Properties → Size or press S. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. Amber arrows show applied force in newtons. Toggle them in Grid and snapping. A dot points toward you and a cross points away. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
@@ -954,16 +1060,17 @@ document.addEventListener('keydown',e=>{
 const hints=$('#directions').innerHTML;
 dc=circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
 apparatus=labCanvas({$,icon,view,notify,panel,snapshot,undoPoint,render,dialog,close,download,edit,
+  readingTools:()=>readingTools(parts),convert:p=>placeTool(p,{x:p.x,z:p.z},p),
   active:()=>!special&&!electrical,additive:()=>additive,snap,bodies,
   clearBodies(){selected=null;selection.clear();tab=sub=0},
   restore,relayout(){layout(parts);view?.sync(parts,selected,settings);mark(selection);updateData()}
 });
-const guided=teachingLab({$,icon,dialog,close,download,place:source=>{
+const guided=teachingLab({$,icon,pic,dialog,close,download,place:source=>{
   workspace(false);
-  if(edit())apparatus.add(source);
+  if(edit())placeTool(source);
   else{
     dialog('Add to the Mechanics canvas','<p>Reset the current motion trial to edit the canvas. This clears the trial graph and keeps your starting equipment.</p><button class="primary" id="placeAfterReset">Reset trial and add</button>');
-    $('#placeAfterReset').onclick=()=>{close();reset();apparatus.add(source)}
+    $('#placeAfterReset').onclick=()=>{close();reset();placeTool(source)}
   }
 }});
 const magnets=magnetLab({$,icon,dialog,close,download,circuit:()=>dc.design()});
@@ -973,7 +1080,7 @@ function workspace(toDc){
   if(special)bench.leave();
   special=typeof toDc==='string'?toDc:'';
   document.body.classList.toggle('labMode',!!special);
-  if(toDc){$('main').classList.remove('inspectingLab','onlyLabs')}
+  if(toDc){view?.playTools(false);$('main').classList.remove('inspectingLab','onlyLabs')}
   $('main').hidden=!!special;$('#maglab').hidden=special!=='magnetism';$('#teaching').hidden=special!=='labs';
   $('#magnetism').setAttribute('aria-pressed',special==='magnetism');
   $('#moreLabs').setAttribute('aria-pressed',special==='labs');
@@ -1002,10 +1109,19 @@ $('#mechanics').onclick=()=>{if(special||electrical)workspace(false)};
 $('#circuits').onclick=()=>{if(special||!electrical)workspace(true)};
 $('#magnetism').onclick=()=>{if(special!=='magnetism')workspace('magnetism')};
 $('#moreLabs').onclick=()=>{if(special!=='labs')workspace('labs');else guided.presets()};
-$('#inquiry').onclick=$('#activities').onclick=()=>special?bench.help():!electrical&&edit()&&apparatus.current()?apparatus.help():openActivity({
+$('#inquiry').onclick=$('#activities').onclick=()=>special?bench.help():!electrical&&edit()&&apparatus.current()?apparatus.help():!electrical&&edit()&&isTool(get(selected))?toolActivity(groupOf(parts,get(selected))):openActivity({
   electric:electrical,id:electrical?dc.design().lesson:lesson,icon,pic,dialog,close,
   guide:()=>$('#help').click(),choose:()=>$('#experiments').click()
 });
+function toolActivity(g){
+  const missing=g.kit.filter((d,i)=>!g.parts[i]).map(t=>t.name);
+  dialog(g.lab.title,'<p><b>'+g.lab.question+'</b></p>'+
+    (missing.length?'<p>To finish this setup, add '+missing.join(', ')+'.</p>':'<p>Change a setting or move one tool. Check the measurements, then choose <b>Graph</b> to see how one variable affects another.</p>')+
+    '<p>Hold Shift to select several tools. Drag a blue corner to resize. Use <b>Pose</b> to fine-tune height or rotation. Open the setup number in Properties to align the pieces again.</p>'+
+    '<p>The instruments use idealized models. Position controls some readings within the ranges shown. Use <b>Use a reading</b> to connect a completed experiment to another setup or a moving body.</p>'+
+    '<button id="rigAction" class="primary">'+(missing.length?'Finish setup':'Graph')+'</button>');
+  $('#rigAction').onclick=()=>{close();if(missing.length)placeTool({id:g.id,station:g.uid});else graphTools(g)}
+}
 const existingHelp=$('#help').onclick;
 $('#help').onclick=()=>special?bench.help():existingHelp();
 workspace(location.hash==='#labs'?'labs':location.hash==='#magnetism'?'magnetism':location.hash!=='#mechanics');

@@ -1,3 +1,4 @@
+import {isTool} from './tools.js';
 // Six-degree-of-freedom model. Serialized equipment stays independent of
 // the solver world so a trial can be reset to its exact original design.
 import {
@@ -169,7 +170,7 @@ export function start(parts,settings){
   }
   const all=new Map(),mobile=[],springs=[],gates=[],belts=[];
   for(const p of parts){
-    if(link(p)||p.mount)continue;
+    if(link(p)||p.mount||isTool(p))continue;
     if(p.kind==='Gate'){
       gates.push({p,q:rotation(p).conjugate(),origin:vector(p.x,p.y,p.z)});continue;
     }

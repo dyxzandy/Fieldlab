@@ -52,7 +52,7 @@
 #teachList button,#teachChoices button{display:flex;width:100%;justify-content:flex-start;text-align:left;white-space:normal;min-height:33px;font-size:13px;font-weight:500;padding:7px}
 #teachList button[aria-pressed=true],#teachChoices button[aria-pressed=true]{background:#e8effd;color:#1e4cba;font-weight:625}
 #teachList p{font-size:13px;padding:0 17px}
-#teachScene{display:flex;flex-direction:column;min-width:0;min-height:0}
+#teachScene{display:flex;flex-direction:column;min-width:0;min-height:0;container:guided / inline-size}
 #teachTitle{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;text-align:left;white-space:normal;padding:18px 22px;border-radius:0;background:#f9fbfd;flex:none}
 #teachTitle strong{font-size:20px;letter-spacing:-.035em;font-weight:665}
 #teachTitle svg{color:var(--muted)}
@@ -62,7 +62,7 @@
 #teachCanvas{width:100%;height:100%;position:absolute;inset:0}
 #teachToast{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:white;background:#213244;border-radius:5px;padding:10px;font-size:13px;width:max-content;max-width:95%}
 #teachDock,#teachTabs{align-items:center;gap:6px;display:flex;border-top:1px solid var(--line);padding:10px 14px}
-#teachDock span{flex:1}
+#teachDock>span{flex:1}
 #teachDock button,#teachPanel button{font-size:13px}
 #teachPanel{border-left:1px solid var(--line)}
 #teachPanel h2{padding-inline:0}
@@ -76,7 +76,13 @@
 #teachPanel .mgMetric:first-child{margin-top:4px}
 #teachPanel .mgMetric:first-child b{font-size:17px;font-weight:640;color:#146f75}
 #teachExport{width:100%;min-height:34px;margin-top:4px}
-#teachKit p{color:var(--muted);margin:0;font-size:13px;line-height:1.65}
+.teachTools{display:grid;gap:3px}
+.teachTools button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:4px 9px 4px 3px;text-align:left;white-space:normal;line-height:1.25;min-height:44px;border-radius:5px;font-weight:550}
+.teachTools button:is(:hover,:focus-visible){background:var(--accent);color:var(--blue)}
+.teachTools .art{width:46px;height:36px}
+.teachTools button svg{width:17px;height:17px;color:var(--blue)}
+#teachToolChoices button{grid-template-columns:62px minmax(0,1fr) auto;min-height:56px}
+#teachToolChoices .art{width:62px;height:48px}
 #teachTabs{display:none}
 #teachChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
 #teachChoices button{display:grid;gap:4px;font-weight:625;font-size:14px;line-height:1.35}
@@ -112,4 +118,17 @@
   #teachTitle strong{font-size:15px}
   #teachDock{padding-block:4px}
   #teachDock button{min-height:31px}
+}
+/* Keep both placement actions labelled even beside the desktop inspector. */
+@container guided (max-width:620px){
+  #teachScene #teachDock{gap:4px;padding-inline:6px}
+  #teachScene #teachDock button{padding-inline:6px;min-width:30px;font-size:12px;gap:4px}
+}
+@container guided (max-width:475px){
+  #teachScene #teachDock button:not(#teachReset) svg{display:none}
+}
+@container guided (max-width:360px){
+  #teachScene #teachDock :is(#teachPlay,#teachGraph) span{display:none}
+  #teachScene #teachDock :is(#teachPlay,#teachGraph) svg{display:block}
+  #teachScene #teachDock button{padding-inline:4px}
 }

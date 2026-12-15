@@ -1,3 +1,4 @@
+import {isTool,nextStation} from './tools.js';
 // Design-space operations are applied as one edit, including dependent loads
 // and internal links. Screen navigation never changes the model.
 import {link,layout} from './model.js';
@@ -47,6 +48,11 @@ export function duplicateSelection(parts,ids) {
   const originals=parts.filter(p=>copyIds.has(p.id)||(link(p)&&copyIds.has(p.a)&&copyIds.has(p.b)));
   if(parts.length+originals.length>80)return {error:'This design holds up to 80 pieces.'};
   const next=1+Math.max(...parts.map(p=>p.id));
+  const stations=new Map(),occupied=[...parts];
+  for(const p of originals)if(isTool(p)&&!stations.has(p.station)){
+    const station=nextStation(occupied);
+    stations.set(p.station,station);occupied.push({...p,station})
+  }
   const map=new Map(originals.map((p,i)=>[p.id,next+i]));
   if(next+originals.length-1>1000000)return {error:'No more IDs available for this design.'};
   const offset=axis=>{
@@ -59,7 +65,7 @@ export function duplicateSelection(parts,ids) {
   const dirs=[[0,dz],[dx,0],[0,-dz],[-dx,0]];
   if(dx<dz)dirs.unshift(dirs.splice(1,1)[0]);
   for(let i=1;i<=10;i++)for(const [x,z] of dirs) {
-    const clones=originals.map(p=>({...p,id:map.get(p.id),mount:map.get(p.mount)||0,
+    const clones=originals.map(p=>({...p,...(isTool(p)?{station:stations.get(p.station),params:{...p.params}}:{}),id:map.get(p.id),mount:map.get(p.mount)||0,
       a:map.get(p.a)||0,b:map.get(p.b)||0,support:map.get(p.support)||0,
       x:link(p)?0:p.x+x*i,z:link(p)?0:p.z+z*i,_heldX:null,_heldZ:null,_laid:true}));
     if(clones.some(p=>Math.max(Math.abs(p.x),Math.abs(p.z))>WORLD_LIMIT))continue;

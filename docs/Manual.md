@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Classroom activities](../Classroom-guide.md) · [Mobile AR](#put-the-classroom-in-your-room) · [Model assumptions](#model-and-verification)
 
-Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Map magnetic fields in two dimensions. In the browser, **More labs** adds 18 guided investigations with adjustable equipment, graphs and data export. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
+Build mechanical experiments and DC circuits on a continuous virtual canvas or a tracked AR surface. Map magnetic fields in two dimensions. In the browser, **More labs** adds 18 guided investigations. You can [place their 71 instruments on the Mechanics canvas](#combine-equipment-on-the-mechanics-canvas) individually or as complete setups. The Unity project targets **Unity 2022.3.62f1 LTS** with the built-in render pipeline. It has one entry scene, `Assets/Scenes/Classroom.unity`.
 
 ## First run
 
@@ -140,14 +140,37 @@ The browser can save named setups and exchange JSON for Magnetism and More labs.
 
 ### Combine equipment on the Mechanics canvas
 
-In **More labs**, choose **Add to canvas** to place a copy with your current settings. You can also search the Mechanics shelf for an item such as a lens or pulley. Click it to add it or drag it onto the table. Each setup stays together as a working diagram that faces the camera. The diagrams share space with the 3D bodies and have their own physical scales and animations. They do not participate in collisions.
+In **Mechanics**, open the equipment shelf. On a phone, tap **Equipment**. Choose **Tools** for individual pieces or **Setups** for a complete experiment. Use the **More labs** category or press **/** and search by name. Click a result to add it near the current view, or drag it onto the canvas where you want it.
 
-- Drag a title to move a setup and a blue corner to resize the drawing. Drag a blue point to adjust the physical apparatus. For example, move either charge, move the probe in two dimensions or change the position of the lens. An overlapping probe can be moved aside first.
-- Use **Position & size** to enter X, Y, Z, width or rotation. Press **F** to frame the selection and **0** to fit everything. On a touch screen use the focus button or double-tap a setup.
-- Shift-click multiple diagrams to move, copy, rotate or remove them together. A canvas holds up to 32 setups alongside the mechanics tools. Copies have separate settings. Use **Graph** on a selected setup or tap **Data** on a phone.
-- Choose **Use a reading**. Pick a measurement or setting and a compatible destination, then choose **Copy once** or **Link**. For example, link the Atwood machine’s string tension to a cart’s Force X. Changing a hanging mass now updates the applied force before you run the trial. The link transfers a number and does not model a rope between the devices.
-- Values convert to the receiving units and round to the available step. Links are one-way. An out-of-range or unavailable reading breaks the link and leaves the last accepted value. Change a receiving setting manually or press the link’s × to disconnect it. Undo restores the previous state.
-- Save the table in **Designs** to keep the apparatus, settings and links. Use browser JSON to exchange the full design. Unity can read the underlying mechanical bodies and their starting values but does not recreate the browser-only diagrams or links.
+If you already have an experiment open in **More labs**, use **Add tool** to choose one instrument or **Add setup** to place the whole experiment with its current settings. Each piece is a separate 3D object on the Mechanics canvas.
+
+| Try building | Start with | Add to complete the setup |
+| --- | --- | --- |
+| Thin lenses | Lens | Object arrow, Optical ruler |
+| Atwood machine | Pulley | Mass A, Mass B, Travel ruler |
+| Buoyancy | Water beaker | Test block, Spring balance, Retort stand |
+| Ripple tank | Ripple tank | Dipper A, Dipper B, Wave probe |
+| Ideal gas law | Gas syringe | Gas plunger, Pressure gauge, Gas sensor |
+| AC transformer | Iron core | Primary coil, Secondary coil, AC source, AC voltmeter, Load resistor |
+
+**Build one piece at a time**
+
+1. Add a **Lens**. Select it and add **Object arrow** from the shelf. Compatible pieces join the selected setup when they can. With no compatible selection, Fieldlab looks for an incomplete setup of the same experiment. Select a piece of the intended setup first if you have several on the table.
+2. The lens and arrow already give image measurements. Choose **Finish setup** to add the missing optical ruler. You can also pick each missing piece yourself. Select the lens to change **Optical power**, or the arrow to change **Object height** and **Object distance**.
+3. Drag the arrow along the optical axis. Its distance from the lens changes the predicted image position. Some instruments use relative placement to adjust settings within the experiment’s range. Check the displayed values for calculations. Use **Pose** and **Size** to arrange or resize a piece.
+4. With the setup complete, choose **Graph** to plot **Image distance** against **Object distance**. To compare two benches, use **Select setup**, then **Copy**. Drag the entire copy aside before adjusting its lens. Press **0** to fit both benches.
+
+Open the setup number at the bottom of **Properties → Setup** to separate one tool or join a compatible incomplete setup. Choose **Align setup** to restore the arrangement using your current settings. For diagrams saved in preview 8, select a diagram and choose **Separate into tools**. Use **Undo** to return to the diagram.
+
+The table holds **80 pieces** in total, including each instrument, mechanical body, connector and sensor. The added instruments illustrate their own experiment models. They stay in place during a mechanics trial and do not collide with moving bodies. Use a reading to transfer a value between experiments.
+
+**Link a measurement to another experiment**
+
+1. Add an **Atwood machine** setup and a cart. Select a piece of the complete Atwood setup and choose **Use a reading**.
+2. Choose **String tension** as the source and the cart’s **Force X** as the destination. **Copy once** sets the force for this trial. **Link** keeps it up to date as you change a hanging mass. This transfers a number in newtons. The cart and pulley have no mechanical connection.
+3. Change a mass and check the cart’s force before pressing **Run**. Fieldlab converts units and rounds to the receiving control’s step. An out-of-range or unavailable reading breaks the link and leaves the last accepted value. To disconnect a link, edit the receiving setting or press the link’s ×. Undo restores the previous state.
+
+**Save and reopen** the table in **Designs**. Browser JSON preserves complete and partial setups, positions, sizes, settings and reading links. Earlier files with grouped diagrams still open as diagrams. Unity reads the underlying mechanics pieces and their starting values, skipping browser instruments, diagrams and reading links. Keep the original browser export for further editing.
 
 ## Diagrams and files
 
@@ -180,7 +203,7 @@ An imported file opens its workspace. Undo recovers the previous setup. Import a
 
 Open **Experiments** or select the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
 
-Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. Select **All 45 items** in the browser to open the library of 27 mechanics tools and 18 interactive setups. On a phone in the browser, tap **Equipment**. Tap an item to add it, then drag it into place. Use the layers button to select a hidden object or connector by name.
+Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. On a phone in the browser, tap **Equipment**. The browser shelf includes the 27 mechanics pieces below and [71 instruments from More labs](#combine-equipment-on-the-mechanics-canvas). Use **Tools** to add one item or **Setups** for a complete experiment. Use the layers button to select a hidden object or connector by name.
 
 | Category | Equipment |
 | --- | --- |
@@ -312,7 +335,8 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
 | Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |
 | Assets/Editor | Platform setup and verification menus |
-| Browser/lab-canvas.js, lab-pins.js, lab-objects.js and lab-transfer.js | Interactive apparatus, projected geometry, drag controls and reading links |
+| Browser/tools.js and tools-{optics,waves,matter,induction}.js | Individual instruments, setup assembly, 3D placement and measurements |
+| Browser/lab-canvas.js, lab-pins.js, lab-objects.js and lab-transfer.js | Earlier grouped diagrams, projected geometry, drag controls and reading links |
 | Browser/time-graph.js | Shared sidebar and expanded circuit traces |
 | Browser | Browser source, PWA manifest, offline worker, tests and build instructions |
 | PWA | Generated files for HTTPS hosting, including the install icons and versioned service worker |

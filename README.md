@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.8.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.9.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
 </p>
 
-**Fieldlab** is a virtual physics lab for the browser and Unity. Build an experiment on a 3D canvas, change one variable, and measure the result. Choose from **12 mechanics setups**, **10 circuits** and **4 magnetic field maps**, or start with a blank workspace. In the browser, bring equipment from **18 more experiments** onto the same canvas and link readings between setups.
+**Fieldlab** is a virtual physics lab for the browser and Unity. Build an experiment on a 3D canvas, change one variable, and measure the result. Choose from **12 mechanics setups**, **10 circuits** and **4 magnetic field maps**, or start with a blank workspace. In the browser, place **71 individual 3D instruments** from **18 more experiments** alongside your mechanics equipment.
 
 | [Mechanics](docs/Manual.md#make-a-mechanics-design) | [DC circuits](docs/Manual.md#build-a-circuit) |
 | :--- | :--- |
@@ -20,7 +20,7 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.8.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.9.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
 1. In **Ohm’s law**, select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
@@ -35,7 +35,15 @@
 - **[Mechanics](docs/Manual.md#read-applied-forces)** · Open **Newton’s second law**. The amber arrows show equal pushes on two carts. Run the experiment and compare their accelerations under **Live data → Customize**. Choose from 36 measurements for your graph.
 - **[Circuits](docs/Manual.md#graph-a-circuit-over-time)** · Choose **RC charging**. In the right sidebar, drag across **Time graph** to read the capacitor voltage at one second, then choose **Discharge**. On a phone, tap **Data**. What happens to the curves if you double the capacitance?
 - **[Magnetism](docs/Manual.md#map-magnetic-fields)** · Choose **Straight wire** and move the compass around it. Reverse the current and watch the needle. In the browser, **Use ammeter** copies a reading from your circuit.
-- **[More labs](docs/Manual.md#more-labs-in-the-browser)** · Drag a lens along the optical bench or push the gas syringe plunger. Choose **Add to canvas** to bring your setup into Mechanics. Copy it and change one variable to compare results. [Link readings between setups](docs/Manual.md#combine-equipment-on-the-mechanics-canvas).
+- **[More labs](docs/Manual.md#more-labs-in-the-browser)** · Choose **Add tool** to bring one instrument into Mechanics or **Add setup** to bring the whole experiment with its current settings.
+
+## Build an optical bench in the browser
+
+1. In **Mechanics**, open **Tools** and search for **Lens**. Drag it onto the canvas.
+2. Select the lens and choose **Finish setup** to add the object arrow and optical ruler. You can also find **Thin lenses** under **Setups** to place all three at once.
+3. Drag the object arrow toward the lens. Watch the image distance change, then choose **Graph** to plot it against object distance.
+
+Each instrument moves independently. To compare two benches, choose **Select setup → Copy** and change one lens’s optical power. You can also [link readings between setups](docs/Manual.md#combine-equipment-on-the-mechanics-canvas).
 
 ## Resize equipment
 
@@ -58,15 +66,15 @@ Each Fieldlab SVG contains an editable copy of the starting setup. In the browse
 | :--- | :--- |
 | [![Weight, normal force, and friction on a 0.50 kg cart](examples/ramp.svg)](examples/ramp.svg) | [![Ohm’s law schematic showing current and voltage readings](examples/ohms-law.svg)](examples/ohms-law.svg) |
 
-Use **JSON** to transfer mechanics and circuit designs between Unity and the browser. Magnetism, More labs and the interactive instruments and reading links added to the Mechanics canvas are browser-only JSON features. Export **CSV** for motion traces or meter readings. The [classroom guide](Classroom-guide.md) includes all 44 investigations and a table for recording trials.
+Use **JSON** to transfer mechanics and circuit designs between Unity and the browser. Unity skips the extra instruments and reading links on a Mechanics canvas. Keep a browser export to preserve those features. Magnetism and More labs also use browser-only JSON files. Export **CSV** for motion traces or meter readings. The [classroom guide](Classroom-guide.md) includes all 44 investigations and a table for recording trials.
 
 ## Explore the project
 
-- [Equipment and controls](docs/Manual.md#select-and-arrange-equipment) · Choose from 27 mechanics tools and 18 interactive setups in the browser. Shift-select groups, align pieces and wire terminals.
+- [Equipment and controls](docs/Manual.md#select-and-arrange-equipment) · Search 27 mechanics pieces and 71 instruments in the browser. Shift-select groups, align pieces and wire terminals.
 - [Simulation model](docs/Manual.md#model-and-verification) · Compare Unity PhysX and Cannon-es, including their contact approximations and the limits of the DC model.
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.8)** · The browser build passed 229 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.9)** · The browser build passed 261 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

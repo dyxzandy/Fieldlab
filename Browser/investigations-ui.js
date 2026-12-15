@@ -1,11 +1,13 @@
 import {drawLab,findPin,beginPin,pinLabel,labControls} from './lab-pins.js';
 import {categories,labs,defaults,scanLab} from './investigations.js';
 import {axisControl,scanDialog} from './scan.js';
+import {toolsFor} from './tools.js';
 
 const fmt=v=>Number.isFinite(v)?String(+v.toPrecision(5)):'—';
 const label=(name,unit)=>name+(unit?' ('+unit+')':'');
 const safe=v=>Number.isFinite(v)?v:'';
-const match=(lab,query)=>[lab.title,lab.kit,lab.question,lab.guide,...lab.controls.map(a=>a[1])]
+const match=(lab,query)=>[lab.title,lab.kit,lab.question,lab.guide,...lab.controls.map(a=>a[1]),
+  ...toolsFor(lab.id).flatMap(d=>[d.name,d.aliases])]
   .join(' ').toLowerCase().includes(query.toLowerCase().trim());
 const col=text=>text.trim().replaceAll(',',' ');
 export function graphLab({$,dialog,icon,download},lab,values){
@@ -23,7 +25,7 @@ export function graphLab({$,dialog,icon,download},lab,values){
     }
     x.onchange=y.onchange=update;update()
   }
-export function teachingLab({$,dialog,icon,close,download,place}){
+export function teachingLab({$,dialog,icon,pic,close,download,place}){
   const root=$('#teaching');
   const cache=new Map(),book=new Map();
   let lab=labs[0],active=false,t=0,prev=0,frame=0,paused=false,history=[],future=[],timer;
@@ -40,14 +42,16 @@ export function teachingLab({$,dialog,icon,close,download,place}){
       <div id="teachStage"><canvas id="teachCanvas"></canvas><span id="pinNote" class="pinNote" hidden></span><div id="teachToast" role="status" hidden></div></div>
       <div id="teachDock"><button id="teachReset" class="soft" title="Reset settings" aria-label="Reset settings">${icon('RotateCcw')}</button>
       <button id="teachPlay" class="soft"></button><span></span>
-      <button class="alt" id="teachRecord">${icon('Plus')}Record</button>
-      <button class="soft" id="teachGraph">${icon('ChartSpline')}Graph</button><button class="primary" id="teachPlace" title="Add this equipment to the Mechanics canvas">${icon('Plus')}<span>Add to canvas</span></button></div>
+      <button class="soft" id="teachRecord" title="Record a reading" aria-label="Record a reading">${icon('Plus')}<span>Record</span></button>
+      <button class="soft" id="teachGraph" title="Graph readings" aria-label="Graph readings">${icon('ChartSpline')}<span>Graph</span></button>
+      <button class="alt" id="teachTool" aria-haspopup="dialog" title="Choose one tool for the Mechanics canvas">Add tool${icon('ChevronDown')}</button>
+      <button class="primary" id="teachPlace" title="Add the full setup to the Mechanics canvas">${icon('Plus')}<span>Add setup</span></button></div>
     </section>
     <aside id="teachPanel">
       <section id="teachSettings"><h2>${icon('SlidersHorizontal')}Settings</h2><div id="teachControls"></div></section>
       <section id="teachOutput"><h2>${icon('Gauge')}Measurements</h2><div id="teachValues"></div>
         <button id="teachExport" class="soft">${icon('FileDown')}Export readings</button></section>
-      <section id="teachKit"><h2>${icon('FlaskConical')}Equipment</h2><p></p></section>
+      <section id="teachKit"><h2>${icon('FlaskConical')}Add to canvas</h2><div class="teachTools"></div></section>
     </aside>
     <div id="teachTabs"><button id="teachPick">${icon('FlaskConical')}Experiments</button>
       <button data-teach-tab="settings">${icon('SlidersHorizontal')}Settings</button>
@@ -88,6 +92,21 @@ export function teachingLab({$,dialog,icon,close,download,place}){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endDrag;
   canvas.onpointerleave=()=>{if(!drag)highlight(null)};
   $('#teachPlace').onclick=()=>place(design());
+  function toolChoices(target,picker=false){
+    target.innerHTML=toolsFor(lab.id).map(d=>
+      '<button data-lab-tool="'+d.kind+'" aria-label="Add '+d.name+' to canvas">'+
+      pic(d.kind)+'<span>'+d.name+'</span>'+icon('Plus')+'</button>').join('');
+    for(const button of target.querySelectorAll('[data-lab-tool]'))button.onclick=()=>{
+      if(picker)close();
+      place({...design(),kind:button.dataset.labTool})
+    }
+  }
+  $('#teachTool').onclick=()=>{
+    sheet();
+    dialog('Add tool','<p>Choose one item from <b>'+lab.title+'</b> to place on the Mechanics canvas with its current settings.</p>'+
+      '<div class="teachTools" id="teachToolChoices"></div>');
+    toolChoices($('#teachToolChoices'),true)
+  };
   function notify(text){
     clearTimeout(timer);$('#teachToast').textContent=text;$('#teachToast').hidden=false;
     timer=setTimeout(()=>$('#teachToast').hidden=true,2400)
@@ -121,7 +140,10 @@ export function teachingLab({$,dialog,icon,close,download,place}){
     $('#count').hidden=!records().length;$('#count').textContent=records().length;
     $('#teachExport').disabled=!records().length;
     $('#teachPlay').hidden=!lab.animated;
-    $('#teachPlay').innerHTML=icon(paused?'Play':'Pause')+(paused?'Play':'Pause')
+    const command=paused?'Play':'Pause';
+    $('#teachPlay').setAttribute('aria-label',command);
+    $('#teachPlay').title=command;
+    $('#teachPlay').innerHTML=icon(command)+'<span>'+command+'</span>'
   }
   function remember(before){
     if(JSON.stringify(before)===JSON.stringify(design()))return;
@@ -170,7 +192,7 @@ export function teachingLab({$,dialog,icon,close,download,place}){
     if(!active)return;
     $('#experiments span').textContent=$('#teachTitle strong').textContent=lab.title;
     $('#teachTitle span').textContent=lab.question;
-    $('#teachKit p').textContent=lab.kit;
+    toolChoices($('#teachKit .teachTools'));
     canvas.setAttribute('aria-label',lab.title+'. '+lab.kit+'. '+lab.question);
     list($('#teachList'),$('#teachSearch').value);
     drag=null;hover='';pins=[];note.hidden=true;
@@ -198,7 +220,8 @@ export function teachingLab({$,dialog,icon,close,download,place}){
   }
   function help(){
     dialog(lab.title,'<p><b>'+lab.question+'</b></p><p>'+lab.guide+'</p><p><b>Equipment</b><br>'+lab.kit+'</p>'+
-      '<p>Drag blue points on the apparatus or enter exact values. Choose Add to canvas to place a copy alongside mechanics equipment. Graph a reading against any setting, or record individual trials in the notebook. Save your settings under Designs.</p>')
+      '<p>Drag blue points on the apparatus or enter exact values. Choose <b>Add tool</b> for one piece or <b>Add setup</b> for the full experiment. Both use your current settings and place the equipment on the Mechanics canvas, where you can move each piece separately.</p>'+
+      '<p>Graph a reading against any setting, or record individual trials in the notebook. Save your settings under Designs.</p>')
   }
   function key(e){
     if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();undo(e.shiftKey||e.code==='KeyY')}

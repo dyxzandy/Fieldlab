@@ -1,3 +1,4 @@
+import {allTools,toolByKind,toolParams,isTool} from './tools.js';
 // Dimensions for each piece before scaling, in metres. Masses in kilograms.
 import {Vec3,Quaternion} from 'cannon-es';
 export const DEG=Math.PI/180;
@@ -16,6 +17,7 @@ const sizes={
   Sand:[.46,.235,.007], Anchor:[.07,.07,.09],
   Spring:[0,0,0], Rope:[0,0,0], Rod:[0,0,0], Hinge:[0,0,0], Gate:[.055,.26,.23]
 };
+for(const d of allTools)sizes[d.kind]=d.size;
 const lengths=new Set('Ramp Mat Platform Wall Bumper Steps Wedge Trampoline Conveyor Ice Sand'.split(' '));
 const supports=new Set('Ramp Mat Platform Trampoline Conveyor Ice Sand'.split(' '));
 const links=new Set(['Spring','Rope','Rod','Hinge']);
@@ -43,11 +45,12 @@ export function center(p){
 export function make(kind,id,x=0,z=0){
   const [length,width,h,mass=0]=sizes[kind];
   const angle=kind==='Ramp'?18:0;
+  const tool=toolByKind(kind);
   return {id,kind,x,y:0,z,yaw:0,pitch:0,tilt:0,roll:0,lift:0,scale:1,length,width,
     height:angle ? length*Math.tan(angle*DEG) : h, mass,angle,
     mu:coefficient[kind]??.18,bounce:restitution[kind]??(mass?-1:0),
     force:0,upForce:0,sideForce:0,speed:kind==='Conveyor'?.6:0,upSpeed:0,sideSpeed:0,
-    spinX:0,spinY:0,spinZ:0,drag:0,gravityScale:1,locked:false,locks:0,free:false,
+    spinX:0,spinY:0,spinZ:0,drag:0,gravityScale:1,locked:false,locks:0,free:!!tool,...(tool?{station:id,params:toolParams(tool)}:{}),
     velocity:0,distance:0,payload:0,mount:0,support:0,a:0,b:0,stiffness:18,damping:.6,
     gateTime:0,gateCount:0,gateSpeed:0,beltTravel:0,quat:null};
 }
@@ -61,7 +64,7 @@ export function normalize(parts){
 export function attach(parts,kind,id,a,b){
   if(!links.has(kind)||a===b||parts.some(p=>p.id===id))return null;
   const A=parts.find(p=>p.id===a), B=parts.find(p=>p.id===b);
-  if([A,B].some(p=>!p||link(p)||p.kind==='Gate'||p.mount) ||
+  if([A,B].some(p=>!p||link(p)||isTool(p)||p.kind==='Gate'||p.mount) ||
      ![A,B].some(p=>moving(p)&&!p.locked) ||
      parts.some(p=>p.kind===kind&&((p.a===a&&p.b===b)||(p.a===b&&p.b===a))))return null;
   return {...make(kind,id),a,b,length:Math.max(.01,center(A).distanceTo(center(B)))};
@@ -292,6 +295,7 @@ export function arrange(parts,edited=0){
   }
   const previous=[];
   for(const p of pieces){
+    if(isTool(p)){const c=center(p);p.cx=c.x;p.cy=c.y;p.cz=c.z;p._laid=true;continue}
     if(p.kind==='Gate')continue;
     let box=bounds(p);
     const conflicts=()=>previous.filter(b=>!exempt(p,b.p)&&overlap(box,b));

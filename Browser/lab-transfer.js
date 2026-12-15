@@ -22,7 +22,7 @@ function quantity(name,unit){
   }
   return scales[unit]||[unit,1]
 }
-const tag=(title,id)=>title+' '+String(id).padStart(2,'0');
+const tag=(title,id)=>title+' '+String(id>1e6?id-1e6:id).padStart(2,'0');
 const fmt=n=>Math.abs(n)<.1?+n.toPrecision(3):+n.toFixed(2);
 
 function readings(p){

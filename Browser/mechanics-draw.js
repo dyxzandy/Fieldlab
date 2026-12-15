@@ -193,6 +193,10 @@ export function drawMechanics(ctx,view,project){
     shadow(ctx,project,model);
     model.traverseVisible(visit);
   }
+  if(view.toolLines?.visible){
+    view.toolLines.updateMatrixWorld(true);
+    view.toolLines.traverseVisible(visit)
+  }
   if(view.arrow?.visible){
     view.arrow.updateMatrixWorld(true);
     view.arrow.traverseVisible(visit);

@@ -16,11 +16,6 @@ export function preview(lab){
   }
   return '<img class="art" alt="" draggable="false" src="'+thumbnails.get(lab.id)+'">'
 }
-export function labButton(lab){
-  return '<button data-apparatus="'+lab.id+'" draggable="true" data-kind="'+lab.kit+'" title="Add '+lab.title+' · '+lab.kit+'">'+preview(lab)+lab.title+'</button>'
-}
-const transferType='application/x-fieldlab-apparatus';
-
 export function labCanvas(api){
   const {$,icon,view,notify,panel,snapshot,undoPoint,render,dialog,close,edit,active}=api;
   const layer=document.createElement('div');
@@ -49,42 +44,16 @@ export function labCanvas(api){
     api.clearBodies();render();
     if(!add)$('#side').scrollTop=0
   }
-  function add(source,drop){
-    if(!edit())return notify('Reset the trial to add equipment.');
-    if(items.length>=limit)return notify('This canvas holds up to '+limit+' lab setups.');
-    const lab=labById(source.id);if(!lab)return;
-    view.setMode('select');panel();undoPoint();
-    const {right}=axes();
-    let center=view.target.clone();
-    if(drop){
-      const r=view.canvas.getBoundingClientRect();
-      const ppm=r.height/(2*view.distance*Math.tan(view.camera.fov*Math.PI/360));
-      center=offset(center,axes(),(drop.clientX-r.left-r.width/2)/ppm,(drop.clientY-r.top-r.height/2)/ppm)
-    }else if(items.length||view.models.size){
-      const points=view.corners(null),edge=Math.max(...points.map(p=>p.clone().sub(center).dot(right)));
-      center.addScaledVector(right,edge+.1+(source.width||.78)/2)
+  // Legacy diagram saves remain usable and can be unpacked in one undo step.
+  const readingSources=()=>[...items,...api.readingTools()];
+  function replace(p,uid){
+    items=items.filter(q=>q!==p);
+    for(const l of links){
+      if(l.source===p.uid)l.source=uid;
+      if(l.type==='lab'&&l.target===p.uid)l.target=uid
     }
-    const p=newLabItem(source,items,center);items.push(p);
-    select(p);
-    if(drop){if((project(p,view)?.size||0)<110)focus()}
-    else if(items.length>2||view.distance>12)focus();
-    else view.fit(null);
-    notify('Drag blue points to experiment. Drag the title to move. F zooms in.')
+    clear()
   }
-  function bind(root,fromDialog=false){
-    for(const b of root.querySelectorAll('[data-apparatus]')){
-      const id=b.dataset.apparatus;
-      b.onclick=()=>{if(fromDialog)close();add({id})};
-      b.ondragstart=e=>{e.dataTransfer.setData(transferType,id);e.dataTransfer.effectAllowed='copy'}
-    }
-  }
-  $('#scene').addEventListener('dragover',e=>{
-    if(active()&&edit()&&e.dataTransfer.types.includes(transferType)){e.preventDefault();e.dataTransfer.dropEffect='copy'}
-  });
-  $('#scene').addEventListener('drop',e=>{
-    if(!active()||!edit()||!e.dataTransfer.types.includes(transferType))return;
-    e.preventDefault();add({id:e.dataTransfer.getData(transferType)},e)
-  });
   function request(){if(!frame&&items.length&&active())frame=requestAnimationFrame(draw)}
   function sync(){
     for(const [id,n] of nodes)if(!items.some(p=>p.uid===id)){n.el.remove();nodes.delete(id)}
@@ -242,16 +211,15 @@ export function labCanvas(api){
   }
   function propagate(){
     if(!links.length||!edit())return;
-    const next=updateLinks(links,items,api.bodies());
+    const next=updateLinks(links,readingSources(),api.bodies());
     if(next.length!==links.length)notify('A link was removed because its target or reading is unavailable.');
-    links=next
+    links=next;showLinks()
   }
   function changed(p,keys){
     for(const k of keys)detach('lab',p.uid,k);
     if(links.length){
       propagate();
-      if(links.some(l=>l.type==='body'))api.relayout();
-      showLinks()
+      api.relayout()
     }
   }
   function showLinks(){
@@ -259,11 +227,12 @@ export function labCanvas(api){
     if(!root)return;
     const type=root.dataset.type,id=+root.dataset.id;
     root.replaceChildren();
+    const linkedItems=readingSources();
     for(const l of links){
       if(!(type==='lab'&&id===l.source)&&!(type===l.type&&l.target===id))continue;
-      const source=items.find(q=>q.uid===l.source);
+      const source=linkedItems.find(q=>q.uid===l.source);
       if(!source)continue;
-      const opt=transferOptions(source,items,api.bodies()).find(o=>o.link.reading===l.reading&&o.link.type===l.type&&o.link.target===l.target&&o.link.key===l.key);
+      const opt=transferOptions(source,linkedItems,api.bodies()).find(o=>o.link.reading===l.reading&&o.link.type===l.type&&o.link.target===l.target&&o.link.key===l.key);
       if(!opt)continue;
       const button=document.createElement('button');
       button.title='Remove reading link';
@@ -278,7 +247,7 @@ export function labCanvas(api){
     box.append(root);showLinks()
   }
   function transfer(p){
-    const choices=transferOptions(p,items,api.bodies());
+    const choices=transferOptions(p,readingSources(),api.bodies());
     if(!choices.length)return dialog('Use a reading','<p>Add a body or a second instrument with a matching quantity and range. For example, copy the string tension from an Atwood machine to a cart’s applied force.</p>');
     const sources=[...new Set(choices.map(c=>c.from))];
     const select=(id,title)=>'<label>'+title+'<select id="'+id+'"></select></label>';
@@ -298,7 +267,7 @@ export function labCanvas(api){
       if(linked){
         next.push(l);
         if(next.length>100){close();notify('This table already has 100 reading links.');return}
-        const trial=updateLinks(next,structuredClone(items),api.bodies().map(b=>({id:b.id,kind:b.kind})));
+        const trial=updateLinks(next,structuredClone(readingSources()),api.bodies().map(b=>({id:b.id,kind:b.kind})));
         if(trial.length!==next.length){
           close();notify('This would create a loop or invalidate another reading. Try Copy once.');return
         }
@@ -316,12 +285,13 @@ export function labCanvas(api){
     const button=(id,label,img,cls='soft')=>'<button class="'+cls+'" id="lab'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(img)+(id==='Delete'||id==='Reset'?'':label)+'</button>';
     box.innerHTML='<div class="row head"><h2>'+icon('FlaskConical')+(multi?selected.size+' selected':labTitle(p))+'</h2><button class="small" id="labFocus" title="Frame selection (F)">'+icon('ScanSearch')+'</button></div>'+
       '<div class="row controls">'+button('Copy','Copy','Copy')+button('Turn','Rotate','RotateCw')+button('Delete','Delete','Trash2','delete')+'</div>'+
-      '<div class="labDetails"><details id="labPose"><summary>Position &amp; size</summary><div></div></details>'+
+      '<div class="labDetails"><button class="alt" id="unpack">Separate into tools</button><details id="labPose"><summary>Position &amp; size</summary><div></div></details>'+
       '<div id="labInputs"></div><div class="row controls">'+
       (lab.animated?button('Play',p.paused?'Play':'Pause',p.paused?'Play':'Pause'):'')+button('Graph','Graph','ChartSpline','alt')+button('Reset','Reset settings','RotateCcw')+
       '</div><div id="labOutput"></div><button id="labUse" class="soft">'+icon('ArrowRight')+'Use a reading</button></div>';
     $('#labFocus').onclick=focus;$('#labCopy').onclick=duplicate;$('#labTurn').onclick=()=>rotate(90);$('#labDelete').onclick=remove;
     if(multi){$('.labDetails').hidden=true;settings=updateInfo=null;return true}
+    $('#unpack').onclick=()=>api.convert(p);
     $('#labUse').onclick=()=>transfer(p);
     $('#labReset').onclick=()=>change(()=>{detach('lab',p.uid);p.values=defaults(lab);propagate();nodes.get(p.uid).t=0});
     if(lab.animated)$('#labPlay').onclick=()=>change(()=>p.paused=!p.paused);
@@ -391,6 +361,6 @@ export function labCanvas(api){
     }else return false;
     e.preventDefault();return true
   }
-  return {add,bind,propagate,graph,help,transport,toggle,links:()=>links,detach,linkPanel,deselect,restore,sync,inspector,focus,key,current,select,
+  return {replace,transfer,propagate,graph,help,transport,toggle,links:()=>links,detach,linkPanel,deselect,restore,sync,inspector,focus,key,current,select,
     items:()=>items,ids:()=>[...selected],corners:(az,el,set)=>labCorners(items,az,el,set)}
 }

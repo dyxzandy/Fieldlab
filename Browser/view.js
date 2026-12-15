@@ -8,6 +8,9 @@ import {make,stretch,cartGeometry} from './catalog.js';
 import {bracketShape,pickCorner,cornerDrag} from './corners.js';
 import {resizeHandles} from './resize-handles.js';
 import {forceLayer} from './force-vectors.js';
+import {toolByKind,toolGroups} from './tools.js';
+import {defaults} from './investigations.js';
+import {ToolLines,thumbnail} from './tool-render.js';
 import { Ruler } from './ruler.js';
 
 // All dimensions and contact points are in metres. The camera looks toward -Z.
@@ -591,6 +594,21 @@ const build={Cart:cart,Block:block,Mass:weight,Ramp:ramp,Mat:mat,
   Spring:spring,Rope:rope,Rod:rod,Hinge:hinge,
   ...equipment({mesh,box,disk,skin,label,decal,material,contact,group,bake,ink,satin,steel,graphite,blue,amber,teal})};
 
+const toolArt={THREE,box,disk,skin,group,material,mesh,label};
+// Rebuild meter faces as instruments join or leave an otherwise unchanged rig.
+const displayValues=g=>({...g.values,complete:g.parts.every(Boolean)});
+export function toolThumbnail(kind){
+  const tool=toolByKind(kind);
+  if(!tool)return '';
+  const model=new THREE.Group();
+  const groups=toolGroups([make(kind,1)]);
+  try{
+    tool.build(model,displayValues(groups[0]),toolArt);
+    bake(model);
+    return thumbnail(model,groups)
+  }finally{release(model)}
+}
+
 function guideLayer(scene){
   const layer=group(scene);
   const stroke=()=>new THREE.MeshBasicMaterial({color:'#2565ef',transparent:true,opacity:.93,depthTest:false,depthWrite:false});
@@ -678,6 +696,8 @@ export class View {
   constructor(canvas,handlers) {
     this.canvas=canvas; this.h=handlers;
     this.scene=new THREE.Scene();
+    this.toolLines=new ToolLines();this.scene.add(this.toolLines);
+    this.glassTargets=[];
     this.scene.background=new THREE.Color('#f6f8fa');
     this.camera=new THREE.PerspectiveCamera(19,1,.12,100);
     const options={antialias:true,alpha:false,powerPreference:'high-performance'};
@@ -935,9 +955,13 @@ export class View {
     this.publishCamera();
     this.draw();
   }
+  playTools(enabled,reset=false){
+    this.toolLines.play(enabled,reset);
+    if(this.toolLines.animated&&(enabled||reset))this.draw()
+  }
   draw() {
     if(this.pending)return;
-    this.pending=requestAnimationFrame(()=>{
+    this.pending=requestAnimationFrame(now=>{
       this.pending=0;
       for(const active of (this.electrical||this).models.values()){
         const marker=active.userData.marker;
@@ -949,6 +973,7 @@ export class View {
           marker.userData.posts.visible=Math.abs(normal.dot(view))<.24;
         }
       }
+      if(this.toolLines.tick(now))this.draw();
       this.renderer.render(this.scene,this.camera);
       this.ruler.render();
       this.resizeHandles();
@@ -999,6 +1024,7 @@ export class View {
       this.clearGesture();
       for(const m of this.models.values())release(m);
       this.models.clear();this.parts=[];this.targets=[];this.selectedId=null;
+      this.glassTargets=[];this.toolLines?.setGroups([]);
       this.arrow.visible=false;this.setTable(false);this.guideLayer();
       this.electrical=new CircuitArt(this.scene,{mesh,box,disk,skin,material,contact,group,bake,ink,satin,steel,selection,release});
     }
@@ -1023,9 +1049,15 @@ export class View {
     for(const [id,model] of this.models)if(!ids.has(id)){
       release(model);this.models.delete(id);
     }
-    this.targets=[];
+    this.targets=[];this.glassTargets=[];
+    const groups=toolGroups(parts),valuesById=new Map();
+    for(const g of groups){
+      const values=displayValues(g);
+      for(const p of g.parts)if(p)valuesById.set(p.id,values);
+    }
     for (const p of parts) {
-      const key=[p.kind,p.length,p.width,p.height,p.mu,p.mass,p.angle,p.a,p.b].join('|');
+      const tool=toolByKind(p.kind),values=tool?(valuesById.get(p.id)||defaults(tool.lab)):null;
+      const key=[p.kind,p.length,p.width,p.height,p.mu,p.mass,p.angle,p.a,p.b,values&&JSON.stringify(values)].join('|');
       let model=this.models.get(p.id);
       if(!model || model.userData.key!==key) {
         if(model)release(model);
@@ -1044,7 +1076,8 @@ export class View {
             height:p.kind==='Ramp'?p.height:shape.height};
           const art=group(model);
           art.userData.wheels=model.userData.wheels;
-          build[p.kind](art,template,kg,p);
+          if(tool)tool.build(art,values,toolArt);
+          else build[p.kind](art,template,kg,p);
           bake(art);
           art.scale.set(p.length/template.length,template.height?p.height/template.height:1,p.width/template.width);
           model.userData.belt=art.userData.belt;
@@ -1057,13 +1090,16 @@ export class View {
       model.userData.marker.visible=p.id===selectedId;
       model.userData.part=p;
       model.traverse(m=>{
-        if(!m.isMesh || !m.castShadow)return;
-        m.userData.id=p.id; this.targets.push(m);
+        if(!m.isMesh)return;
+        if(m.castShadow)this.targets.push(m);
+        else if(tool&&m.material.transparent&&!m.material.map&&!m.userData.contact)this.glassTargets.push(m);
+        else return;
+        m.userData.id=p.id;
       });
     }
     this.resetMarkers(selectedId);
     this.renderer.shadowMap.needsUpdate=true;
-    this.frame(parts,settings);
+    this.frame(parts,settings,groups);
     if(leaveCircuit || !this.ready)this.home();
     this.ready=true;
     this.draw();
@@ -1096,7 +1132,7 @@ export class View {
     this.tip.position.y=length+.015;
     this.arrow.visible=true;
   }
-  frame(parts,settings) {
+  frame(parts,settings,groups) {
     if(this.electrical)return;
     let changed=false;
     if(settings && this.table.visible!==!!settings.rails){
@@ -1159,6 +1195,8 @@ export class View {
         m.userData.placed=true;changed=true;
       }
     }
+    if(groups)this.toolLines.setGroups(groups);
+    else if(changed&&this.toolLines.rigs.length)this.toolLines.setGroups(toolGroups(parts));
     this.velocityArrow();
     if(changed){this.renderer.shadowMap.needsUpdate=true;this.draw();}
   }
@@ -1339,7 +1377,10 @@ export class View {
           overlay.corner(corner.bounds,corner.corner);return
         }
       }
-      const id=circuit?pick.id:(this.ray.intersectObjects(this.targets,false)[0]?.object.userData.id ?? null);
+      // Prefer an opaque part inside glass, but let the empty rim or pane
+      // select its own vessel when there is nothing behind it.
+      const id=circuit?pick.id:(this.ray.intersectObjects(this.targets,false)[0]?.object.userData.id ??
+        this.ray.intersectObjects(this.glassTargets,false)[0]?.object.userData.id ?? null);
       const model=(circuit||this).models.get(id);
       const movable=model && !model.userData.link && (circuit || h.editable());
       const lift=!circuit && e.altKey && movable && typeof h.lift==='function';

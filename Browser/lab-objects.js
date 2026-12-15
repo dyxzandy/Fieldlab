@@ -4,7 +4,7 @@ import {WORLD_LIMIT} from './catalog.js';
 
 export const W=640,H=420,limit=32;
 export const labById=id=>labs.find(l=>l.id===id);
-export const labTitle=p=>labById(p.id).title+' '+String(p.uid).padStart(2,'0');
+export const labTitle=p=>labById(p.id).title+' '+String(p.uid>1e6?p.uid-1e6:p.uid).padStart(2,'0');
 export const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
 export const bound=n=>clamp(n,-WORLD_LIMIT,WORLD_LIMIT);
 export function readLabItems(data){
