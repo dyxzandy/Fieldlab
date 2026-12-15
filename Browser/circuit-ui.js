@@ -1,3 +1,4 @@
+import {cornerOption} from './size-editor.js';
 import {matchesTool,setupShelf} from './shelf.js';
 import {circuits} from './lessons.js';
 import * as dc from './circuit.js';
@@ -115,10 +116,10 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   function beginCorner(key){
     if(!canCorner(key))return null;
     const before=snap(),start=find(before.c,key),p=picked();
-    const differs=(a,b)=>['x','z','scaleX','scaleZ'].some(k=>Math.abs((a[k]??1)-(b[k]??1))>1e-10);
+    const differs=(a,b)=>['x','z','scaleX','scaleZ','scaleY'].some(k=>Math.abs((a[k]??1)-(b[k]??1))>1e-10);
     function show(next){
       if(!differs(p,next))return false;
-      for(const k of ['x','z','scaleX','scaleZ']){
+      for(const k of ['x','z','scaleX','scaleZ','scaleY']){
         if(k in next)p[k]=next[k];else delete p[k]
       }
       view?.circuit(c,id,pending);mark(selection);
@@ -322,11 +323,12 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
   }
   function sizeControls(p){
     const percentages=Object.fromEntries(sizeFields.map(([key])=>[key,Math.round((p[key]??1)*100)]));
-    return '<div id="circuitSize">'+controls(percentages,sizeFields)+
+    return cornerOption(view?.keepProportions??true)+'<div id="circuitSize">'+controls(percentages,sizeFields)+
       '<div class="row sizeFooter"><span class="sizeHint">'+(selection.size>1?name(p)+' only':'Wires stay connected.')+'</span>'+
       '<button id="resetSizeDC" class="soft">'+icon('RotateCcw')+'Reset size</button></div></div>'
   }
   function bindSize(p){
+    $('#keepProportions').onchange=e=>{view.keepProportions=e.target.checked};
     const reset=$('#resetSizeDC');
     const fields=sizeFields.map(([key])=>({key,range:$('#s-'+key),exact:$('[data-number="'+key+'"]')}));
     let base;
@@ -510,7 +512,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
       '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
       '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
       '<p><b>Position.</b> Open Pose for exact X, Z and angle. Press R to turn 90°, [ or ] for 15°, or Shift with [ or ] for 1°.</p>'+
-      '<p><b>Size.</b> Drag a selected component’s corner to resize it while the opposite corner stays fixed. Press S or open Properties → Size to adjust length, width and height from 50% to 250%. The sliders can move the component to make room. Wires follow their terminals and readings stay the same. Use Reset size to return to 100%.</p>'+
+      '<p><b>Size.</b> Drag a selected component’s corner to resize it while the opposite corner stays fixed. Corners preserve proportions by default. Press S or open Properties → Size to change this behavior or adjust each dimension from 50% to 250%. The sliders can move the component to make room. Wires follow their terminals and readings stay the same. Use Reset size to return to 100%.</p>'+
       '<p><b>Record.</b> Save a reading in the notebook or download a CSV. This model uses ideal meters, wires, switches and DC supplies. Lamp resistance is constant.</p>'+
       '<p><b>Augmented reality.</b> The web app uses a virtual canvas. In a native Unity mobile build, allow camera access, scan a level surface and tap Place lab. To return to AR while editing, tap AR next to View.</p>')
   }

@@ -71,6 +71,7 @@ namespace Fieldlab
     public sealed partial class Classroom
     {
         CornerDrag corner;
+        internal bool proportionalCorners = true;
         internal bool CanResize => Editing && GroupCount==1 && !Multi && !hand && !lifting &&
             (ar.IsAR || NavigationTool==0) && !ar.IsPlacing && !ar.TrackingLost &&
             (circuits ? terminal<0 && touchedTerminal<0 : !selected.Link);
@@ -86,7 +87,8 @@ namespace Fieldlab
             internal readonly Device probe;
             internal readonly Plane plane;
             internal readonly Vector3 start;
-            internal readonly bool projected;
+            internal readonly bool projected, proportional;
+            internal readonly float initialScale, minRatio, maxRatio;
             internal bool saved;
 
             internal CornerDrag(Classroom lab,int index,Ray ray)
@@ -95,7 +97,20 @@ namespace Fieldlab
                 frame=lab.Outline;
                 part=lab.circuits ? null : lab.selected;
                 component=lab.circuits ? lab.device : null;
-                if (lab.circuits) probe=new Device();
+                proportional=lab.proportionalCorners;
+                if (lab.circuits)
+                {
+                    probe=new Device();
+                    initialScale=component.scaleY;
+                    minRatio=.5f/Mathf.Min(component.scaleX,component.scaleY,component.scaleZ);
+                    maxRatio=2.5f/Mathf.Max(component.scaleX,component.scaleY,component.scaleZ);
+                }
+                else
+                {
+                    initialScale=part.scale;
+                    minRatio=.25f/initialScale;
+                    maxRatio=3f/initialScale;
+                }
                 var table=lab.bench.table;
                 plane=new Plane(table.TransformDirection(frame.normal),table.TransformPoint(frame.Corner(index)));
                 if ((part==null || !part.RoundBase) && Mathf.Abs(Vector3.Dot(plane.normal,ray.direction))>.12f &&
@@ -104,6 +119,38 @@ namespace Fieldlab
                     projected=true;
                     start=table.InverseTransformPoint(ray.GetPoint(t));
                 }
+            }
+
+            internal Vector2 ProportionalSize(Classroom lab,Vector2 pixel)
+            {
+                var camera=lab.ar.View;
+                var table=lab.bench.table;
+                // The opposite physical corner stays fixed. A mounted mass
+                // instead expands around its attachment point.
+                Vector3 anchor=frame.Center(index,Vector2.zero);
+                Vector3 start=camera.WorldToScreenPoint(table.TransformPoint(anchor));
+                Vector3 end=camera.WorldToScreenPoint(table.TransformPoint(frame.Corner(index)));
+                Vector2 direction=end-start;
+                // In an edge view a diagonal may be foreshortened to a point.
+                // A projected single edge remains usable in this case.
+                if (direction.sqrMagnitude<16)
+                {
+                    Vector2 width=camera.WorldToScreenPoint(table.TransformPoint(anchor+
+                        frame.v*(frame.size.y*Footprint.Z(index))))-start;
+                    Vector2 length=camera.WorldToScreenPoint(table.TransformPoint(anchor+
+                        frame.u*(frame.size.x*Footprint.X(index))))-start;
+                    direction=length.sqrMagnitude>width.sqrMagnitude?length:width;
+                    start.z=end.z;
+                }
+                float projectedRatio=1+Vector2.Dot(pixel-lab.down,direction)/Mathf.Max(16,direction.sqrMagnitude);
+                float ratio=projectedRatio;
+                if (!camera.orthographic && projectedRatio>0)
+                {
+                    // Invert perspective along the fixed diagonal.
+                    float depth=end.z + projectedRatio*(start.z-end.z);
+                    ratio=depth>.00001f ? projectedRatio*start.z/depth : maxRatio;
+                }
+                return frame.size*Mathf.Clamp(ratio,minRatio,maxRatio);
             }
 
             internal bool Travel(Classroom lab,Vector2 pixel,out Vector3 delta)
@@ -150,9 +197,11 @@ namespace Fieldlab
                 StopPointer();
                 return;
             }
-            if (!drag.Travel(this,pixel,out var delta)) return;
             var frame=drag.frame;
-            var next=frame.Dimensions(drag.index,delta,drag.part);
+            Vector2 next;
+            if (drag.proportional) next=drag.ProportionalSize(this,pixel);
+            else if (drag.Travel(this,pixel,out var delta)) next=frame.Dimensions(drag.index,delta,drag.part);
+            else return;
             var current=Outline.size;
             if(circuits)
             {
@@ -185,16 +234,21 @@ namespace Fieldlab
             {
                 device.scaleX=Mathf.Clamp(next.x/.27f,.5f,2.5f);
                 device.scaleZ=Mathf.Clamp(next.y/.15f,.5f,2.5f);
+                if(drag.proportional) device.scaleY=Mathf.Clamp(drag.initialScale*(next.x/frame.size.x),.5f,2.5f);
                 device.x=center.x; device.z=center.z;
                 DrawCircuit(false);
             }
             else
             {
-                selected.length=next.x/selected.scale;
-                selected.width=next.y/selected.scale;
+                if (drag.proportional) selected.scale=Mathf.Clamp(drag.initialScale*(next.x/frame.size.x),.25f,3f);
+                else
+                {
+                    selected.length=next.x/selected.scale;
+                    selected.width=next.y/selected.scale;
+                }
                 selected.x=center.x; selected.z=center.z;
                 if(selected.free) selected.lift=Mathf.Clamp(center.y,0,Experiment.MaxLift);
-                Changed(selected);
+                Changed(selected,!drag.proportional);
             }
         }
     }
@@ -208,6 +262,15 @@ namespace Fieldlab
         readonly Image[] centers=new Image[4];
         RectTransform cornerLayer, sizeTag;
         Text sizeLabel;
+
+        void CornerMode(float x,float y)
+        {
+            bool keep=lab.proportionalCorners;
+            Button(x,y,145,36,keep?"Keep proportions":"Free stretch",keep?"Link2":"",()=>{
+                lab.proportionalCorners=!keep;
+                lab.dirty=true;
+            },keep?Pale:Bg,keep?Blue:Ink,13);
+        }
 
         void CreateCorners()
         {

@@ -11,15 +11,20 @@ namespace Fieldlab
             switch (p.kind)
             {
                 case Kind.Platform:
-                    b.Box((h - .012f) * Y, V(l,.024f,w), Sky, .009f,.002f);
-                    b.Box((h - .027f) * Y, V(l - .008f,.006f,w - .008f), Navy,.006f,.001f);
-                    foreach (int s in Sides)
-                    foreach (int t in Sides)
+                    var platform = new Part.PlatformFrame(p);
+                    for (int i = 0; i < Part.PlatformFrame.Members; ++i)
                     {
-                        var corner = V(s * (x - .022f), 0, t * (z - .022f));
-                        b.Disk(corner + .025f * Y, .014f,.044f, Steel,.0015f,16);
-                        b.Disk(corner + .004f * Y, .017f,.008f, Rubber,.001f,16);
-                        b.Dot(corner + (h + .0002f) * Y, Y,.005f, Slate);
+                        if (platform.Member(i,out var at,out var size) == Kind.Block)
+                        {
+                            b.Box(at,size,Sky,.009f,.002f);
+                            b.Box(at - size.y * .38f * Y,V(l + .0002f,size.y * .20f,w + .0002f),
+                                Navy,.009f,.0005f);
+                        }
+                        else
+                        {
+                            b.Disk(at,size.x * .5f,size.y,i <= 4 ? Steel : Rubber,.001f,24);
+                            if (i <= 4) b.Dot(V(at.x,h + .0002f,at.z),Y,.005f,Slate);
+                        }
                     }
                     break;
                 case Kind.Wall:
@@ -67,8 +72,8 @@ namespace Fieldlab
                         var edge = basePoint + V(.125f * l - .008f, height + .0005f,0);
                         b.Line(edge - (z - .004f) * Z, edge + (z - .004f) * Z, .008f,Y, Amber);
                         foreach (int s in Sides)
-                            b.Label((4-j).ToString(), basePoint + V(0,height - .026f,s * (z + .0004f)),
-                                -s * X,Y,.017f,White);
+                            b.FittedLabel((4-j).ToString(),basePoint + V(0,height - Mathf.Min(.026f,.47f * height),s * (z + .0004f)),
+                                -s * X,Y,Mathf.Min(.017f,height * .41f),l * .17f,White);
                     }
                     break;
                 case Kind.Wedge:
@@ -132,18 +137,30 @@ namespace Fieldlab
                         b.Dot(V(.024f * s,.0264f,.024f * t),Y,.004f,Steel);
                     break;
                 case Kind.Gate:
-                    // The red centerline is a visual sensor reference, with no collision surface.
-                    foreach (int s in Sides)
+                    var frame = new Part.GateFrame(p);
+                    float gauge = frame.gauge;
+                    for (int i = 0; i < Part.GateFrame.Members; ++i)
                     {
-                        var bottom = Z * s * (z - .011f);
-                        b.Box(bottom + h * .5f * Y,V(l,h,.022f), Navy,.004f,.003f);
-                        b.Box(bottom + .014f * Y,V(l + .001f,.028f,.024f), Nickel,.003f,.001f);
-                        b.Box(bottom + (h - .016f) * Y,V(l + .001f,.022f,.023f), Teal,.003f,.001f);
-                        b.Disk(bottom + .052f * Y,.013f,.026f, Steel,.001f,18,true);
-                        b.Disk(bottom + .052f * Y,.009f,.028f, new Finish(Red,.4f,0,160),.001f,16,true);
-                        b.Dot(bottom + (h + .0004f)*Y,Y,.006f, new Finish(Mint,.38f,0,140));
+                        frame.Member(i, out var position, out var size);
+                        Finish coat = i < 2 ? Rubber : i < 4 ? Nickel : new Finish(Navy);
+                        b.Box(position,size,coat,.002f * gauge,.001f * gauge);
                     }
-                    b.Disk(.052f * Y,.0018f,w - .04f,new Finish(0xFF3142,.25f,0,224),.0005f,8,true);
+                    // Mark each sensing height on both posts. The clear space
+                    // between the emitters contains no collision primitive.
+                    var light = new Finish(0xFF3142,.25f,0,170);
+                    for (int i = 0; i < Part.GateFrame.Beams; ++i)
+                    {
+                        var beam = frame.Beam(i) * Y;
+                        b.Disk(beam,.00065f * gauge,frame.Clearance,light,0,8,true);
+                        foreach (int s in Sides)
+                        {
+                            var emitter = beam + s * Z * ((w - frame.Foot) * .5f);
+                            b.Disk(emitter,.004f * gauge,frame.Foot,Navy,.0004f * gauge,16,true);
+                            b.Dot(beam + s * Z * (frame.Clearance * .5f - .00015f),
+                                -s * Z,.0025f * gauge,light,16);
+                        }
+                    }
+                    b.Box(Y * h,V(.56f * l,.0006f,.043f * gauge),new Finish(Mint,.38f,0,140),.002f,.0001f);
                     break;
             }
         }

@@ -111,3 +111,13 @@ test('Cancelled and empty circuit drags preserve history, and wiring blocks resi
   dc.terminal(-1);
   assert.ok(dc.canCorner(p.id))
 });
+
+test('Locked circuit corners preserve the scale ratios including when stopped at a neighbouring part',()=>{
+  const p={id:1,x:0,z:0,yaw:0,scaleX:1.1,scaleY:.9,scaleZ:1.2};
+  const c={parts:[p,{...p,x:.42,id:2}]};
+  const target={...proposal(p,.27*2.2,.15*2.4),proportional:true};
+  const q=cornerPose(c,p.id,target);
+  assert.ok(q.scaleX>p.scaleX&&q.scaleX<2.2);
+  near(q.scaleX/p.scaleX,q.scaleY/p.scaleY);near(q.scaleZ/p.scaleZ,q.scaleY/p.scaleY);
+  checkAnchor(p,q)
+});

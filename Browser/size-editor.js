@@ -3,7 +3,10 @@
 import {sizeFields,setSizeCm} from './catalog.js';
 
 const rounded=n=>Number(n.toFixed(4));
-export function sizePanel(p,resetButton){
+export function cornerOption(keep){
+  return '<label class="cornerOption"><input type="checkbox" id="keepProportions" '+(keep?'checked':'')+'>Keep proportions on corner drag</label>'
+}
+export function sizePanel(p,resetButton,keep=true){
   const fields=sizeFields(p).map(({key,label})=>`
     <div class="field">
       <div class="row"><label for="size-${key}">${label}</label>
@@ -11,7 +14,7 @@ export function sizePanel(p,resetButton){
       </div>
       <input type="range" id="size-${key}" step="any" aria-label="${label}">
     </div>`).join('');
-  return '<div id="shapeSize" class="fields">'+fields+'</div>'+
+  return cornerOption(keep)+'<div id="shapeSize" class="fields">'+fields+'</div>'+
     '<div class="row sizeFooter"><span class="sizeHint"></span>'+resetButton+'</div>'
 }
 

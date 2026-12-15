@@ -84,7 +84,7 @@ export function preset(index) {
     case 14:
       add('Ball',-.32,-.13,{lift:.55,speed:2,bounce:.1});
       add('Ball',-.32,.13,{lift:.55,bounce:.1});
-      add('Gate',.28,-.13);
+      add('Gate',.28,-.13,{height:.5});
       break;
     case 15:
       add('Cart',-.49,0);

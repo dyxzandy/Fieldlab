@@ -169,7 +169,8 @@ namespace Fieldlab
             Slider(x,y,"Length X","%",50,250,1,()=>d.scaleX*100,v=>Resize(v/100,d.scaleY,d.scaleZ));
             Slider(x,y+59,"Width Z","%",50,250,1,()=>d.scaleZ*100,v=>Resize(d.scaleX,d.scaleY,v/100));
             Slider(x,y+118,"Height Y","%",50,250,1,()=>d.scaleY*100,v=>Resize(d.scaleX,v/100,d.scaleZ));
-            Button(x,y+181,250,38,"Reset size","",()=>{
+            CornerMode(x+105,y+181);
+            Button(x,y+181,99,36,"Reset size","",()=>{
                 lab.Checkpoint(); Resize(1,1,1); lab.dirty=true;
             },Bg,Ink,15).interactable=d.scaleX!=1 || d.scaleY!=1 || d.scaleZ!=1;
         }

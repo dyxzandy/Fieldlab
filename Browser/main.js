@@ -1,3 +1,4 @@
+import {gateFrame} from './gate.js';
 import {labCanvas,preview} from './lab-canvas.js';
 import {labControls} from './lab-pins.js';
 import {equipmentShelf,toolImage} from './tool-shelf.js';
@@ -138,7 +139,7 @@ function groupMove(id,x,z) {
 function beginFootprint(id){
   const p=get(id),before=snapshot(),source=before.parts.find(q=>q.id===id);
   if(!edit()||!p||link(p)||id!==selected)return null;
-  const changed=()=>['length','width','x','z','lift'].some(key=>Math.abs(p[key]-source[key])>1e-9);
+  const changed=()=>['length','width','height','x','z','lift'].some(key=>Math.abs(p[key]-source[key])>1e-9);
   let previewed=false;
   return {
     update(next){
@@ -147,6 +148,7 @@ function beginFootprint(id){
       // in one gesture cannot permanently move or unload its riders.
       for(let i=0;i<parts.length;i++)Object.assign(parts[i],before.parts[i]);
       p.length=next.length/p.scale;p.width=next.width/p.scale;
+      if(next.proportional)p.height=next.height/p.scale;
       if(!source.mount){
         p.x=next.x;p.z=next.z;
         if(p.free)p.lift=Math.min(20,Math.max(0,next.y))
@@ -181,7 +183,8 @@ function beginCorner(id){
       if(!p)return;
       const cm=v=>Number((v*p.scale*100).toFixed(2))+' cm';
       info.textContent=electric?'X '+Math.round(p.scaleX*100)+'%   ·   Z '+Math.round(p.scaleZ*100)+'%':
-        sizeAxes(p).includes('width')?cm(p.length)+' × '+cm(p.width):'Diameter '+cm(p.length);
+        sizeAxes(p).includes('width')?cm(p.length)+' × '+cm(p.width)+(next.proportional?' × '+cm(p.height):''):'Diameter '+cm(p.length);
+      if(!electric&&p.overlap)info.textContent+=' · Overlap';
       info.hidden=false
     },
     finish(cancelled){
@@ -245,12 +248,12 @@ try{
     select(id,add,drag){preDrag=drag?snapshot():null;select(id,add,drag)},
     move(id,x,z){
       let p=get(id);if(!p||link(p))return;
-      groupMove(id,snap(x),snap(z));onToolMove(p);
+      groupMove(id,snap(x),snap(z));onToolMove(p);updateSubtitle(p);
       view.frame(parts,settings);guide(p,parts)
     },
     lift(id,y){
       const p=get(id);if(!p||link(p))return;
-      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);onToolMove(p);view.frame(parts,settings);guide(p,parts)
+      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);onToolMove(p);updateSubtitle(p);view.frame(parts,settings);guide(p,parts)
     },
     end(){
       guide();
@@ -482,7 +485,7 @@ function bindTool(p){
       apparatus.detach('lab',uid,key);
       setRigValues(groupOf(parts,p),{[key]:values[key]});
       apparatus.propagate();layout(parts);view?.sync(parts,selected,settings);mark(selection);
-      refreshTool();updateData()
+      updateSubtitle(p);refreshTool();updateData()
     }
   });
   refreshTool=()=>{
@@ -660,9 +663,15 @@ function connect(obj,scope){
 function updateSubtitle(p){
   if(!$('#subtitle'))return;
   const s=get(p.support),m=get(p.mount);
-  $('#subtitle').textContent=isTool(p)?toolByKind(p.kind).lab.title+' · Setup '+p.station:p.overlap?'Overlapping · adjust pose':link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
-    m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':p.lift?(s?fmt(p.lift)+' m above '+title(s):'Raised '+fmt(p.lift)+' m'):s?'On '+title(s):p.kind==='Gate'?'Non-contact sensor':moving(p)?'On table':'Fixed to table';
+  $('#subtitle').textContent=p.overlap?'Overlaps '+(get(p.obstacle)?title(get(p.obstacle)):'another piece'):isTool(p)?toolByKind(p.kind).lab.title+' · Setup '+p.station:link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
+    m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':p.lift?(s?fmt(p.lift)+' m above '+title(s):'Raised '+fmt(p.lift)+' m'):s?'On '+title(s):p.kind==='Gate'?'Solid frame · 5 optical beams':moving(p)?'On table':'Fixed to table';
   $('#subtitle').classList.toggle('warn',!!p.overlap);
+  const clearance=$('#gateClearance');
+  if(clearance&&p.kind==='Gate'){
+    const {foot,top}=gateFrame(p);
+    const cm=n=>Number((n*p.scale*100).toFixed(2));
+    clearance.textContent=cm(p.width-2*foot)+' × '+cm(p.height-top)+' cm'
+  }
 }
 function tabs(labels,active,cls='sections'){
   return '<div class="'+cls+'">'+labels.map((t,i)=>'<button class="'+(active===i?'active':'')+'">'+t+'</button>').join('')+'</div>'
@@ -708,12 +717,14 @@ function inspector(){
         row(mini('match','Match current separation',false,'Ruler'));
     }
   }else{
-    const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size',...(p.kind==='Gate'||isTool(p)?[]:['Surface'])];
+    const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size','Surface'];
     if(tab>=labels.length)tab=sub=0;
     content+=tabs(labels,tab);
+    if(p.kind==='Gate'&&['Setup','Size'].includes(labels[tab]))
+      content+='<div class="gateClearance"><span>Clear opening</span><b id="gateClearance"></b></div>';
     switch(labels[tab]){
       case 'Size':
-        content+=sizePanel(p,mini('resetSize','Reset size',false,'RotateCcw'));
+        content+=sizePanel(p,mini('resetSize','Reset size',false,'RotateCcw'),view?.keepProportions);
         break;
       case 'Setup':{
         if(isTool(p)){content+=toolDetails(p);break}
@@ -726,7 +737,7 @@ function inspector(){
           fields.push(p.kind==='Ramp'?ctrl('angle','Ramp angle','°',1,75,.01):p.kind==='Conveyor'?ctrl('speed','Belt speed','m/s',-2,2):p.kind==='Bumper'||p.kind==='Trampoline'?d.bounce:d.mu)
         }
         content+=controls(p,fields);
-        if(p.kind==='Gate')content+='<p class="info">Place across a path to measure crossing times and speeds.</p>';
+        if(p.kind==='Gate')content+='<p class="info">The opening is measured between the feet and below the top bar. A pass registers when the object interrupts a beam as its center crosses the gate.</p>';
         break
       }
       case 'Surface':
@@ -764,6 +775,7 @@ function inspector(){
   connect(p,'#inspect');updateSubtitle(p);
   if(isTool(p)&&$('#labInputs'))bindTool(p);
   if($('#shapeSize')){
+    $('#keepProportions').onchange=e=>{view.keepProportions=e.target.checked};
     refreshDimensions=bindSize(box,p,{
       begin:()=>undoPoint(),
       apply:()=>{
@@ -905,12 +917,16 @@ function toggle(){
     if(!bodies().length&&apparatus.items().length)return apparatus.toggle();
     if(!bodies().length)return notify('Add an unpinned moving body first.');
     const bad=parts.filter(p=>p.crowded||p.overlap);
-    if(bad.length)return notify('Separate '+bad.slice(0,2).map(title).join(' and ')+' before running.');
+    if(bad.length){
+      const a=bad[0],b=get(a.obstacle);
+      select(a.id);view?.focus(b?[a.id,b.id]:[a.id]);
+      return notify('Separate '+title(a)+(b?' and '+title(b):' from nearby pieces')+' before running.')
+    }
     const pair=parts.find(p=>link(p)&&!live(get(p.a))&&!live(get(p.b)));
     if(pair)return notify('Unpin one endpoint of '+title(pair)+'.');
     const buried=parts.find(p=>!link(p)&&p.kind!=='Gate'&&p.buried);
     if(buried)return notify('Raise '+title(buried)+' above the table.');
-    const outside=settings.rails&&parts.find(p=>!link(p)&&!isTool(p)&&p.kind!=='Gate'&&p.beyondRails);
+    const outside=settings.rails&&parts.find(p=>!link(p)&&p.beyondRails);
     if(outside)return notify('Move or resize '+title(outside)+' to fit inside the rails, or switch to the infinite floor.');
     stored=snapshot();layout(parts);tick(parts,0,settings);refreshPlotBodies();
     if(!link(get(selected))&&get(selected)?.kind!=='Gate')selected=sensor;runId++;measure();
@@ -994,7 +1010,7 @@ $('#book').onclick=()=>{
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build.</b> Try a starter experiment or choose Blank table. Search Tools or pick More labs in the equipment menu. Click or drag individual instruments onto the table. Choose Setups to add all the pieces together. Select an instrument to add missing pieces or move it to a different setup. Drag corners to resize. Select Use a reading to link a value to another instrument or a moving body. Drop a mass on a block or cart to load it.</p>'+
-  '<p><b>Resize.</b> Select a piece and drag a blue corner to resize it. For height or exact dimensions, open Properties → Size or press S. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
+  '<p><b>Resize.</b> Select a piece and drag a blue corner to resize it. Corners keep proportions by default. Open Properties → Size or press S to change each dimension, or turn off Keep proportions to stretch the footprint. Diameter keeps round pieces circular. On a ramp, rise controls the angle. Size changes leave mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. Amber arrows show applied force in newtons. Toggle them in Grid and snapping. A dot points toward you and a cross points away. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
@@ -1118,7 +1134,7 @@ function toolActivity(g){
   dialog(g.lab.title,'<p><b>'+g.lab.question+'</b></p>'+
     (missing.length?'<p>To finish this setup, add '+missing.join(', ')+'.</p>':'<p>Change a setting or move one tool. Check the measurements, then choose <b>Graph</b> to see how one variable affects another.</p>')+
     '<p>Hold Shift to select several tools. Drag a blue corner to resize. Use <b>Pose</b> to fine-tune height or rotation. Open the setup number in Properties to align the pieces again.</p>'+
-    '<p>The instruments use idealized models. Position controls some readings within the ranges shown. Use <b>Use a reading</b> to connect a completed experiment to another setup or a moving body.</p>'+
+    '<p>The instruments stay fixed during a trial. Moving objects collide with their solid parts. Some readings follow position within the ranges shown. Use <b>Use a reading</b> to connect a completed experiment to another setup or a moving body.</p>'+
     '<button id="rigAction" class="primary">'+(missing.length?'Finish setup':'Graph')+'</button>');
   $('#rigAction').onclick=()=>{close();if(missing.length)placeTool({id:g.id,station:g.uid});else graphTools(g)}
 }

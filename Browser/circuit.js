@@ -102,7 +102,7 @@ export function sizedPose(c,id,patch){
 
 // A corner drag is measured from the original device, never the last preview.
 // Unlike a slider it keeps the opposite corner pinned, even at a size limit.
-export function cornerPose(c,id,{length,width,x,z}){
+export function cornerPose(c,id,{length,width,x,z,proportional=false}){
   const p=c.parts.find(part=>part.id===id);
   if(!p||![length,width,x,z].every(Number.isFinite))return null;
   const cos=Math.cos(p.yaw*DEG),sin=Math.sin(p.yaw*DEG);
@@ -115,7 +115,7 @@ export function cornerPose(c,id,{length,width,x,z}){
   const sideZ=Math.sign(dx*sin+dz*cos)*Math.sign(width-.15*startZ);
   function pose(scaleX,scaleZ){
     const u=sideX*.135*(scaleX-startX),v=sideZ*.075*(scaleZ-startZ);
-    return {scaleX,scaleZ,x:p.x+u*cos+v*sin,z:p.z-u*sin+v*cos,yaw:p.yaw}
+    return {scaleX,scaleZ,...(proportional?{scaleY:clamp((p.scaleY??1)*scaleX/startX)}:p.scaleY==null?{}:{scaleY:p.scaleY}),x:p.x+u*cos+v*sin,z:p.z-u*sin+v*cos,yaw:p.yaw}
   }
   const free=q=>Math.abs(q.x)<=WORLD_LIMIT&&Math.abs(q.z)<=WORLD_LIMIT&&
     !c.parts.some(other=>other!==p&&overlap(q,other,1e-6));
@@ -138,6 +138,7 @@ export function cornerPose(c,id,{length,width,x,z}){
   }
   // At contact, let the free edge continue along the neighbouring device.
   const stop=extend(base,endX,endZ);
+  if(proportional)return stop;
   const alongX=extend(stop,endX,stop.scaleZ),alongZ=extend(stop,stop.scaleX,endZ);
   const distance=q=>Math.hypot((endX-q.scaleX)*.27,(endZ-q.scaleZ)*.15);
   return distance(alongX)<distance(alongZ)?alongX:alongZ

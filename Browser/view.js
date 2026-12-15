@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { equipment } from './equipment.js';
 import { CircuitArt } from './circuit-art.js';
 import {CanvasRenderer,scaleAtFocus} from './canvas-renderer.js';
-import {make,stretch,cartGeometry} from './catalog.js';
+import {make,cartGeometry} from './catalog.js';
 import {bracketShape,pickCorner,cornerDrag} from './corners.js';
 import {resizeHandles} from './resize-handles.js';
 import {forceLayer} from './force-vectors.js';
@@ -41,12 +41,28 @@ function decal(w, h, paint, options={}) {
   return mat;
 }
 function label(text, color='#fff', aspect=3) {
-  return decal(Math.round(128 * aspect),128, (c,w,h)=>{
+  const mat=decal(Math.round(128 * aspect),128, (c,w,h)=>{
     c.fillStyle=color;
     c.textAlign='center'; c.textBaseline='middle';
     c.font='bold 103px Arial, sans-serif';
     c.fillText(text, w/2,h*.54, w*.96);
   }, {transparent:true, depthWrite:false});
+  mat.userData.printed=true;
+  return mat
+}
+// A screen or plaque can change shape independently of the lettering on it.
+function fitLabels(root){
+  const {x,y,z}=root.scale;
+  if(Math.abs(x-y)+Math.abs(y-z)<1e-7)return;
+  root.updateMatrixWorld(true);
+  root.traverse(node=>{
+    if(!node.material?.userData.printed)return;
+    const m=node.matrixWorld;
+    const width=new THREE.Vector3().setFromMatrixColumn(m,0).length();
+    const height=new THREE.Vector3().setFromMatrixColumn(m,1).length();
+    const fit=Math.min(width,height);
+    if(fit>0){node.scale.x*=fit/width;node.scale.y*=fit/height}
+  })
 }
 function mesh(parent, geometry, color, x,y,z, rx=0,ry=0,rz=0) {
   const m = new THREE.Mesh(geometry, material(color));
@@ -286,54 +302,80 @@ function bench(scene,style) {
   return stops;
 }
 
-function cart(frame, p, kg, actual) {
-  const {length:l,width:d,height:h} = p;
-  const {sx,sy,wheel:tyreScale,bottom}=cartGeometry(actual);
-  const g=group(frame);
-  g.scale.y=(actual.height-bottom)/(.052*sy);
-  g.position.y=h*(1-g.scale.y);
-  box(g,ink,0,.033,0,l-.029,.022,d-.041,.007);
-  box(g,blue,0,.055,0,l-.009,.038,d-.002,.006);
-  box(g,'#5389f9',0,.072,0,l-.012,.009,d-.007,.004);
-  box(g,'#174fc6',0,h-.001,0,l-.033,.002,d-.024,.001);
-  for(let i=-4;i<=4;i++)box(g,'#487cf0',.013*i,h+.0001,0,.003,.0003,.069);
-  const tag=label(kg);
-  for(const s of [-1,1]) {
-    box(g,graphite,s*(l/2-.004),.052,0,.008,.022,d-.017,.003);
-    box(g,'#b1d5ff',0,.068,s*(d/2-.0009),l-.024,.0016,.0004);
-    skin(g,tag,0,.054,s*(d/2-.00065),.067,.022,0,s===1?0:Math.PI);
-    for(const t of [-1,1]) {
-      disk(g,satin,s*(l/2-.013),h-.001,t*(d/2-.013),.003,.0025,12);
-      const hub=group(frame,s*(l/2-.031),.022*tyreScale/sy,t*(d/2-.008));
-      hub.scale.set(tyreScale/sx,tyreScale/sy,1);
-      const wheel=group(hub);
+function cart(frame,p,kg) {
+  const {length:l,width:w,height:h}=p;
+  const {radius:r,tread,axleX,axleZ,bottom,axleRadius,deck,braceRadius,braceZ}=cartGeometry(p);
+  const unit=Math.min(r,deck,w*.26);
+  const cap=unit*.36;
+  const span=l-2*cap;
+  const edge=unit*.15;
+  // A single extruded deck with replaceable end bumpers. Structural details
+  // use local clearances so changing the wheelbase cannot stretch the trim.
+  box(frame,blue,0,bottom+deck*.47,0,span,deck*.94,w-edge*.18,edge);
+  box(frame,'#1545ad',0,bottom+deck*.06,0,span+edge*.4,deck*.12,w-edge,.34*edge);
+  box(frame,'#5187f6',0,h-.076*deck,0,span-2*edge,.15*deck,w-2*edge,.47*edge);
+  const bedLength=span-7*edge,bedWidth=w-6*edge;
+  box(frame,'#1746a2',0,h-.042*deck,0,bedLength,.074*deck,bedWidth,.45*edge);
+  // Keep the pitch of the load-bed ribs comparable across lengths.
+  const n=Math.max(3,Math.round(bedLength/(unit*.64)));
+  const pitch=bedLength/n;
+  for(let i=0;i<n;i++)
+    box(frame,'#3868c5',(i+.5-n/2)*pitch,h-.013*deck,0,.24*pitch,.026*deck,bedWidth-edge);
+  const aspect=kg.length>7?3.7:3.1;
+  const tagHeight=Math.min(deck*.55,r*.91,.63*l/aspect);
+  const tag=label(kg,'#f8fcff',aspect);
+  for(const s of [-1,1]){
+    box(frame,graphite,s*(l-cap)/2,bottom+.5*deck,0,cap,deck*.78,w-.5*edge,.67*edge);
+    box(frame,'#a0c7ff',0,bottom+.81*deck,s*(w/2-edge*.055),span-3*edge,.30*edge,.11*edge);
+    const nameY=bottom+.46*deck;
+    const plaqueWidth=tagHeight*(aspect+.24);
+    box(frame,'#193e80',0,nameY,s*(w/2-edge*.065),plaqueWidth,tagHeight*1.08,.09*edge,.04*edge);
+    skin(frame,tag,0,nameY,s*w/2,tagHeight*aspect,tagHeight,0,s===1?0:Math.PI);
+    for(const t of [-1,1]){
+      const screwX=t*(span/2-2.35*edge);
+      disk(frame,satin,screwX,nameY,s*(w/2-.048*edge),edge*.59,.09*edge,16,HALF);
+      disk(frame,ink,screwX,nameY,s*(w/2-.012*edge),edge*.25,.024*edge,6,HALF)
+    }
+    // Bearings sit between the tyres and the axle is visible from underneath.
+    const brace=disk(frame,ink,0,bottom-.8*braceRadius,s*braceZ,braceRadius,2*axleX,16);
+    brace.rotation.z=HALF;
+    const x=s*axleX;
+    disk(frame,satin,x,r,0,axleRadius,w-2*tread,16,HALF);
+    for(const t of [-1,1]){
+      disk(frame,satin,s*(span*.5-2.2*edge),h-.046*deck,t*(w*.5-2.2*edge),.71*edge,.09*deck,12);
+      box(frame,ink,x,(r+bottom)/2,t*(axleZ-.91*tread),1.08*r,bottom-.54*r,tread*.57,.7*edge);
+      const wheel=group(frame,x,r,t*axleZ);
       frame.userData.wheels.push(wheel);
-      disk(wheel,graphite,0,0,0,.022,.0155,32,HALF);
-      disk(wheel,'#33465c',0,0,t*.0075,.0175,.0012,32,HALF);
-      disk(wheel,amber,0,0,t*.008,.013,.002,28,HALF);
-      disk(wheel,ink,0,0,t*.009,.006,.0015,16,HALF);
-      disk(wheel,satin,0,0,t*.0099,.0037,.002,6,HALF);
+      // Recess the hub inside the tyre envelope. All radial detail lives in
+      // the wheel's own coordinates so the rim stays round as the wheel turns.
+      disk(wheel,'#202937',0,0,0,r,tread*.975,40,HALF);
+      disk(wheel,'#303f53',0,0,t*tread*.48,r*.85,tread*.026,36,HALF);
+      disk(wheel,amber,0,0,t*tread*.487,r*.63,tread*.014,32,HALF);
+      disk(wheel,ink,0,0,t*tread*.493,r*.305,tread*.008,24,HALF);
+      disk(wheel,satin,0,0,t*tread*.496,r*.17,tread*.008,6,HALF);
       for(let j=0;j<3;j++){
-        disk(wheel,'#cb7827',Math.cos(j*TAU/3)*.0095,Math.sin(j*TAU/3)*.0095,t*.009,.0019,.0005,10,HALF);
+        const a=j*TAU/3;
+        disk(wheel,'#bc701e',Math.cos(a)*r*.46,Math.sin(a)*r*.46,t*tread*.494,r*.073,tread*.006,10,HALF)
       }
-      bake(wheel);
+      bake(wheel)
     }
   }
-  bake(g);
-  contact(frame,l*.87,d*.86,.22,.0005,0,0,.44);
+  contact(frame,l*.9,w*.87,.2,.0004,0,0,.42)
 }
 function block(g,p,kg) {
-  const {length:l,width:d,height:h} = p;
-  box(g,orange,0,h/2,0,l,h,d,.008);
-  box(g,'#d5581a',0,.012,0,l+.00025,.005,d+.00025,.002);
-  const tag=label(kg);
+  const {length:l,width:d,height:h}=p;
+  const bevel=Math.min(.008,l*.10,h*.10,d*.10);
+  box(g,orange,0,h/2,0,l,h,d,bevel);
+  box(g,'#d5581a',0,h*.15,0,l+.00025,bevel*.62,d+.00025,bevel*.26);
+  const aspect=Math.max(3,kg.length*.51),tag=label(kg,'#ffffff',aspect);
+  const tagH=Math.min(l*.78/aspect,h*.36,.036);
   for(const s of [-1,1]){
-    skin(g,tag,0,h*.54,s*(d/2+.0002),l*.78,.027,0,s===1?0:Math.PI);
-    for(let j=-1;j<=1;j++){
-      box(g,'#e86925',s*(l/2),.052,.016*j,.00035,.046,.006);
-    }
+    box(g,'#a14820',0,h*.54,s*d/2,tagH*(aspect+.21),tagH*1.07,.00028,.00013);
+    skin(g,tag,0,h*.54,s*(d/2+.00023),tagH*aspect,tagH,0,s===1?0:Math.PI);
+    for(let j=-1;j<=1;j++)
+      box(g,'#e86925',s*l/2,h*.57,d*.17*j,.00035,h*.49,bevel*.76)
   }
-  box(g,'#ff9953',0,h,0,l-.023,.00035,d-.023);
+  box(g,'#ff9953',0,h,0,l-2.9*bevel,.00035,d-2.9*bevel);
   contact(g,l,d,.26);
 }
 function weight(g,p,kg) {
@@ -448,6 +490,7 @@ function selection(g,p) {
   for(const [color,w,dy] of [['#ffffff',.010,0],['#0766ff',.0065,.00055]]) {
     const m = new THREE.MeshBasicMaterial({color});
     m.userData.local=true;
+    if(color!=='#ffffff')brackets.userData.accent=m.color;
     for(const s of [-1,1])for(const t of [-1,1]) {
       box(brackets,m,s*(x-r*.5),y+dy,t*z,r+w,.0003,w);
       box(brackets,m,s*x,y+dy,t*(z-r*.5),w,.0003,r+w);
@@ -590,6 +633,10 @@ function linkMarker(g){
   loop.renderOrder=6;
   return marker;
 }
+// Build dimension-sensitive details in physical units. Round meshes
+// already share a common radial scale and keep their cross sections.
+const parametric=new Set(('Cart Gate Block Ramp Mat Domino Plank Crate Beam Platform Wall Bumper '+
+  'Steps Wedge Trampoline Conveyor Ice Sand Anchor').split(' '));
 const build={Cart:cart,Block:block,Mass:weight,Ramp:ramp,Mat:mat,
   Spring:spring,Rope:rope,Rod:rod,Hinge:hinge,
   ...equipment({mesh,box,disk,skin,label,decal,material,contact,group,bake,ink,satin,steel,graphite,blue,amber,teal})};
@@ -694,7 +741,7 @@ function gestureLayer(canvas) {
 
 export class View {
   constructor(canvas,handlers) {
-    this.canvas=canvas; this.h=handlers;
+    this.canvas=canvas; this.h=handlers;this.keepProportions=true;
     this.scene=new THREE.Scene();
     this.toolLines=new ToolLines();this.scene.add(this.toolLines);
     this.glassTargets=[];
@@ -1057,7 +1104,7 @@ export class View {
     }
     for (const p of parts) {
       const tool=toolByKind(p.kind),values=tool?(valuesById.get(p.id)||defaults(tool.lab)):null;
-      const key=[p.kind,p.length,p.width,p.height,p.mu,p.mass,p.angle,p.a,p.b,values&&JSON.stringify(values)].join('|');
+      const key=[p.kind,p.length,p.width,p.height,p.mu,p.mass,p.angle,p.a,p.b,p.kind==='Beam'?p.scale:0,values&&JSON.stringify(values)].join('|');
       let model=this.models.get(p.id);
       if(!model || model.userData.key!==key) {
         if(model)release(model);
@@ -1068,18 +1115,14 @@ export class View {
           build[p.kind](model,p,kg);
           bake(model)
         }else{
-          // Keep authored trim, labels and moving details in the original
-          // coordinate system. Scale only the art, leaving the true extents
-          // for the camera, measurement, selection and physics.
-          const shape=make(p.kind,p.id);
-          const template={...p,length:stretch(p)?p.length:shape.length,width:shape.width,
-            height:p.kind==='Ramp'?p.height:shape.height};
+          const template=parametric.has(p.kind)?p:make(p.kind,p.id);
           const art=group(model);
           art.userData.wheels=model.userData.wheels;
           if(tool)tool.build(art,values,toolArt);
           else build[p.kind](art,template,kg,p);
           bake(art);
           art.scale.set(p.length/template.length,template.height?p.height/template.height:1,p.width/template.width);
+          if(tool)fitLabels(art);
           model.userData.belt=art.userData.belt;
           model.userData.light=art.userData.light;
         }
@@ -1142,6 +1185,7 @@ export class View {
       const m=this.models.get(p.id);if(!m || m.userData.link)continue;
       const data=m.userData;
       data.part=p;
+      data.marker.userData.accent?.set(p.overlap?'#ce3e28':'#0766ff');
       if(data.belt){
         const offset=-(p.beltTravel||0)/(.21*(p.scale||1));
         if(data.belt.offset.x!==offset){data.belt.offset.x=offset;changed=true;}
@@ -1372,7 +1416,7 @@ export class View {
         if(transaction){
           e.preventDefault();
           gesture={mode:'resize',circuit,x,y,touch,moved:false,transaction,
-            propose:cornerDrag(corner.model,this.camera,corner.bounds,corner,x,y,!!circuit)};
+            propose:cornerDrag(corner.model,this.camera,corner.bounds,corner,x,y,!!circuit,this.keepProportions)};
           canvas.style.cursor=corner.cursor;
           overlay.corner(corner.bounds,corner.corner);return
         }

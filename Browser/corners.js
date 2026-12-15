@@ -53,7 +53,7 @@ export function pickCorner(model,camera,bounds,x,y,touch=false,electric=false,fl
 
 // Each preview is calculated from the initial pointer and object. There is
 // no jump from grabbing the middle of an arm or reversing at a size limit.
-export function cornerDrag(model,camera,bounds,hit,x,y,electric=false){
+export function cornerDrag(model,camera,bounds,hit,x,y,electric=false,proportional=false){
   const p=model.userData.part,origin=model.position.clone(),q=model.quaternion.clone();
   const {sx,sz,tip,shape}=hit;
   const along=new Vector3(sx,0,0).applyQuaternion(q);
@@ -84,6 +84,31 @@ export function cornerDrag(model,camera,bounds,hit,x,y,electric=false){
     .sub(screen(tip,camera,bounds)).divideScalar(step);
   const u=axis(along),v=axis(across),diagonal=u.clone().add(v);
   const projected=(d,axis)=>d.dot(axis)/Math.max(1e-9,axis.lengthSq());
+  if(proportional){
+    // Project the movement along the visible diagonal and undo perspective
+    // foreshortening. This also works with the table nearly edge-on.
+    const diagonal=along.clone().multiplyScalar(length/fx).addScaledVector(across,width/fz);
+    const forward=camera.getWorldDirection(new Vector3());
+    const depth=tip.clone().sub(camera.position).dot(forward);
+    let slope=camera.isPerspectiveCamera?diagonal.dot(forward)/depth:0;
+    let direction=axis(diagonal).multiplyScalar(1+step*slope);
+    const ux=u.clone().multiplyScalar(length/fx),vz=v.clone().multiplyScalar(width/fz);
+    if(direction.length()<.2*Math.max(ux.length(),vz.length())){
+      direction=ux.lengthSq()>vz.lengthSq()?ux:vz;slope=0
+    }
+    const ranges=electric?[p.scaleX??1,p.scaleY??1,p.scaleZ??1].map(v=>[.5/v,2.5/v]):
+      sizeAxes(p).filter(k=>p.kind!=='Ramp'||k!=='height').map(k=>sizeLimits(p,k).map(bound=>bound/p[k]));
+    const min=Math.max(...ranges.map(r=>r[0])),max=Math.min(...ranges.map(r=>r[1]));
+    const height=electric?0:p.height*p.scale;
+    return (cx,cy)=>{
+      const k=projected(new Vector2(cx-x,cy-y),direction);
+      const ratio=Math.max(min,Math.min(max,1+k/Math.max(.001,1-k*slope)));
+      const pos=origin.clone();
+      if(!p.mount)pos.addScaledVector(along,length*(ratio-1)/2).addScaledVector(across,width*(ratio-1)/2);
+      return {length:length*ratio,width:width*ratio,height:height*ratio,proportional:true,
+        x:pos.x,y:pos.y,z:electric?-pos.z:pos.z}
+    }
+  }
   return (cx,cy)=>{
     const point=start&&onPlane(cx,cy),drag=new Vector2(cx-x,cy-y);
     let a=0,b=0;

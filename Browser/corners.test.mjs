@@ -77,3 +77,24 @@ test('Edge-on resizing, thin mats and aperture limits remain finite',()=>{
     assert.ok(sized.length>model.userData.part.length)
   }
 });
+
+test('Proportional corner drags lock all three dimensions and hold the opposite corner through perspective',()=>{
+  for(const kind of ['Cart','Gate','GlassLens','Ramp','Wheel','Block','Cylinder','Ball']){
+    for(const yaw of [.4,1.9]){
+      const {model,camera,at,shape,p}=setup(kind,yaw,.94,1.25);
+      const start=at(shape.x,shape.z);
+      const hit=pickCorner(model,camera,bounds,...start);
+      const drag=cornerDrag(model,camera,bounds,hit,...start,false,true);
+      const next=drag(...at(shape.x+.25*p.length,shape.z+.25*p.width));
+      close(next.length/p.length,.25*1.25+1.25);
+      close(next.width/p.width,1.25*1.25);close(next.height/p.height,1.25*1.25);
+      const opposite=new Vector3(-p.length/2,0,-p.width/2).applyMatrix4(model.matrixWorld);
+      const after=new Vector3(-next.length/2,0,-next.width/2).applyQuaternion(model.quaternion).add(new Vector3(next.x,next.y,next.z));
+      close(opposite.distanceTo(after),0);
+      const large=drag(start[0]+3000,start[1]+3000);
+      close(large.length/p.length,large.width/p.width);
+      close(large.height/p.height,large.width/p.width);
+      close(drag(...start).height,p.height*p.scale)
+    }
+  }
+});

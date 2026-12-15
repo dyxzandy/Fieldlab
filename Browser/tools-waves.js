@@ -1,3 +1,4 @@
+import {toolPoints} from './tool-points.js';
 // Tool dimensions are metres. The local origin is the centre of the base.
 const {PI,cos,sin,hypot,abs}=Math,rad=PI/180,tau=2*PI;
 const dark='#20364c',blue='#2965df',slate='#657f98',silver='#c2d6e6',teal='#008e92',
@@ -161,17 +162,7 @@ export const kits={
   ]
 };
 
-// Keep local attachment points on their objects as the user resizes or turns them.
-const sizes=new Map(Object.values(kits).flat().map(d=>[d.kind,d.size]));
-function point(p,x,y,z=0){
-  const [l,w,h]=sizes.get(p.kind)||[p.length,p.width,p.height];
-  const s=p.scale??1;
-  x*=s*(p.length??l)/l;y*=s*(p.height??h)/h;z*=s*(p.width??w)/w;
-  const roll=(p.roll||0)*rad,pitch=(p.pitch||p.tilt||0)*rad,a=(p.yaw||0)*rad;
-  [y,z]=[y*cos(roll)-z*sin(roll),z*cos(roll)+y*sin(roll)];
-  [x,y]=[x*cos(pitch)-y*sin(pitch),y*cos(pitch)+x*sin(pitch)];
-  return [p.x+x*cos(a)+z*sin(a),(p.y??p.lift??0)+y,p.z+z*cos(a)-x*sin(a)]
-}
+const {point,frame}=toolPoints(kits);
 const lerp=(a,b,u)=>a.map((n,i)=>n+(b[i]-n)*u);
 const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const segment=(a,b,color=dark,radius=.002)=>({a,b,color,radius});
@@ -222,9 +213,10 @@ const resonance={
     const out=[];
     if(tube&&plug){
       const a=point(tube,-.5,.105),b=point(plug,-.046,.045);
+      const transverse=point(tube,-.5,.138).map((x,i)=>x-a[i]);
       trace(out,40,u=>{
-        const x=lerp(a,b,u);
-        x[1]+=.033*cos(phase(t))*cos((2*v.mode-1)*PI*u*.5);return x
+        const wave=cos(phase(t))*cos((2*v.mode-1)*PI*u*.5);
+        return lerp(a,b,u).map((x,i)=>x+transverse[i]*wave)
       },teal,.0021);
       if(fork)out.push(segment(point(fork,.021,.129),a,blue,.0013))
     }
@@ -247,22 +239,21 @@ const ripple={
     return values
   },
   lines([tank,a,b,p],v,t=0){
-    const out=[];
+    const out=[],tray=tank&&frame(tank);
     for(const source of [a,b]){
       if(!source)continue;
       const origin=point(source,0,.005);
       if(p)out.push(segment(origin,point(p,0,.005),dark,.0013));
       if(!tank)continue;
-      const A=(tank.yaw||0)*rad,scale=tank.scale||1;
-      const dx=(origin[0]-tank.x)*cos(A)-(origin[2]-tank.z)*sin(A);
-      const dz=(origin[2]-tank.z)*cos(A)+(origin[0]-tank.x)*sin(A);
+      const sourcePoint=tray.local(origin);
       const ph=t*.65-(source===b?v.phase/360:0);
       for(let k=0;k<2;k++){
         const r=(k+ph-Math.floor(ph))*v.lambda*.01;
         trace(out,18,u=>{
-          const x=dx+r*cos(tau*u),z=dz+r*sin(tau*u);
-          if(abs(x)>(tank.length??.55)*scale*.475||abs(z)>(tank.width??.33)*scale*.46)return null;
-          return [tank.x+x*cos(A)+z*sin(A),point(tank,0,.034)[1],tank.z+z*cos(A)-x*sin(A)]
+          // Wavelength stays in world centimetres even after a non-uniform resize.
+          const x=sourcePoint.x+r*cos(tau*u)/tray.scale.x,z=sourcePoint.z+r*sin(tau*u)/tray.scale.z;
+          if(abs(x)>.262||abs(z)>.152)return null;
+          return tray.world(x,.034,z)
         },source===b?'#ddfaff':'#ecfffe',.0018)
       }
     }

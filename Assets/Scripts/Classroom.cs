@@ -304,7 +304,7 @@ namespace Fieldlab
             var occupied=new List<Rect>();
             foreach(var item in experiment.parts)
             {
-                if (item==q || item.Link || item.kind==Kind.Gate) continue;
+                if (item==q || item.Link) continue;
                 float dx=sx+item.SizeX/2+.005f, dz=sz+item.SizeZ/2+.005f;
                 occupied.Add(new Rect(item.x-dx,item.z-dz,dx*2,dz*2));
             }

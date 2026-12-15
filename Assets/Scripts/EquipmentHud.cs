@@ -292,7 +292,7 @@ namespace Fieldlab
             Slider(x,y+60,"Scale","x",.25f,3f,.01f,()=>p.scale,v=>{p.scale=v;lab.Changed(p,false);});
             if (p.kind==Kind.Ramp) Slider(x,y+120,"Incline","°",1,75,1,()=>p.angle,v=>{p.angle=v;lab.Changed(p);});
             else if (p.kind==Kind.Conveyor) Slider(x,y+120,"Belt speed"," m/s",-2,2,.05f,()=>p.speed,v=>p.speed=v);
-            else if(p.kind==Kind.Gate) Label("The gate measures crossing speed and time without stopping a body.",x,y+115,251,71,14,Sub);
+            else if(p.kind==Kind.Gate) Label("The frame is solid. Pass through the opening to cross a red beam.",x,y+115,251,71,14,Sub);
             else Slider(x,y+120,"Friction","",0,1,.005f,()=>p.mu,v=>{p.mu=v;lab.Changed(p);});
         }
 
@@ -305,7 +305,7 @@ namespace Fieldlab
             {
                 int steps=Mathf.Max(200,Mathf.CeilToInt((max-min)*cm*2));
                 Slider(x,y,label," cm",min*cm,max*cm,(max-min)*cm/steps,
-                    ()=>get()*cm,v=>{put(v/cm);lab.Changed(p);});
+                    ()=>get()*100*p.scale,v=>{put(v/cm);lab.Changed(p);});
                 y+=54;
             }
             Dimension(p.RoundBase||p.RoundSide?"Diameter":"Length X",p.MinLength,p.MaxLength,()=>p.Length,v=>p.length=v);
@@ -316,10 +316,10 @@ namespace Fieldlab
             else if (!p.RoundSide) Dimension("Height Y",.5f*p.BaseHeight,3*p.BaseHeight,()=>p.Height,v=>p.height=v);
             if (p.RoundBase || p.RoundSide)
                 Label("Diameter keeps the cross section round.",x,y+2,250,42,14,Sub);
-            Button(x,354,130,36,"Reset size","RotateCcw",()=>{
+            Button(x,354,99,36,"Reset size","",()=>{
                 lab.Checkpoint();p.ResetSize();lab.Changed(p);lab.dirty=true;
             },Bg,Ink,14);
-            Label("Scale  "+p.scale.ToString("0.##")+"×",x+134,354,116,36,14,Sub,false,TextAnchor.MiddleRight);
+            CornerMode(x+105,354);
         }
 
         void PoseFields(Part p,float x,float y)
@@ -412,13 +412,10 @@ namespace Fieldlab
 
         void SurfaceFields(Part p,float x,float y)
         {
-            if(p.kind==Kind.Gate)
-            {
-                Label("A photogate detects crossings through the arch. Select it during a trial to read the last speed, time and crossing count.",x,y,246,161,16,Sub);
-                return;
-            }
             Slider(x,y,"Friction","",0,1,.005f,()=>p.mu,v=>{p.mu=v;lab.Changed(p);});
             Restitution(p,x,y+60);
+            if (p.kind==Kind.Gate)
+                Label("Friction and bounce apply to the frame. The beams measure speed and time.",x,y+113,250,74,14,Sub);
             if (p.Coating)
             {
                 void Preset(Kind kind, string name, int i)

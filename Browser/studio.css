@@ -339,3 +339,8 @@ dialog :is(.search,.filters button,.library button){box-shadow:none}
 #resizeHandles .axisGrip:is(:hover,.resizing,:focus-visible){color:white;background:var(--blue)}
 #resizeHandles .axisGrip:after{content:'';position:absolute;inset:-5px}
 @media(pointer:coarse){#resizeHandles .axisGrip{width:29px;height:29px}}
+
+#side .cornerOption{display:flex;align-items:center;gap:8px;color:#405468;line-height:1.35;cursor:pointer;margin:12px 0 4px;font-size:12.5px}
+#side .cornerOption input{margin:0;flex:none;width:16px;height:16px;accent-color:var(--blue);cursor:pointer}
+#side .gateClearance{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:13px;color:#495e72;margin:8px 0 15px}
+#side .gateClearance b{font-weight:590;color:#126e71;font-variant-numeric:tabular-nums}

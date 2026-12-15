@@ -162,7 +162,9 @@ If you already have an experiment open in **More labs**, use **Add tool** to cho
 
 Open the setup number at the bottom of **Properties → Setup** to separate one tool or join a compatible incomplete setup. Choose **Align setup** to restore the arrangement using your current settings. For diagrams saved in preview 8, select a diagram and choose **Separate into tools**. Use **Undo** to return to the diagram.
 
-The table holds **80 pieces** in total, including each instrument, mechanical body, connector and sensor. The added instruments illustrate their own experiment models. They stay in place during a mechanics trial and do not collide with moving bodies. Use a reading to transfer a value between experiments.
+The table holds **80 pieces** in total, including each instrument, mechanical body, connector and sensor. During a mechanics trial the 71 instruments stay fixed. Moving bodies can strike their solid parts. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
+
+Each experiment uses its own measurement model. A ball dropped into a beaker can hit the glass. The liquid display and buoyancy calculation respond to the buoyancy experiment’s **Test block**. Fieldlab does not simulate fluid motion around arbitrary bodies. Light rays, field traces and electrical leads carry no collision geometry. Use a reading to transfer a value between experiments.
 
 **Link a measurement to another experiment**
 
@@ -217,7 +219,15 @@ Select a friction mat and open **Surface** for ice, mat and sand presets. The co
 
 ### Resize equipment
 
-Select one item in edit mode. Drag any blue corner of the selection rectangle to stretch its footprint. For example, select a ball in **Free fall** and drag a blue corner outwards to increase its diameter. Drag the body to move it. Use **Properties → Size** for exact dimensions and height. On a phone, tap **Properties** at the bottom of the web app. In the browser, **S** opens Size for the selected piece. Drag an X, Z or Y handle along its axis or edit the matching field. The handles follow the orientation of the item. In edge-on views, use the slider or rotate the view to expose a hidden axis.
+Select one piece in edit mode. Drag its body to move it or a blue corner to resize it. In Mechanics and Circuits, a corner drag preserves the current proportions by default.
+
+| Goal | Control |
+| --- | --- |
+| Increase all dimensions together | Drag a blue corner outwards. |
+| Stretch the footprint freely | In the browser, open **Properties → Size** and clear **Keep proportions on corner drag**. In Unity, tap **Keep proportions** to switch to **Free stretch**. |
+| Set one dimension precisely | Edit that field in **Size**. In the browser you can also press **S** and drag an axis handle. These controls work independently of the corner setting. |
+
+On a phone, tap **Properties** at the bottom of the web app. The axis handles follow the orientation of the piece. If an axis points toward the camera, rotate the view or use the slider.
 
 - Mechanics dimensions are in centimetres and include any uniform scale. Length runs along local X, width along Z and height along Y. A diameter controls linked axes on round equipment. Mass stays fixed when dimensions change.
 - A ramp keeps its angle as you change length. Set **Rise Y** to adjust the angle for a given horizontal run. Set width to change the lane. A cart resting on the incline follows the deck as it changes.
@@ -242,7 +252,7 @@ Set a nonzero force on an unpinned body. The amber arrow shows the applied force
 
 ### Connect two pieces
 
-Place both pieces first. Choose a connector, then select two different endpoints. At least one must be an unpinned moving body. A mounted mass, photogate or connector cannot be an endpoint. Use an anchor for a fixed end.
+Place both pieces first. Choose a connector, then select two different endpoints. At least one must be an unpinned moving body. A mounted mass, photogate, More labs instrument or connector cannot be an endpoint. Use an anchor for a fixed end. In the browser, moving bodies can hit the span of a spring, rod or rope and the solid parts of a hinge. The contact impulse acts on the connected pieces. A spring uses the outer width of the coil and a slack rope follows its visible curve. These simplified connectors have no independent mass, do not wrap around obstacles and do not collide with each other. In Unity, connectors act through their endpoint constraints.
 
 | Tool | How it works |
 | --- | --- |
@@ -255,9 +265,17 @@ For a spring, rope or rod, **Match distance** sets the length to the current cen
 
 ### Inspect a trial
 
-Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. A run needs at least one unpinned body.
+Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. In the browser, a red selection marks a blocked starting position. Move or resize the piece until it clears the obstacle. A mechanics trial needs at least one unpinned moving body.
 
 Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets an active trial, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
+
+### Measure a photogate crossing
+
+1. Place the **Photogate** across the track. Align its opening with the path of the body. The feet, uprights and crossbar are solid. Leave room for the wheels, any attached mass and the full height of a bouncing or airborne body.
+2. Select the gate and use **Size → Width Z** for side clearance or **Height Y** for overhead clearance. These measurements include the frame. In the browser, **Clear opening** gives the usable width between the feet and the height below the bar. Use the top and side views to check alignment. Choose **Surface** to adjust friction and restitution on the solid frame or an instrument.
+3. Run the trial and select the gate to read the crossing count, latest time and speed. A crossing counts once when the body’s center crosses the sensing plane while the body interrupts at least one of five horizontal beams. Blocking several beams at once still gives a single reading.
+
+If no crossing appears, watch the motion at quarter speed. The body may have struck the frame, passed outside the opening or slipped between beams. A tighter opening can change the motion you intend to measure.
 
 ## Record and compare
 
@@ -274,7 +292,7 @@ In Unity, use the **Vertical axis** and **Horizontal axis** selectors in **Live 
 
 The graph uses the loaded mass for momentum and force. Acceleration is the change in velocity over the preceding 1/60 s. Net force is mass times this acceleration, so impact readings are averages over a sample interval. Both are undefined at the initial sample. Applied force is the sustained force set in **Motion**. Compare it with net force to detect effects such as friction. Net impulse is the change in momentum since the start. Applied power is the dot product of applied force and velocity. Gravitational potential energy uses the world origin as its reference.
 
-A **photogate** detects a body's center passing through its opening and reports the crossing count, latest time and speed. Size and orient the opening across the path. It does not block the body. For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
+For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
 
 **Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
 
@@ -312,7 +330,7 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 
 ## Model and verification
 
-- Unity advances PhysX at 180 Hz. Carts use four low-resistance spherical contacts and animated wheels. Their friction multiplier is 0.12, compared with 0.25 for pucks and 1 for other moving bodies. This approximates rolling resistance. Static and dynamic friction share a setting. Surface and body bounce combine using the larger value. Objects such as wheels, cones and hoops use simplified collision shapes.
+- Unity advances PhysX at 180 Hz. Carts use four low-resistance tyre colliders and animated wheels. Wheel rotation follows distance travelled. Their friction multiplier is 0.12, compared with 0.25 for pucks and 1 for other moving bodies. This approximates rolling resistance. Static and dynamic friction share a setting. Surface and body bounce combine using the larger value. Objects such as wheels, cones and hoops use simplified collision shapes.
 - The browser companion uses Three.js and the Cannon-es 3D rigid-body solver at 240 Hz with extra substeps for demanding motion. Contact and constraint approximations differ between engines. At the starting camera orientation, positive Z is away from the viewer in Unity and toward the viewer in the browser. Use one engine for a comparison, especially when studying rolling, collisions or stiff springs. Both models use finite simulation steps. Small, fast bodies or heavily constrained designs can produce larger errors.
 - **Fieldlab → Test DC circuits** checks current, voltage, power balance, reversed probes and fault recovery. **Fieldlab → Test magnetism** checks magnetic field calculations. **Fieldlab → Test experiment layouts** runs editor checks on the catalog, supports, links, rotations, overlaps and presets. With Classroom in Play mode and the lab in design mode, **Fieldlab → Test motion in Play mode** runs the native motion checks, then restores the design. The separate browser tests are in `Browser/`.
 - The C# source was compiler-checked against Unity 2022.3 runtime and AR package references. The editor check used a 2021.1 UnityEditor API reference alongside the XR editor packages. Layout and motion formula tests ran outside Unity with equivalent vector math. The DC solver ran independently. File transfer was tested against C# field models using .NET serialization outside Unity. Unity import, native PhysX tests, shader compilation, mobile builds and device tracking still require verification in Unity and on hardware.
@@ -335,6 +353,8 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Assets/Scripts/DesignFiles.cs and DiagramsHud.cs | Editable files, schematics and force diagrams |
 | Assets/Scripts/TabletopAR.cs | AR session, surface detection and anchoring |
 | Assets/Editor | Platform setup and verification menus |
+| Browser/colliders.js, gate.js, fixtures.js and fixture-parts.js | Photogate optics, frame dimensions and instrument collision shapes |
+| Browser/link-contact.js | Contacts between mechanical connectors and third-party solids |
 | Browser/tools.js and tools-{optics,waves,matter,induction}.js | Individual instruments, setup assembly, 3D placement and measurements |
 | Browser/lab-canvas.js, lab-pins.js, lab-objects.js and lab-transfer.js | Earlier grouped diagrams, projected geometry, drag controls and reading links |
 | Browser/time-graph.js | Shared sidebar and expanded circuit traces |

@@ -75,6 +75,28 @@ namespace Fieldlab.Editor
                 Check(gate.gateCount==1 && gate.gateTime>0 && gate.gateTime<=bench.time && gate.gateSpeed>.1f,
                     "Check conveyor contact direction and the photogate crossing.");
 
+                // Hit each physical member in zero gravity, then pass through
+                // the opening. Timing belongs to the interpolated centre.
+                void TestGate(float y,float z,bool rebound,int count)
+                {
+                    var e=Experiment.Preset(4);
+                    e.gravity=0;
+                    var sensor=e.Add(Kind.Gate,0,0);
+                    var ball=e.Add(Kind.Ball,-.15f,z);
+                    ball.length=.05f; ball.scale=.25f;
+                    ball.speed=2; ball.lift=y-.00625f;
+                    Simulate(e,26);
+                    Check(sensor.gateCount==count,"Unexpected optical count.");
+                    Check((bench.Read(ball).velocity.x<0)==rebound,"Check photogate frame collision.");
+                    if (count!=0) Check(Mathf.Abs(sensor.gateTime-.075f)<.002f &&
+                        Mathf.Abs(sensor.gateSpeed-2f)<.01f,"Check gate crossing time and speed.");
+                }
+                TestGate(.007f,.1245f,true,0);
+                TestGate(.05f,-.1245f,true,0);
+                TestGate(.221f,0,true,0);
+                TestGate(.05f,0,false,1);
+                TestGate(.074f,0,false,0); // small sphere between two beams
+
                 var rolling=Experiment.Preset(11);
                 Simulate(rolling,54);
                 Check(Mathf.Abs(bench.Read(rolling.Find(1)).angularVelocity.z)>1 &&

@@ -46,6 +46,7 @@ namespace Fieldlab
             public Rigidbody body;
             public float roll, distance, peak;
             public Vector3 previous, previousCenter, previousVelocity;
+            public Quaternion previousRotation;
             public Piece a, b, load;
             public float rest;
             public readonly List<Sample> samples = new List<Sample>();
@@ -196,24 +197,44 @@ namespace Fieldlab
         // stand on Y. A cone has a small flat cap instead of a singular tip.
         static Mesh Drum(Part p)
         {
+            bool wheel = p.kind==Kind.Wheel;
+            return DrumHull(wheel ? Vector3.forward : Vector3.up, Vector3.up * (p.Height*.5f),
+                p.Length*.5f, wheel ? p.Width : p.Height,p.kind==Kind.Cone ? .10f : 1f);
+        }
+
+        static Mesh DrumHull(Vector3 axis,Vector3 center,float radius,float length,float taper)
+        {
             const int n=32;
             var verts = new Vector3[2*n];
             var triangles = new List<int>(12*n);
-            var axis = p.kind==Kind.Wheel ? Vector3.forward : Vector3.up;
-            var half = axis * ((p.kind==Kind.Wheel ? p.Width : p.Height)*.5f);
-            var center = Vector3.up * (p.Height*.5f);
+            var half = axis * (length * .5f);
             for (int i=0; i<n; i++)
             {
-                var radial = Quaternion.AngleAxis(360f*i/n,axis) * Vector3.right * (p.Length*.5f);
+                var radial = Quaternion.AngleAxis(360f*i/n,axis) * Vector3.right * radius;
                 verts[i] = center - half + radial;
-                verts[i+n] = center + half + radial * (p.kind==Kind.Cone ? .10f : 1f);
+                verts[i+n] = center + half + radial * taper;
                 int j=(i+1)%n;
                 triangles.AddRange(new[]{i,j,n+j,i,n+j,n+i});
                 if (i>0 && i<n-1) triangles.AddRange(new[]{0,j,i,n,n+i,n+j});
             }
-            var mesh = new Mesh { name = p.kind+" hull", vertices=verts };
+            var mesh = new Mesh { name = "Drum hull", vertices=verts };
             mesh.SetTriangles(triangles,0);
             return mesh;
+        }
+
+        // One shared unit hull per assembly. Each cylinder is sized before
+        // rotation, so changing track width cannot change the wheel radius.
+        static void DrumMember(Piece obj, Vector3 at, float radius, float length, bool axle)
+        {
+            if (!obj.mesh) obj.mesh = DrumHull(Vector3.up,Vector3.zero,1,1,1);
+            var member = Child(obj.root, axle ? "Running gear" : "Support");
+            member.localPosition = at;
+            member.localScale = new Vector3(radius,length,radius);
+            if (axle) member.localRotation = Quaternion.Euler(90,0,0);
+            var hull = member.gameObject.AddComponent<MeshCollider>();
+            hull.convex = true;
+            hull.sharedMesh = obj.mesh;
+            hull.sharedMaterial = obj.material;
         }
 
         static void Shape(Piece obj)
@@ -228,11 +249,21 @@ namespace Fieldlab
             {
                 case Kind.Cart:
                     float bottom=p.ChassisBottom, radius=p.WheelRadius;
-                    Box(t,Vector3.up*((h+bottom)*.5f),new Vector3(l,h-bottom,w*(.096f/.105f)),m);
-                    float track=w*.5f-radius;
+                    Box(t,Vector3.up*((h+bottom)*.5f),new Vector3(l,h-bottom,w),m);
                     foreach (float x in new[]{-p.AxleOffset,p.AxleOffset})
-                    foreach (float z in new[]{-track,track})
-                        Sphere(t,new Vector3(x,radius,z),radius,m);
+                    {
+                        foreach (float z in new[]{-p.Track,p.Track})
+                            DrumMember(obj,new Vector3(x,radius,z),radius,p.TyreWidth,true);
+                        DrumMember(obj,new Vector3(x,radius,0),radius*.14f,w-2*p.TyreWidth,true);
+                    }
+                    break;
+                case Kind.Platform:
+                    var platform = new Part.PlatformFrame(p);
+                    for (int i = 0; i < Part.PlatformFrame.Members; ++i)
+                    {
+                        if (platform.Member(i,out var at,out var size)==Kind.Block) Box(t,at,size,m);
+                        else DrumMember(obj,at,size.x*.5f,size.y,false);
+                    }
                     break;
                 case Kind.Ball:
                 case Kind.Marble:
@@ -278,12 +309,12 @@ namespace Fieldlab
                     }
                     break;
                 case Kind.Gate:
-                    // Design and selection targets only. Crossing detection uses
-                    // the swept centre of each body, including very fast bodies.
-                    float upright=.016f*(w/p.BaseWidth), bridge=.024f*(h/p.BaseHeight);
-                    foreach(int sign in new[]{-1,1})
-                        Box(t,new Vector3(0,h*.5f,sign*(w-upright)*.5f),new Vector3(l,h,upright),m).isTrigger=true;
-                    Box(t,new Vector3(0,h-bridge*.5f,0),new Vector3(l,bridge,w),m).isTrigger=true;
+                    var frame = new Part.GateFrame(p);
+                    for (int i = 0; i < Part.GateFrame.Members; ++i)
+                    {
+                        frame.Member(i, out var position, out var size);
+                        Box(t,position,size,m);
+                    }
                     break;
                 default:
                     Box(t,mid,new Vector3(l,h,w),m);
@@ -586,6 +617,7 @@ namespace Fieldlab
                     rb.angularVelocity=table.TransformDirection(MotionLaws.InitialSpin(p));
                     obj.previous=rb.worldCenterOfMass;
                     obj.previousCenter=obj.Center;
+                    obj.previousRotation=rb.rotation;
                     obj.previousVelocity=rb.velocity;
                     obj.peak=rb.velocity.magnitude;
                     live.Add(obj);
@@ -677,6 +709,33 @@ namespace Fieldlab
             }
         }
 
+        static bool BreaksBeam(Piece obj, Piece gate, Part.GateFrame frame, float fraction)
+        {
+            // Evaluate the finite beams at the instant the centre crossed the
+            // gate. Carry those rays into the current body pose so PhysX can
+            // test the actual convex solids, including gaps under a cart.
+            Vector3 center = obj.Center;
+            Vector3 at = Vector3.Lerp(obj.previousCenter,center,fraction);
+            Quaternion rotation = obj.body.rotation;
+            Quaternion delta = rotation * Quaternion.Inverse(
+                Quaternion.Slerp(obj.previousRotation,rotation,fraction));
+            float span = frame.Clearance * gate.part.scale;
+            var direction = delta * gate.root.forward;
+            bool Cuts(Piece piece, Ray ray)
+            {
+                foreach (var c in piece.colliders)
+                    if (c.Raycast(ray,out _,span) || c.ClosestPoint(ray.origin) == ray.origin) return true;
+                return false;
+            }
+            for (int i=0; i<Part.GateFrame.Beams; ++i)
+            {
+                var source = gate.root.TransformPoint(new Vector3(0,frame.Beam(i),-.5f * frame.Clearance));
+                var ray = new Ray(center + delta * (source-at),direction);
+                if (Cuts(obj,ray) || (obj.load != null && Cuts(obj.load,ray))) return true;
+            }
+            return false;
+        }
+
         void Sense(Piece obj)
         {
             var center=obj.Center;
@@ -686,7 +745,9 @@ namespace Fieldlab
                 var p=gate.part;
                 var start=gate.root.InverseTransformPoint(obj.previousCenter);
                 var end=gate.root.InverseTransformPoint(center);
-                if(!MotionLaws.Crosses(start,end,p.Width,p.Height,out float fraction)) continue;
+                var frame = new Part.GateFrame(p);
+                if(!MotionLaws.Crosses(start,end,frame.Clearance,frame.Opening,out float fraction) ||
+                    !BreaksBeam(obj,gate,frame,fraction)) continue;
                 p.gateCount++;
                 float when=time-Step+fraction*Step;
                 if(when<p.gateTime) continue;
@@ -694,6 +755,7 @@ namespace Fieldlab
                 p.gateSpeed=Vector3.Lerp(obj.previousVelocity,velocity,fraction).magnitude;
             }
             obj.previousCenter=center;
+            obj.previousRotation=obj.body.rotation;
             obj.previousVelocity=velocity;
         }
 

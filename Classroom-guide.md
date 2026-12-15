@@ -18,7 +18,9 @@ In the browser, open **Live data → Customize**, choose **Position Y** and sele
 
 **Does horizontal speed affect time in the air?**
 
-One ball moves horizontally at 2.00 m/s while the other drops from rest. Both start at the same height. Use the front view and pause just before landing. Compare the heights. Check the gate time against 0.60 m divided by the horizontal speed. Repeat at 3.00 m/s, keeping both release heights fixed. Compare the first landing times in the CSV.
+One ball moves horizontally at 2.00 m/s while the other drops from rest. Both start at the same height. Use the front view and pause just before landing. Compare the heights. The 50 cm photogate stands 0.60 m along the path. Predict the crossing time by dividing this distance by the horizontal speed. A reading occurs when the ball’s center crosses the gate plane while the ball interrupts one or more of its five beams.
+
+Reset and repeat at 3.00 m/s, keeping both release heights fixed. The faster ball reaches the gate higher in its flight. Check that both paths clear the crossbar, then compare the first landing times in the CSV.
 
 ## 3 · Newton’s second law
 
@@ -43,6 +45,10 @@ Run the cart past the photogate. Record the release height above the table and c
 **How much momentum does a constant force add between two gates?**
 
 The 0.50 kg cart starts at rest under a 0.80 N force. Let it cross both gates. Select each gate and record the crossing time and speed. Compare F(t₂ − t₁) and m(v₂ − v₁). Move the second gate farther along the path and repeat. Keep friction at zero. In the browser, compare **Net impulse X** with **Momentum X**. Why do the traces overlap for this initial velocity?
+
+**Check the clearance**
+
+After your momentum trials, reset and select the cart. In **Properties → Size**, set its length to 27 cm and width to 15 cm. Run it through both gates. Reset and reduce the first gate’s width to 13 cm. Predict the crossing count, then observe at quarter speed. How does contact with the frame affect the forces on the cart? [Photogate instructions](docs/Manual.md#measure-a-photogate-crossing)
 
 ## 7 · 1D collisions
 
@@ -226,7 +232,7 @@ Change one setting at a time. Choose **Graph** to plot a reading against an inpu
 3. Lower the block in steps, keeping it over the beaker. Record the balance reading when half the block is submerged and again at full immersion. What happens to the water level?
 4. Subtract each submerged reading from the reading in air. Compare the difference with the weight of the displaced water. Which variables did you hold fixed?
 
-Use the **Test block** from the buoyancy experiment. A regular mechanics block can move through the beaker without changing the readings. The instruments use their own model and do not collide with mechanics bodies.
+Use the **Test block** from the buoyancy experiment for these readings. Other moving bodies can strike the beaker’s rim, walls or bottom during a mechanics trial. The buoyancy calculation only follows the Test block.
 
 ## Compare two setups on one table
 

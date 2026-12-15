@@ -85,14 +85,16 @@ test('Lifting a hydraulic input piston moves its partner by the area ratio',()=>
   close(output.y,output.lift)
 });
 
-test('Instruments can overlap a mechanical trial without blocking bodies or accepting constraints',()=>{
-  const cart=make('Cart',1,center.x,center.z),parts=[cart];cart.speed=.5;
+test('An instrument blocks a cart but cannot serve as an endpoint of a mechanical constraint',()=>{
+  const cart=make('Cart',1,center.x,center.z),parts=[cart];cart.speed=.8;
   const [lens]=add(parts,{id:'lens'});
-  assert.ok(!cart.overlap&&!lens.overlap);
+  assert.ok(cart.overlap&&lens.overlap);
   assert.equal(attach(parts,'Rope',5,cart.id,lens.id),null);
+  cart.x-=.24;layout(parts);
+  assert.ok(!cart.overlap&&!lens.overlap);
   const x=lens.x;
-  for(let i=0;i<20;i++)tick(parts,1/240,{...environment(4),rails:false});
-  assert.ok(cart.x>x);assert.equal(lens.x,x);
+  for(let i=0;i<130;i++)tick(parts,1/240,{...environment(4),gravity:0,rails:false});
+  assert.ok(cart.x<x&&cart.vx<.2);assert.equal(lens.x,x);
   assert.ok(!lens.quat)
 });
 

@@ -106,11 +106,16 @@ namespace Fieldlab
             // those measured spans and stretch each remaining axis once, on
             // the artwork only. Colliders use the real dimensions directly.
             var actual = part;
-            part = actual.Copy();
-            part.ResetSize();
-            if (part.Stretch || part.kind == Kind.Beam) part.length = actual.Length;
+            if (part.kind != Kind.Gate && part.kind != Kind.Block && part.kind != Kind.Platform &&
+                part.kind != Kind.Mat && part.kind != Kind.Ramp && part.kind != Kind.Steps)
+            {
+                part = actual.Copy();
+                part.ResetSize();
+                if (part.Stretch || part.kind == Kind.Beam) part.length = actual.Length;
+            }
             parent.localScale = V(actual.Length / part.Length,
                 part.kind == Kind.Ramp ? 1 : actual.Height / part.Height, actual.Width / part.Width);
+            b.stretch = parent.localScale;
             switch (part.kind)
             {
                 case Kind.Block: Block(b, part); break;
@@ -187,53 +192,80 @@ namespace Fieldlab
 
         static void Cart(Builder b, Part p, Transform parent)
         {
-            b.Box(.038f * Y, V(.15f, .024f, .067f), Navy, .009f, .003f);
-            b.Box(.062f * Y, V(.16f, .026f, .096f), 0x2463E8, .010f, .003f);
-            b.Box(.076f * Y, V(.137f, .004f, .082f), 0x1948AC, .007f, .001f);
-            for (int i = -4; i <= 4; i++)
-                b.Line(V(.013f * i, .07815f, -.031f), V(.013f * i, .07815f, .031f),
-                    .0022f, Y, 0x3271E9);
+            // Construct each component in metres. A longer platform gets more
+            // ribs and a longer wheelbase while the bearings and trim stay round.
+            float l = p.Length, h = p.Height, w = p.Width;
+            float r = p.WheelRadius, tread = p.TyreWidth, bottom = p.ChassisBottom;
+            float deck = h - bottom, unit = Mathf.Min(r, deck, w * .26f);
+            float cap = .36f * unit, edge = .15f * unit, span = l - 2 * cap;
+            float bed = span - 7 * edge, bedWidth = w - 6 * edge;
+            b.Box(Y * (bottom + .47f * deck), V(span,.94f * deck,w - .18f * edge),
+                0x2463E8,edge,.65f * edge);
+            b.Box(Y * (bottom + .06f * deck), V(span + .4f * edge,.12f * deck,w - edge),
+                0x1545AD,.34f * edge,.21f * edge);
+            b.Box(Y * (h - .076f * deck), V(span - 2 * edge,.15f * deck,w - 2 * edge),
+                0x5187F6,.47f * edge,.20f * edge);
+            b.Box(Y * (h - .042f * deck), V(bed,.074f * deck,bedWidth),0x1746A2,.45f * edge,.18f * edge);
+            int count = Mathf.Max(3,Mathf.RoundToInt(bed / (.64f * unit)));
+            float pitch = bed / count;
+            for (int i = 0; i < count; ++i)
+                b.Box(V((i + .5f - count * .5f) * pitch,h - .013f * deck,0),
+                    V(.24f * pitch,.026f * deck,bedWidth - edge),0x3868C5,.22f * edge,.08f * edge);
 
             foreach (int s in Sides)
             {
-                b.Box(V(s * .073f, .043f, 0), V(.014f, .015f, .081f), Rubber, .004f, .002f);
-                b.Box(V(s * .0798f, .043f, 0), V(.001f, .006f, .049f), Amber, .0004f, .00015f);
-                b.Label(Kilos(p), V(0, .062f, s * .04825f), -s * X, Y, .0135f, White);
-                foreach (int t in Sides)
-                    b.Disk(V(t * .058f, .078f, .031f * s), .0036f, .0006f, Nickel, .0002f, 12);
+                b.Box(V(s * .5f * (l - cap),bottom + .5f * deck,0),
+                    V(cap,.78f * deck,w - .5f * edge),Rubber,.67f * edge,.3f * edge);
+                b.Box(V(0,bottom + .81f * deck,s * (w * .5f - edge * .055f)),
+                    V(span - 3 * edge,.30f * edge,.11f * edge),0xA0C7FF,.04f * edge,.03f * edge);
+                b.FittedLabel(Kilos(p),V(0,bottom + .47f * deck,s * (w * .5f - .02f * edge)),
+                    -s * X,Y,Mathf.Min(.49f * deck,.80f * r),.67f * l,White);
 
+                float x = s * p.AxleOffset;
+                b.Disk(V(x,r,0),r * .14f,w - 2 * tread,Steel,.07f * edge,16,true);
                 var axle = new Builder();
                 foreach (int side in Sides)
                 {
-                    Vector3 d = side * Z;
-                    axle.Disk(d * .044f, .0235f, .016f, Rubber, .0028f, 32, true);
-                    axle.Disk(d * .0517f, .0168f, .001f, Dark, .00025f, 26, true);
-                    axle.Disk(d * .052f, .0138f, .001f, Amber, .00035f, 24, true);
-                    axle.Disk(d * .0525f, .0068f, .001f, Navy, .0004f, 16, true);
-                    axle.Disk(d * .053f, .0038f, .001f, Steel, .00035f, 12, true);
-                    axle.Line(d * .0529f + .008f * Y, d * .0529f + .0127f * Y, .002f, d, Dark);
+                    b.Disk(V(s * (span * .5f - 2.2f * edge),h - .046f * deck,side * (w * .5f - 2.2f * edge)),
+                        .71f * edge,.09f * deck,Steel,.12f * edge,12);
+                    b.Box(V(x,(r + bottom) * .5f,side * (p.Track - .91f * tread)),
+                        V(1.08f * r,bottom - .54f * r,tread * .57f),Navy,.7f * edge,.18f * edge);
+                    Vector3 d = side * Z, c = p.Track * d;
+                    axle.Disk(c,r,.87f * tread,Rubber,.12f * tread,40,true);
+                    axle.Disk(c + d * (.43f * tread),.86f * r,.038f * tread,Dark,.012f * tread,36,true);
+                    axle.Disk(c + d * (.45f * tread),.63f * r,.046f * tread,Amber,.018f * tread,32,true);
+                    axle.Disk(c + d * (.47f * tread),.305f * r,.027f * tread,Navy,.01f * tread,24,true);
+                    axle.Disk(c + d * (.485f * tread),.17f * r,.03f * tread,Steel,.01f * tread,6,true);
+                    for (int j = 0; j < 3; ++j)
+                    {
+                        float a = j * Mathf.PI * 2 / 3;
+                        axle.Dot(c + d * (.475f * tread) + .46f * r * V(Mathf.Cos(a),Mathf.Sin(a),0),
+                            d,.073f * r,0xBC701E,10);
+                    }
                 }
-                var wheel = axle.Bake(parent, s < 0 ? "Axle A" : "Axle B", V(s * p.AxleOffset, p.WheelRadius, 0));
-                wheel.localScale = V(p.WheelScale, p.WheelScale, p.Width / .105f);
+                axle.Bake(parent,s < 0 ? "Axle A" : "Axle B",V(x,r,0));
             }
-            var chassis = b.Bake(parent, "Cart shell");
-            var heightFactor = (p.Height - p.ChassisBottom) / .052f;
-            chassis.localScale = V(p.Length / .16f, heightFactor, p.Width / .105f);
-            chassis.localPosition = (p.ChassisBottom - .026f * heightFactor) * Y;
+            b.Bake(parent,"Cart shell");
         }
 
         static void Block(Builder b, Part p)
         {
-            b.Box(.045f * Y, V(.105f, .090f, .095f), 0xFE8032, .008f, .005f);
-            b.Box(.010f * Y, V(.1055f, .006f, .0955f), 0xD9581F, .008f, .0006f);
-            b.Box(.090f * Y, V(.086f, .00045f, .076f), 0xFF9C43, .006f, .0001f);
+            float l = p.Length, h = p.Height, w = p.Width;
+            float r = Mathf.Min(l,h,w) * .082f;
+            float badgeHeight = Mathf.Min(h * .32f,l * .275f,.045f);
+            float badgeWidth = Mathf.Min(.77f * l,badgeHeight * 3.8f);
+            b.Box(.5f * h * Y,V(l,h,w),0xFE8032,r,.65f * r);
+            b.Box(1.32f * r * Y,V(l + .0005f,.75f * r,w + .0005f),0xD9581F,r,.08f * r);
+            b.Box(h * Y,V(l - 2.5f * r,.00045f,w - 2.5f * r),0xFF9C43,.7f * r,.0001f);
             foreach (int s in Sides)
             {
-                b.Box(V(0, .047f, .0475f * s), V(.081f, .029f, .001f), Navy, .00045f, .0002f);
-                b.Label(Kilos(p), V(0, .047f, .0483f * s), -s * X, Y, .0135f, White);
-                b.Box(V(.0524f * s, .073f, 0), V(.001f, .005f, .054f), 0xFFD39B, .0004f, .0002f);
+                b.Box(V(0,.52f * h,.5f * w * s),V(badgeWidth,badgeHeight,.001f),Navy,.00045f,.0002f);
+                b.FittedLabel(Kilos(p),V(0,.52f * h,(w * .5f + .0008f) * s),-s * X,Y,
+                    .5f * badgeHeight,.88f * badgeWidth,White);
+                b.Box(V(l * .5f * s,.8f * h,0),V(.001f,.6f * r,.6f * w),0xFFD39B,.0004f,.0002f);
                 foreach (int t in Sides)
-                    b.Disk(V(.034f * t, .09025f, .029f * s), .0032f, .0005f, 0xD9581F, .0001f, 12);
+                    b.Disk(V((l * .5f - 2.5f * r) * t,h + .00025f,(w * .5f - 2.5f * r) * s),
+                        .4f * r,.0005f,0xD9581F,.0001f,12);
             }
         }
 
@@ -520,8 +552,19 @@ namespace Fieldlab
 
             static int Advance(char c) => c == '.' ? 3 : c == ' ' || c == '°' ? 4 : 6;
 
+            public Vector3 stretch = Vector3.one;
+
+            public void FittedLabel(string text, Vector3 at, Vector3 right, Vector3 up,
+                float height, float width, Finish coat)
+            {
+                float units = 0;
+                foreach (char c in text) units += Advance(c);
+                Label(text,at,right,up,Mathf.Min(height,7f * width / units),coat);
+            }
+
             public void Label(string text, Vector3 at, Vector3 right, Vector3 up, float height, Finish coat)
             {
+                int first = points.Count;
                 float total = -2;
                 foreach (char c in text) total += Advance(c);
                 float x = -.5f * total, unit = height / 7;
@@ -546,6 +589,15 @@ namespace Fieldlab
                     }
                     x += Advance(c);
                 }
+                // Compensate lettering on faces that are still scaled by their
+                // parent (e.g. the curved side of a cylinder).
+                float sx = Vector3.Scale(stretch,right).magnitude;
+                float sy = Vector3.Scale(stretch,up).magnitude;
+                if (Mathf.Approximately(sx,sy)) return;
+                Vector3 axis = sx > sy ? right : up;
+                float correction = Mathf.Min(sx,sy) / Mathf.Max(sx,sy) - 1;
+                for (int i = first; i < points.Count; ++i)
+                    points[i] += axis * (Vector3.Dot(points[i] - at,axis) * correction);
             }
 
             public Transform Bake(Transform parent, string name, Vector3 offset = default, bool cast = true)

@@ -32,6 +32,7 @@ namespace Fieldlab.Editor
             Catalog();
             Placement();
             Connections();
+            FrameClearance();
             Lessons();
 
             var blank = Experiment.Preset(4);
@@ -269,6 +270,50 @@ namespace Fieldlab.Editor
                 lab.AddLink(Kind.Hinge,moving.id,999) == null,
                 "Reject invalid targets, self-links, two fixed endpoints and missing IDs.");
             Check(lab.Check()==null, "A photogate should not obstruct a moving body.");
+        }
+
+        static void FrameClearance()
+        {
+            foreach (float factor in new[]{.5f,1f,2f})
+            foreach (int yaw in new[]{0,33,90})
+            {
+                var e = Experiment.Preset(4);
+                var probe = e.Add(Kind.Ball,0,0);
+                probe.length = .05f;
+                probe.scale = factor * .5f;
+                probe.free = true;
+                var gate = e.Add(Kind.Gate,0,0);
+                gate.scale = factor;
+                gate.yaw = yaw;
+                void Probe(float y,float z,bool clear)
+                {
+                    var at = gate.Rotation * new Vector3(0,y,z) * factor;
+                    probe.lift = at.y;
+                    e.Move(probe,at.x,at.z);
+                    Check((e.Check()==null)==clear,"Unexpected gate clearance at "+at+" with yaw "+yaw);
+                }
+                Probe(.04f,0,true);
+                Probe(.04f,.1245f,false);       // post
+                Probe(0,-.1245f,false);         // foot
+                Probe(.197f,0,false);           // bridge
+                Probe(.24f,0,true);             // above bridge
+                gate.width = .52f;
+                Probe(.04f,.1245f,true);        // widened span
+                gate.height = .34f;
+                Probe(.197f,0,true);            // taller opening
+            }
+
+            var table = Experiment.Preset(4);
+            var platform = table.Add(Kind.Platform,0,0);
+            var puck = table.Add(Kind.Puck,0,0);
+            puck.free = true;
+            table.Layout();
+            Check(table.Check()==null,"The platform should allow a low puck underneath.");
+            table.Move(puck,platform.Length*.5f-.024f,platform.Width*.5f-.023f);
+            Check(table.Check()!=null,"The platform supports must be solid.");
+            puck.lift=.028f;
+            table.Move(puck,0,0);
+            Check(table.Check()!=null,"The deck must be solid above the legs.");
         }
 
         static void Lessons()

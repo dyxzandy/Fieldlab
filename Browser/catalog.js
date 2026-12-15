@@ -1,3 +1,5 @@
+import {fixtureOverlap} from './colliders.js';
+import {isFixture,fixtureValues} from './fixture-parts.js';
 import {allTools,toolByKind,toolParams,isTool} from './tools.js';
 // Dimensions for each piece before scaling, in metres. Masses in kilograms.
 import {Vec3,Quaternion} from 'cannon-es';
@@ -94,13 +96,7 @@ export function sizeLimits(p,key){
   const initial=sizes[p.kind][axesOfSize.indexOf(key)];
   return [initial*.5,initial*3]
 }
-// A cart stretches its chassis and axle spacing. Tyres keep a circular
-// cross-section and the chassis meets each axle even on narrow carts.
-export function cartGeometry(p){
-  const sx=p.length/.16,sy=p.height/.078,sz=p.width/.105;
-  const wheel=Math.min(sx,sy,sz);
-  return {sx,sy,sz,wheel,radius:.022*wheel,bottom:.026*wheel}
-}
+export {cartGeometry} from './colliders.js';
 export function resetSize(p){
   if(link(p))return;
   [p.length,p.width,p.height]=sizes[p.kind];
@@ -274,6 +270,7 @@ export function arrange(parts,edited=0){
     p.quat=null;p.pitch=p.tilt;
     p.distance=p.velocity=p.vx=p.vy=p.vz=p.wx=p.wy=p.wz=p.payload=0;
     p.gateTime=p.gateSpeed=p.gateCount=p.beltTravel=0;
+    p.obstacle=0;
     p.outOfBounds=p.crowded=p.overlap=p.buried=false;
     applyDimensions(p);
     if(!moving(p))seat(p,[],edited);
@@ -293,12 +290,18 @@ export function arrange(parts,edited=0){
     }
     seat(p,surfaces,edited);
   }
-  const previous=[];
+  const previous=[],values=fixtureValues(parts);
+  function intersects(a,b){
+    // Fixed apparatus can be assembled through other fixed apparatus. A
+    // moving mass still sees every individual solid of the assembly.
+    if((isTool(a.p)||isTool(b.p))&&!moving(a.p)&&!moving(b.p))return false;
+    if(exempt(a.p,b.p)||!overlap(a,b))return false;
+    if(isFixture(a.p)||isFixture(b.p))return fixtureOverlap(a,b,values);
+    return true
+  }
   for(const p of pieces){
-    if(isTool(p)){const c=center(p);p.cx=c.x;p.cy=c.y;p.cz=c.z;p._laid=true;continue}
-    if(p.kind==='Gate')continue;
     let box=bounds(p);
-    const conflicts=()=>previous.filter(b=>!exempt(p,b.p)&&overlap(box,b));
+    const conflicts=()=>previous.filter(b=>intersects(box,b));
     let touching=conflicts();
     if(touching.length&&p.id===edited&&!p._laid&&!p.free&&!p.mount){
       const x=p.x,z=p.z,yaw=p.yaw;
@@ -311,8 +314,11 @@ export function arrange(parts,edited=0){
       }
       p.crowded=!!touching.length;
     }
-    for(const b of touching)p.overlap=b.p.overlap=true;
-    if(p.free&&p.y<restHeight(p)-.002)p.buried=true;
+    for(const b of touching){
+      p.overlap=b.p.overlap=true;
+      p.obstacle=b.p.id;b.p.obstacle=p.id
+    }
+    if(p.free&&!isTool(p)&&p.y<restHeight(p)-.002)p.buried=true;
     p.beyondRails=Math.abs(box.c.x)+box.extent[0]>.8005||Math.abs(box.c.z)+box.extent[2]>.4305;
     previous.push(box);p._laid=true;
     p.cx=box.c.x;p.cy=box.c.y;p.cz=box.c.z;

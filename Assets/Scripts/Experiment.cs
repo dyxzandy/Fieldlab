@@ -97,11 +97,92 @@ namespace Fieldlab
         // Keep the four wheels circular and within the chassis footprint, even
         // if a cart is stretched on only one axis. The art and contacts share
         // this geometry so neither the tyres nor the deck floats off the floor.
-        internal float WheelScale => Mathf.Min(Length / .16f, Mathf.Min(Height / .078f, Width / .105f));
-        internal float WheelRadius => .0235f * WheelScale;
-        internal float AxleOffset => .047f * (Length / .16f);
-        internal float ChassisBottom => .026f * WheelScale;
-        internal float ChassisBalance => ChassisBottom + (Height - ChassisBottom) * (.021f / .052f);
+        internal float WheelRadius
+        {
+            get
+            {
+                float sy = Height / .078f;
+                float desired = .022f * Mathf.Pow((Length / .16f) * sy * sy, 1f/3f);
+                return Mathf.Min(desired, Mathf.Min(.184f * Length, .331f * Height));
+            }
+        }
+        internal float TyreWidth => Mathf.Min(.167f * Width, .716f * WheelRadius);
+        internal float Track => (Width - TyreWidth) * .5f;
+        internal float AxleOffset => Length * .5f - Mathf.Clamp(1.12f * WheelRadius + .04f * Length,
+            .12f * Length, .24f * Length);
+        internal float ChassisBottom => 2.047f * WheelRadius;
+        internal float ChassisBalance => ChassisBottom + (Height - ChassisBottom) * .405f;
+
+        // The same five members define the solid frame, the visible equipment
+        // and the design-time clearance check. The light paths are empty space.
+        internal readonly struct GateFrame
+        {
+            internal const int Members = 5, Beams = 5;
+            internal readonly float depth, span, height, gauge;
+            internal float Foot => .011f * gauge;
+            internal float Clearance => span - 2f * Foot;
+            internal float Opening => height - .018f * gauge;
+            internal GateFrame(Part p, float factor = 1)
+            {
+                depth = p.Length * factor;
+                span = p.Width * factor;
+                height = p.Height * factor;
+                gauge = Mathf.Sqrt(Mathf.Min(p.Length / .055f, Mathf.Min(p.Width / .26f, p.Height / .23f))) * factor;
+            }
+            internal float Beam(int index) => height * (index == 0 ? .07f : index == 1 ? .22f :
+                index == 2 ? .42f : index == 3 ? .62f : .82f);
+            internal void Member(int i, out Vector3 position, out Vector3 size)
+            {
+                float z = ((i & 1) == 0 ? -.5f : .5f) * (span - Foot);
+                if (i < 2)
+                {
+                    size = new Vector3(depth, Foot, Foot);
+                    position = new Vector3(0, Foot * .5f, z);
+                }
+                else if (i < 4)
+                {
+                    size = new Vector3(depth * .65f, Opening - Foot, .009f * gauge);
+                    position = new Vector3(0, (Opening + Foot) * .5f, z);
+                }
+                else
+                {
+                    size = new Vector3(depth, height - Opening, span);
+                    position = new Vector3(0, (Opening + height) * .5f, 0);
+                }
+            }
+        }
+
+        internal readonly struct PlatformFrame
+        {
+            internal const int Members = 9;
+            readonly float length, width, height, scale, deck, foot;
+
+            internal PlatformFrame(Part p, float factor = 1)
+            {
+                scale = factor;
+                length = p.Length * scale; width = p.Width * scale; height = p.Height * scale;
+                deck = Mathf.Min(.026f * scale,.46f * height);
+                foot = Mathf.Min(.008f * scale,.19f * height);
+            }
+
+            internal Kind Member(int i, out Vector3 at, out Vector3 size)
+            {
+                if (i == 0)
+                {
+                    at = Vector3.up * (height - .5f * deck);
+                    size = new Vector3(length,deck,width);
+                    return Kind.Block;
+                }
+                float x = ((i-1) & 1) == 0 ? -1 : 1;
+                float z = ((i-1) & 2) == 0 ? -1 : 1;
+                float h = i <= 4 ? height - deck - foot : foot;
+                float d = (i <= 4 ? .024f : .032f) * scale;
+                at = new Vector3(x * (length * .5f - .024f * scale),
+                    h * .5f + (i <= 4 ? foot : 0),z * (width * .5f - .023f * scale));
+                size = new Vector3(d,h,d);
+                return Kind.Cylinder;
+            }
+        }
 
         internal void ResetSize()
         {
@@ -184,11 +265,13 @@ namespace Fieldlab
             internal readonly Vector3 center, u, v, w;
             readonly float hx, hy, hz;
             readonly Kind kind;
+            readonly Part assembly;
 
             internal Shape(Part p)
             {
-                kind = p.kind;
                 var q = p.Rotation;
+                kind = p.kind;
+                assembly = kind == Kind.Gate || kind == Kind.Platform ? p : null;
                 u = q * Vector3.right; v = q * Vector3.up; w = q * Vector3.forward;
                 hx = p.Length * p.scale * .5f;
                 hy = p.Height * p.scale * .5f;
@@ -196,10 +279,18 @@ namespace Fieldlab
                 center = p.Position + v * hy;
             }
 
+            Shape(Shape parent, Vector3 at, Vector3 size, Kind type = Kind.Block)
+            {
+                kind = type; assembly = null;
+                u = parent.u; v = parent.v; w = parent.w;
+                hx = size.x * .5f; hy = size.y * .5f; hz = size.z * .5f;
+                center = parent.center + u * at.x + v * (at.y - parent.hy) + w * at.z;
+            }
+
             Shape(Shape stairs, int index)
             {
                 // Match the four individual box colliders on the staircase.
-                kind = Kind.Block;
+                kind = Kind.Block; assembly = null;
                 u = stairs.u; v = stairs.v; w = stairs.w;
                 hx = stairs.hx * .25f; hy = stairs.hy * (4-index) * .25f; hz = stairs.hz;
                 center = stairs.center + u * ((2*index-3)*hx) + v * (hy-stairs.hy);
@@ -236,6 +327,28 @@ namespace Fieldlab
 
             internal bool Overlaps(Shape q)
             {
+                if (kind == Kind.Gate)
+                {
+                    var frame = new GateFrame(assembly,assembly.scale);
+                    for (int i = 0; i < GateFrame.Members; ++i)
+                    {
+                        frame.Member(i, out var at, out var size);
+                        if (new Shape(this,at,size).Overlaps(q)) return true;
+                    }
+                    return false;
+                }
+                if (q.kind == Kind.Gate) return q.Overlaps(this);
+                if (kind == Kind.Platform)
+                {
+                    var platform = new PlatformFrame(assembly,assembly.scale);
+                    for (int i = 0; i < PlatformFrame.Members; ++i)
+                    {
+                        Kind type = platform.Member(i,out var at,out var size);
+                        if (new Shape(this,at,size,type).Overlaps(q)) return true;
+                    }
+                    return false;
+                }
+                if (q.kind == Kind.Platform) return q.Overlaps(this);
                 if (kind == Kind.Steps)
                 {
                     for (int i = 0; i < 4; i++)
@@ -494,7 +607,7 @@ namespace Fieldlab
                     horizontal.lift=vertical.lift=.55f;
                     horizontal.speed=2;
                     horizontal.bounce=vertical.bounce=.1f;
-                    e.Add(Kind.Gate,.28f,.13f);
+                    e.Add(Kind.Gate,.28f,.13f).height = .50f;
                     break;
                 case 15:
                     e.Add(Kind.Cart,-.49f,0);
@@ -698,7 +811,6 @@ namespace Fieldlab
                         return "Connect " + p.Title + " to two separate pieces, including one unlocked body.";
                     continue;
                 }
-                if (p.kind == Kind.Gate) continue;
                 moving |= p.Moving && !p.locked && p.mount == 0;
                 var shape = shapes[i] = new Part.Shape(p);
                 if (shape.center.y - shape.Radius(Vector3.up) < -.0005f)
@@ -710,11 +822,11 @@ namespace Fieldlab
             for (int i=0; i<parts.Count; i++)
             {
                 var p = parts[i];
-                if (p.Link || p.kind == Kind.Gate) continue;
+                if (p.Link) continue;
                 for (int j=i+1; j<parts.Count; j++)
                 {
                     var q = parts[j];
-                    if (q.Link || q.kind == Kind.Gate || p.mount == q.id || q.mount == p.id ||
+                    if (q.Link || p.mount == q.id || q.mount == p.id ||
                         p.support == q.id || q.support == p.id) continue;
                     if (!shapes[i].Overlaps(shapes[j]) || AboveSlope(p,shapes[j]) || AboveSlope(q,shapes[i])) continue;
                     if (parts.Exists(t => t.kind == Kind.Hinge && Pair(t,p.id,q.id))) continue;

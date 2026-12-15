@@ -1,6 +1,7 @@
 // Freestanding apparatus for the bench. Each object has its own pick target.
 // Keep scales, graduations and dial readings tied to the four lab models.
 import {matter} from './matter.js';
+import {toolPoints} from './tool-points.js';
 
 const model=Object.fromEntries(matter.map(m=>[m.id,m]));
 const blue='#2359bf',cyan='#168b9c',hot='#d65a33',brass='#cd9138',black='#23394d',
@@ -67,10 +68,6 @@ function thermalProbe(g,a,fraction,value,unit){
   box(g,hot,-.003,.105+h/2,.01,.0045,h,.002);
   for(let i=0;i<=10;i++)box(g,black,.007,.116+i*.012,.01,i%5?.006:.01,.001,.001);
   readout(g,a,0,.26,.005,.079,.031,value+' '+unit)
-}
-function world(p,x=0,y=0,z=0){
-  const angle=(p.yaw||0)*pi/180,c=Math.cos(angle),s=Math.sin(angle),k=p.scale||1;
-  return [p.x+k*(x*c+z*s),(p.y??p.lift??0)+k*y,p.z+k*(z*c-x*s)]
 }
 const leads=(points,color=black,radius=.0035)=>points.slice(1).map((b,i)=>({a:points[i],b,color,radius}));
 function hose(a,b,low){
@@ -246,6 +243,7 @@ const idealgas=[
 ];
 
 export const kits={buoyancy,hydraulics,calorimetry,idealgas};
+const {point:world}=toolPoints(kits);
 const initial=kit=>kit.map(p=>p.at.slice());
 export const rigs={
   buoyancy:{
@@ -279,13 +277,14 @@ export const rigs={
       const level=(floor(p)-floor(c))/(c.scale||1);
       return {stroke:clamp(input?100*(.248-level):100*(level-.048)*v.outputArea/v.inputArea,0,20)}
     },
-    lines([input,,output,,gauge]){
+    lines([input,,output,,gauge],v){
       const lines=[];
+      const port=c=>world(c,0,.017,pistonRadius(c===input?v.inputArea:v.outputArea)+.012);
       for(const c of [input,output])if(c&&gauge){
-        const a=world(c,0,.016,.04),b=world(gauge,0,.041);
+        const a=port(c),b=world(gauge,0,.041);
         lines.push(...hose(a,b,Math.min(a[1],b[1])))
       }
-      if(input&&output&&!gauge)lines.push(...leads([world(input,0,.017),world(output,0,.017)],black,.0045));
+      if(input&&output&&!gauge)lines.push(...leads([port(input),port(output)],black,.0045));
       return lines
     }
   },
@@ -306,7 +305,7 @@ export const rigs={
       if(!syringe)return [];
       const a=world(syringe,-.2,.095),lines=[];
       if(gauge)lines.push(...hose(a,world(gauge,0,.04),floor(syringe)+.035));
-      if(sensor)lines.push(...leads([world(sensor,0,.005),world(syringe,-.158,.095,-.052)],hot,.002));
+      if(sensor)lines.push(...leads([world(sensor,0,.005),world(syringe,-.158,.095,-.059)],hot,.002));
       return lines
     }
   }
