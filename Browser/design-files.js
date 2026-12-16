@@ -8,6 +8,7 @@ import {readField} from './field-design.js';
 import {make,layout,moving,link} from './model.js';
 import {mechanics as setups, circuits} from './lessons.js';
 import {WORLD_LIMIT} from './catalog.js';
+import {MAX_PARTS} from './capacity.js';
 import {solve,MAX_COMPONENTS,MAX_WIRES} from './circuit.js';
 const mechanics='Cart Block Mass Ramp Mat Ball Marble Cylinder Puck Domino Plank Crate Wheel Cone Hoop Beam Platform Wall Bumper Post Steps Wedge Trampoline Conveyor Ice Sand Anchor Spring Rope Rod Hinge Gate'.split(' ');
 const devices='Battery Resistor Rheostat Ammeter Voltmeter Switch Lamp Capacitor Inductor Diode LED Fuse Thermistor LDR'.split(' ');
@@ -40,16 +41,19 @@ export function encodeDesign(data,electric){
     parts:data.parts.map(p=>({...copy(p,dFields),kind:devices.indexOf(p.kind)})),
     wires:data.wires.map(w=>({a:w.a,b:w.b}))};
   else{
-    // Unity reads only the numeric Kind list. Keep the browser instruments
-    // alongside it, with their original positions in the combined list.
-    const parts=[],tools=[];
+    // Keep Unity's numeric parts self-contained. Connections to browser
+    // instruments are inserted last, so their indices include all tools.
+    const parts=[],tools=[],toolLinks=[];
+    const instrumentIds=new Set(data.parts.filter(p=>toolByKind(p.kind)).map(p=>p.id));
     data.parts.forEach((p,index)=>{
       const saved=mirror(copy(p,fields)),tool=toolByKind(p.kind);
-      if(tool)tools.push({...saved,kind:p.kind,index,station:p.station,params:copy(p.params,tool.keys)});
+      if(tool)tools.push({...saved,kind:p.kind,index:index-toolLinks.length,station:p.station,params:copy(p.params,tool.keys)});
+      else if(link(p)&&(instrumentIds.has(p.a)||instrumentIds.has(p.b)))toolLinks.push({...saved,kind:p.kind,index});
       else parts.push({...saved,kind:mechanics.indexOf(p.kind)})
     });
     file.mechanics={lesson,schemaVersion:2,...data.settings,gravityZ:-data.settings.gravityZ,parts};
     if(tools.length)file.mechanics.tools=tools
+    if(toolLinks.length)file.mechanics.toolLinks=toolLinks
   }
   if(!electric&&data.labItems?.length)file.mechanics.labItems=readLabItems(data.labItems);
   if(!electric&&data.labLinks?.length)file.mechanics.labLinks=data.labLinks;
@@ -59,6 +63,8 @@ function readPart(p,kind){
   check(p,limits);valid(['yaw','locks','a','b','mount'].every(k=>integer(p[k]))&&bool(p.free)&&bool(p.locked));
   const q=Object.assign(make(kind,p.id),mirror(copy(p,fields)));
   if(!link(q))valid(q.length<=6);
+  // Instruments exported before they could move had zero mass and no pin.
+  if(toolByKind(kind)&&q.mass===0){q.mass=make(kind,p.id).mass;q.locked=true}
   if(moving(q))valid(q.mass>0);
   // Old v1 files omit width and height. Unity also accepts zero as a legacy default.
   for(const [key,max] of [['width',6],['height',10]]){
@@ -68,7 +74,7 @@ function readPart(p,kind){
   q._laid=true;return q
 }
 function restoreTools(tools,parts,ids){
-  valid(Array.isArray(tools)&&tools.length+parts.length<=80);
+  valid(Array.isArray(tools)&&tools.length+parts.length<=MAX_PARTS);
   const stations=new Map();
   let previous=-1;
   for(const p of tools){
@@ -92,6 +98,18 @@ function restoreTools(tools,parts,ids){
     parts.splice(p.index,0,q)
   }
 }
+function restoreToolLinks(rows,parts,ids){
+  valid(Array.isArray(rows)&&rows.length+parts.length<=MAX_PARTS);
+  const instruments=new Set(parts.filter(p=>toolByKind(p.kind)).map(p=>p.id));
+  let previous=-1;
+  for(const p of rows){
+    valid(p&&integer(p.id,1)&&!ids.has(p.id)&&typeof p.kind==='string'&&link(p));
+    valid(integer(p.index,previous+1,parts.length)&&!p.mount&&(instruments.has(p.a)||instruments.has(p.b)));
+    previous=p.index;
+    ids.add(p.id);
+    parts.splice(p.index,0,readPart(p,p.kind))
+  }
+}
 export function decodeDesign(text){
   valid(typeof text==='string'&&text.length<=1048576);
   // Read only our data block. Never render or execute content from an imported drawing.
@@ -103,7 +121,7 @@ export function decodeDesign(text){
   if(file.workspace==='magnetism')return {electric:'magnetism',data:readField(file.magnetism)};
   const electric=file.workspace==='circuits';
   const input=electric?file.circuit:file.mechanics;
-  valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?MAX_COMPONENTS:80)&&integer(input.lesson,0,(electric?circuits:setups).length-1));
+  valid(input&&Array.isArray(input.parts)&&input.parts.length<=(electric?MAX_COMPONENTS:MAX_PARTS)&&integer(input.lesson,0,(electric?circuits:setups).length-1));
   const ids=new Set(),lesson=input.lesson;
   for(const p of input.parts){
     valid(p&&integer(p.id,1)&&!ids.has(p.id)&&integer(p.kind,0,electric?devices.length-1:31));
@@ -140,14 +158,13 @@ export function decodeDesign(text){
   check(input,environment);valid(bool(input.rails));
   const settings=copy(input,[...Object.keys(environment),'rails']);settings.gravityZ*=-1;
   const parts=input.parts.map(p=>readPart(p,mechanics[p.kind]));
+  if('tools' in input)restoreTools(input.tools,parts,ids);
+  if('toolLinks' in input)restoreToolLinks(input.toolLinks,parts,ids);
   const find=id=>parts.find(q=>q.id===id);
   for(const p of parts){
     if(p.mount)valid(p.kind==='Mass'&&['Cart','Block'].includes(find(p.mount)?.kind));
-    if(link(p))valid(p.length>0&&p.a!==p.b&&[p.a,p.b].every(id=>find(id)&&!link(find(id))&&find(id).kind!=='Gate'))
+    if(link(p))valid(p.length>0&&p.a!==p.b&&[p.a,p.b].every(id=>find(id)&&!link(find(id))&&!find(id).mount&&find(id).kind!=='Gate'))
   }
-  // Validate mechanical endpoints before inserting tools, which are not
-  // valid rope, hinge, spring, rod or payload attachment points.
-  if('tools' in input)restoreTools(input.tools,parts,ids);
   const extra={};
   if('labItems' in input)extra.labItems=readLabItems(input.labItems);
   if('labLinks' in input){

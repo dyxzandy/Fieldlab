@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.11.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.12.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -20,9 +20,9 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.11.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.12.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
-1. In **Ohm’s law**, select the **100 Ω** resistor. The ammeter reads **0.060 A**.
+1. Switch to **Circuits**, open **Ohm’s law** and select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
 3. Select **Diagram** to trace the connections, or switch to **Mechanics** and choose an experiment by name.
 
@@ -36,6 +36,15 @@
 - **[Circuits](docs/Manual.md#graph-a-circuit-over-time)** · Choose **RC charging**. In the right sidebar, drag across **Time graph** to read the capacitor voltage at one second, then choose **Discharge**. On a phone, tap **Data**. What happens to the curves if you double the capacitance?
 - **[Magnetism](docs/Manual.md#map-magnetic-fields)** · Choose **Straight wire** and move the compass around it. Reverse the current and watch the needle. In the browser, **Use ammeter** copies a reading from your circuit.
 - **[More labs](docs/Manual.md#more-labs-in-the-browser)** · Choose **Add tool** to bring one instrument into Mechanics or **Add setup** to bring the whole experiment with its current settings.
+
+## Build on the main canvas
+
+The web app opens **Energy on a ramp**. Choose **Experiments → Blank table** to start from scratch. Mix any of the **98 tools** on one canvas or add a complete experiment from **Setups**. On a phone, tap **Equipment**.
+
+- **Ask Pip** with Ctrl+K or ⌘K. Try “pulley setup”, “how do I lift a piece?” or “why can’t I run?” The guide searches built-in help and the current design offline.
+- **Explore** with the compass. Move with WASD, rise with E, descend with Q or use the on-screen controls.
+- **Place repeatedly** to lay out a row of pieces. Save a selection in **Blueprints** to use it in another build.
+- **Release** an instrument in **Properties → Setup**. Try lifting a beaker, running the trial and tracking its speed as it falls.
 
 ## Build an optical bench in the browser
 
@@ -79,6 +88,6 @@ Use **JSON** to transfer mechanics and circuit designs between Unity and the bro
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.11)** · The browser build passed 280 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.12)** · The browser build passed 305 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

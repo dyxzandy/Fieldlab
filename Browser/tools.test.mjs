@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {make,layout,attach,tick} from './model.js';
+import {MAX_PARTS} from './capacity.js';
 import {environment} from './lessons.js';
 import {labs,defaults} from './investigations.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
@@ -85,11 +86,11 @@ test('Lifting a hydraulic input piston moves its partner by the area ratio',()=>
   close(output.y,output.lift)
 });
 
-test('An instrument blocks a cart but cannot serve as an endpoint of a mechanical constraint',()=>{
+test('A pinned instrument blocks a cart and can anchor a mechanical constraint',()=>{
   const cart=make('Cart',1,center.x,center.z),parts=[cart];cart.speed=.8;
   const [lens]=add(parts,{id:'lens'});
   assert.ok(cart.overlap&&lens.overlap);
-  assert.equal(attach(parts,'Rope',5,cart.id,lens.id),null);
+  assert.equal(attach(parts,'Rope',5,cart.id,lens.id).b,lens.id);
   cart.x-=.24;layout(parts);
   assert.ok(!cart.overlap&&!lens.overlap);
   const x=lens.x;
@@ -99,9 +100,9 @@ test('An instrument blocks a cart but cannot serve as an endpoint of a mechanica
 });
 
 test('A setup that would exceed the table limit is rejected atomically',()=>{
-  const parts=Array.from({length:78},(_,i)=>make('Block',i+1,i,0));
+  const parts=Array.from({length:MAX_PARTS-2},(_,i)=>make('Block',i+1,i,0));
   assert.throws(()=>add(parts,{id:'lens'}),/space/);
-  assert.equal(parts.length,78)
+  assert.equal(parts.length,MAX_PARTS-2)
 });
 
 test('An arrow and lens provide image readings with no ruler, and realignment retains height and settings',()=>{

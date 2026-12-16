@@ -1240,8 +1240,13 @@ export class View {
         m.userData.placed=true;changed=true;
       }
     }
-    if(groups)this.toolLines.setGroups(groups);
-    else if(changed&&this.toolLines.rigs.length)this.toolLines.setGroups(toolGroups(parts));
+    if(groups||changed&&this.toolLines.rigs.length){
+      const setups=groups||toolGroups(parts);
+      // A released apparatus moves under rigid-body physics. Its idealised
+      // ray or wave diagram applies to the static setup only.
+      this.toolLines.setGroups(this.h?.editable?.()===false?
+        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups)
+    }
     this.velocityArrow();
     if(changed){this.renderer.shadowMap.needsUpdate=true;this.draw();}
   }
@@ -1360,7 +1365,7 @@ export class View {
       if(gesture)return;
       clearHover();this.zoom(Math.exp(-e.deltaY*(e.deltaMode ? .031 : .0016)),e.clientX,e.clientY);
     },{passive:false});
-    canvas.addEventListener('pointerleave',()=>{if(!gesture)clearHover();});
+    canvas.addEventListener('pointerleave',()=>{h.hidePlacement?.();if(!gesture)clearHover()});
     window.addEventListener('blur',()=>{
       space=false;
       this.clearGesture(true);
@@ -1389,7 +1394,7 @@ export class View {
       if(!spaceUsed&&!typing(e))h.toggle?.();
     });
     canvas.addEventListener('pointerdown',e=>{
-      clearHover();
+      clearHover();h.hidePlacement?.();
       if(space)spaceUsed=true;
       const x=e.clientX,y=e.clientY;
       canvas.setPointerCapture(e.pointerId);
@@ -1403,6 +1408,10 @@ export class View {
         gesture={mode:'pinch',...pair()};return;
       }
       const circuit=this.electrical,touch=e.pointerType==='touch';
+      if(!circuit&&!space&&e.button===0&&h.placing?.()){
+        gesture={mode:'place',x,y,circuit,touch,moved:false};
+        return
+      }
       if(this.mode==='measure'&&!space&&e.button===0){
         gesture={mode:'measure',x,y,touch,circuit,moved:false};
         this.ruler.begin(x,y,touch);
@@ -1452,6 +1461,9 @@ export class View {
     canvas.addEventListener('pointermove',e=>{
       const x=e.clientX,y=e.clientY;
       if(!gesture){
+        if(!space&&h.placing?.()){
+          overlay.hide();canvas.style.cursor='crosshair';h.followPlacement(e);return
+        }
         if(e.pointerType==='touch')return;
         if(space||this.mode==='measure'||(this.mode!=='select'&&!additive(e))){clearHover();return}
         const hit=this.electrical&&!additive(e)?hitDevice(x,y,false,!!h.cut):null;
@@ -1535,7 +1547,9 @@ export class View {
             if(target>=0)h.join?.(g.terminal,target);
           }
         }else if(release&&!g.moved && g.mode!=='pinch' && g.mode!=='pan' && g.mode!=='orbit'){
-          if(g.mode==='cut')h.cut(g.wire);
+          if(g.mode==='place'){
+            if(h.placing?.()&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<(g.touch?7:4))h.place(e)
+          }else if(g.mode==='cut')h.cut(g.wire);
           else if(!g.circuit)h.select(g.id,g.add,false);
           else h.device(g.id,g.add,false);
         }

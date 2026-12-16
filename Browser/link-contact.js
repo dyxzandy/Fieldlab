@@ -112,7 +112,7 @@ export function resolveLinkContacts(links,all,h){
   for(const p of links){
     const A=all.get(p.a),B=all.get(p.b);
     if(!A||!B)continue;
-    const anchor=body=>body.pointToWorldFrame(new Vec3(0,-(body._offset||0),0));
+    const anchor=body=>body.pointToWorldFrame(body._anchor||new Vec3(0,-(body._offset||0),0));
     const a=anchor(A),b=anchor(B),hits=new Map();
     geometry(p,A,B,a,b,(start,end,radius,lo=0,hi=1)=>{
       const axis=end.vsub(start),length=axis.normalize();

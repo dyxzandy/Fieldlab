@@ -1,3 +1,4 @@
+import {MAX_PARTS} from './capacity.js';
 import {isTool,nextStation} from './tools.js';
 // Design-space operations are applied as one edit, including dependent loads
 // and internal links. Screen navigation never changes the model.
@@ -46,7 +47,7 @@ export function duplicateSelection(parts,ids) {
   const copyIds=new Set(group.map(p=>p.id));
   for(const p of parts)if(copyIds.has(p.mount))copyIds.add(p.id);
   const originals=parts.filter(p=>copyIds.has(p.id)||(link(p)&&copyIds.has(p.a)&&copyIds.has(p.b)));
-  if(parts.length+originals.length>80)return {error:'This design holds up to 80 pieces.'};
+  if(parts.length+originals.length>MAX_PARTS)return {error:'This design holds up to '+MAX_PARTS+' pieces.'};
   const next=1+Math.max(...parts.map(p=>p.id));
   const stations=new Map(),occupied=[...parts];
   for(const p of originals)if(isTool(p)&&!stations.has(p.station)){

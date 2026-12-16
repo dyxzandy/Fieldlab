@@ -1,3 +1,4 @@
+import {MAX_PARTS} from './capacity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {preset,layout,make,attach} from './model.js';
@@ -43,7 +44,7 @@ test('A translated group preserves its spacing at the file coordinate limit',()=
  near(p[1].x,10000);near(p[1].x-p[0].x,dx);near(p[0].z,5110)
 });
 test('An empty selection and a full design are unchanged by duplicate',()=>{
- const p=Array.from({length:80},(_,i)=>make('Block',i+1,2*i,50));
+ const p=Array.from({length:MAX_PARTS},(_,i)=>make('Block',i+1,2*i,50));
  const before=structuredClone(p);
  assert(duplicateSelection(p,new Set()).error);
  assert(duplicateSelection(p,new Set([1])).error);

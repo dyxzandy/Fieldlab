@@ -1,0 +1,53 @@
+.dc #explore{display:none}
+#scene #explore{gap:5px;font-size:13px}
+#scene.exploring :is(#directions,#scaleBar,#transport){display:none}
+#scene.exploring #explore[aria-pressed=true]{background:#e4ecfb;color:#184fbe}
+#scene.exploring{--flightBottom:var(--edge)}
+#flightControls{
+  display:flex;position:absolute;bottom:var(--flightBottom);left:var(--edge);z-index:3;
+  background:white;padding:6px;border-radius:8px;gap:7px;box-shadow:var(--shadow);
+  touch-action:none;user-select:none;-webkit-touch-callout:none
+}
+#flightControls>div{display:grid;gap:3px}
+#flightControls .flightPad{grid-template-columns:repeat(3,40px)}
+#flightControls [data-fly=W]{grid-column:2}
+#flightControls [data-fly=A]{grid-column:1}
+#flightControls button{
+  background:#f1f4f7;min-width:0;min-height:38px;gap:2px;padding:0 9px;
+  color:#31465f;font-size:13px;font-weight:550;border-radius:5px;touch-action:none
+}
+#flightControls button[data-fly]{padding:0 4px}
+#flightControls button:hover{background:#e4ecfb}
+#flightControls button:is(.primary,.held,[aria-pressed=true]){background:var(--blue);color:white}
+#flightControls kbd{background:none;box-shadow:none;border:none;margin:0;padding:0;font:inherit;color:inherit}
+#flightControls svg{width:15px;height:15px}
+#flightControls .flightLift svg,#flightControls .flightPad span{display:none}
+#flightControls .flightLift button{justify-content:space-between;gap:8px;min-width:64px;padding:0 7px}
+#flightControls .flightLift kbd{font-size:11px;opacity:.86}
+#flightControls>div:last-child{padding-left:7px;border-left:1px solid var(--line)}
+#scene.exploring #toast{bottom:calc(var(--flightBottom) + 104px)}
+/* Below 901px the shelf and inspector collapse and the camera rail expands. */
+@media(min-width:901px) and (max-width:1199px),(max-width:460px){
+  #explore span{display:none}
+}
+@media(min-width:901px) and (max-width:950px){
+  #scene #zoom #percent{max-width:52px;font-size:11px;overflow:hidden}
+  #scene #camera .split{display:none}
+}
+@media(pointer:coarse),(max-width:420px){
+  #flightControls{gap:4px;padding:4px}
+  #flightControls kbd{display:none}
+  #flightControls svg{width:18px;height:18px}
+  #flightControls button{min-height:40px;padding:0 6px}
+  #flightControls .flightLift button{justify-content:center;min-width:50px;padding:0 5px}
+  #flightControls>div:last-child{padding-left:4px}
+}
+@media(max-width:760px) and (min-height:581px),(max-width:550px) and (max-height:580px){
+  #scene.exploring{--flightBottom:60px}
+}
+@media(max-width:900px) and (max-height:580px){
+  #scene.exploring #zoom{right:68px}
+}
+@media(max-width:760px) and (min-height:581px){
+  main:is([data-panel=inspect],[data-panel=sensor]) #scene.exploring{--flightBottom:8px}
+}

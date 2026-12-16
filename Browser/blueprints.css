@@ -1,0 +1,49 @@
+dialog.bpDialog{width:min(550px,95vw);max-height:92dvh;overscroll-behavior:contain}
+.bpDialog #contents{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:9px}
+.bpDialog .bpLine,#bpList>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bpDialog :is(input,select){border:1px solid #ced8e4;border-radius:5px;padding:0 9px;background:white;font:inherit;color:var(--ink);height:38px;min-width:0}
+.bpDialog :is(h3,label){font-size:14px;font-weight:640}
+#bpScope,#bpSearch{font-size:13px;height:34px}
+#bpSave{display:grid;gap:9px;padding:12px;background:#f2f6fa;border-radius:6px}
+#bpSave button{gap:6px;padding-inline:16px}
+#bpTitle,#bpList input{flex:1}
+#bpSearch{width:min(63%,225px)}
+#bpCount{font-weight:500;color:var(--muted)}
+#bpList{max-height:clamp(130px,33dvh,320px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;border-block:1px solid var(--line)}
+#bpList>p{padding:20px 5px;text-align:center}
+#bpList>div{padding:5px 0;gap:2px}
+#bpList>div+div{border-top:1px solid var(--line)}
+#bpList form{width:100%;padding:3px}
+#bpList form p{color:var(--ink);overflow-wrap:anywhere}
+#bpList button{font-size:13px;padding-inline:9px}
+#bpList button:focus-visible{outline-offset:-2px}
+.bpDialog svg{height:16px;width:16px}
+#bpList [data-bp-place]{flex:1;min-width:0;padding:6px;text-align:left}
+#bpList .art{width:45px;height:38px}
+#bpList [data-bp-place] span{flex:1;min-width:0}
+#bpList :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis}
+#bpList b{font-weight:630;font-size:14px}
+#bpList small{margin-top:4px;font-weight:500;font-size:12px;color:var(--muted)}
+#bpList strong{font-weight:600;color:var(--blue)}
+#bpList [data-bp-remove]{color:var(--muted)}
+#bpList [data-bp-remove]:hover{color:#b32839;background:#fbecef}
+#bpList .bpDanger{background:#b32839}
+#bpNote{font-size:12px}
+#bpError{color:#b32839}
+#bpStatus{color:#1c6271}
+#bpStatus:empty,#bpError:empty{display:none}
+@media(max-width:510px){
+  dialog.bpDialog{padding:16px 13px}
+  .bpDialog :is(input,select),#bpSearch,#bpScope{font-size:16px}
+  #bpSave{padding:9px}
+  #bpScope{max-width:64%}
+  #bpList button{padding-inline:5px}
+  #bpList .art{width:31px;height:29px}
+  #bpList [data-bp-place]{gap:6px;padding-inline:1px}
+  #bpList .bpLine{gap:5px}
+}
+@media(max-width:360px){
+  #bpList .art{display:none}
+  #bpSave .bpLine:first-child{align-items:stretch;flex-direction:column}
+  #bpScope{max-width:none}
+}

@@ -1,4 +1,4 @@
-import {fixtureOverlap} from './colliders.js';
+import {fixtureOverlap,solidBody} from './colliders.js';
 import {isFixture,fixtureValues} from './fixture-parts.js';
 import {allTools,toolByKind,toolParams,isTool} from './tools.js';
 // Dimensions for each piece before scaling, in metres. Masses in kilograms.
@@ -19,7 +19,9 @@ const sizes={
   Sand:[.46,.235,.007], Anchor:[.07,.07,.09],
   Spring:[0,0,0], Rope:[0,0,0], Rod:[0,0,0], Hinge:[0,0,0], Gate:[.055,.26,.23]
 };
-for(const d of allTools)sizes[d.kind]=d.size;
+// The rigid-body mass is independent of readings such as fluid mass or load.
+// All instruments start pinned, so existing experiments stay in place.
+for(const d of allTools)sizes[d.kind]=[...d.size,.25];
 const lengths=new Set('Ramp Mat Platform Wall Bumper Steps Wedge Trampoline Conveyor Ice Sand'.split(' '));
 const supports=new Set('Ramp Mat Platform Trampoline Conveyor Ice Sand'.split(' '));
 const links=new Set(['Spring','Rope','Rod','Hinge']);
@@ -50,9 +52,9 @@ export function make(kind,id,x=0,z=0){
   const tool=toolByKind(kind);
   return {id,kind,x,y:0,z,yaw:0,pitch:0,tilt:0,roll:0,lift:0,scale:1,length,width,
     height:angle ? length*Math.tan(angle*DEG) : h, mass,angle,
-    mu:coefficient[kind]??.18,bounce:restitution[kind]??(mass?-1:0),
+    mu:coefficient[kind]??.18,bounce:restitution[kind]??(mass&&!tool?-1:0),
     force:0,upForce:0,sideForce:0,speed:kind==='Conveyor'?.6:0,upSpeed:0,sideSpeed:0,
-    spinX:0,spinY:0,spinZ:0,drag:0,gravityScale:1,locked:false,locks:0,free:!!tool,...(tool?{station:id,params:toolParams(tool)}:{}),
+    spinX:0,spinY:0,spinZ:0,drag:0,gravityScale:1,locked:!!tool,locks:0,free:!!tool,...(tool?{station:id,params:toolParams(tool)}:{}),
     velocity:0,distance:0,payload:0,mount:0,support:0,a:0,b:0,stiffness:18,damping:.6,
     gateTime:0,gateCount:0,gateSpeed:0,beltTravel:0,quat:null};
 }
@@ -66,7 +68,7 @@ export function normalize(parts){
 export function attach(parts,kind,id,a,b){
   if(!links.has(kind)||a===b||parts.some(p=>p.id===id))return null;
   const A=parts.find(p=>p.id===a), B=parts.find(p=>p.id===b);
-  if([A,B].some(p=>!p||link(p)||isTool(p)||p.kind==='Gate'||p.mount) ||
+  if([A,B].some(p=>!p||link(p)||p.kind==='Gate'||p.mount) ||
      ![A,B].some(p=>moving(p)&&!p.locked) ||
      parts.some(p=>p.kind===kind&&((p.a===a&&p.b===b)||(p.a===b&&p.b===a))))return null;
   return {...make(kind,id),a,b,length:Math.max(.01,center(A).distanceTo(center(B)))};
@@ -291,10 +293,11 @@ export function arrange(parts,edited=0){
     seat(p,surfaces,edited);
   }
   const previous=[],values=fixtureValues(parts);
+  const fixed=p=>p.locked||!moving(p);
   function intersects(a,b){
     // Fixed apparatus can be assembled through other fixed apparatus. A
     // moving mass still sees every individual solid of the assembly.
-    if((isTool(a.p)||isTool(b.p))&&!moving(a.p)&&!moving(b.p))return false;
+    if((isTool(a.p)||isTool(b.p))&&fixed(a.p)&&fixed(b.p))return false;
     if(exempt(a.p,b.p)||!overlap(a,b))return false;
     if(isFixture(a.p)||isFixture(b.p))return fixtureOverlap(a,b,values);
     return true
@@ -318,7 +321,15 @@ export function arrange(parts,edited=0){
       p.overlap=b.p.overlap=true;
       p.obstacle=b.p.id;b.p.obstacle=p.id
     }
-    if(p.free&&!isTool(p)&&p.y<restHeight(p)-.002)p.buried=true;
+    if(p.free&&p.y<restHeight(p)-.002){
+      // The corner of a rotated instrument's bounding box can be below the
+      // floor even when every solid (stand, stem, glass, etc.) is clear.
+      if(!isTool(p))p.buried=true;
+      else if(!p.locked){
+        const body=solidBody(box,values);
+        body.updateAABB();p.buried=body.aabb.lowerBound.y<-.002
+      }
+    }
     p.beyondRails=Math.abs(box.c.x)+box.extent[0]>.8005||Math.abs(box.c.z)+box.extent[2]>.4305;
     previous.push(box);p._laid=true;
     p.cx=box.c.x;p.cy=box.c.y;p.cz=box.c.z;

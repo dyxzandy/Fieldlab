@@ -50,8 +50,10 @@ export function solids(kind,v){
       return [[0,.055,0,.008,.11,.008,'y'],[0,.175,.001,.029,.154,.017],
         [0,.26,.005,.079,.031,.008]];
     case 'MixingCup':
-      // Its fitted lid closes the calorimeter, unlike the pouring beakers.
-      return [[0,.08,0,.172,.16,.172,'y'],[0,.162,0,.178,.021,.178,'y'],
+      // A central opening in the lid admits the thermometer stem. Both
+      // pieces can be released independently without intersecting at rest.
+      return [[0,.008,0,.172,.016,.172,'y'],...tubeWall(0,.088,0,.086,.144,.01),
+        ...tubeWall(0,.166,0,.089,.013,.08),
         [0,.085,.086,.113,.035,.008]];
     case 'LabBalance':
       return [[0,.018,0,.25,.036,.235],[0,.043,-.013,.192,.014,.192,'y'],

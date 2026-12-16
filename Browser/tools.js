@@ -1,3 +1,4 @@
+import {MAX_PARTS} from './capacity.js';
 // Instruments are ordinary selectable entries in the mechanics scene. A station
 // associates the controls on separate pieces with one investigation model.
 import {labs,defaults} from './investigations.js';
@@ -134,7 +135,7 @@ export function toolPlan(parts,{id,kind,values,station,drop,center},make){
   const targets=kit.filter(t=>(!d||d===t)&&!group?.parts[t.index]);
   if(!targets.length)throw Error('The selected setup already has these tools.');
   const firstId=Math.max(0,...parts.map(p=>p.id))+1;
-  if(parts.length+targets.length>80||firstId+targets.length>1000001)throw Error('Make space on the table before adding this setup.');
+  if(parts.length+targets.length>MAX_PARTS||firstId+targets.length>1000001)throw Error('Make space on the table before adding this setup.');
   const uid=group?.uid??nextStation(parts);
   const v=Object.assign(defaults(kit[0].lab),values,...(group?.parts||[]).map(p=>p?.params));
   const coords=placement(kit[0].id,v),origin=group?alignGroup(group,coords):center;

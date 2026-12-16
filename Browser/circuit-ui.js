@@ -30,7 +30,7 @@ const fixed=(v,n=3)=>!Number.isFinite(v)?'—':(+v.toFixed(n)).toFixed(n);
 const name=p=>dc.title(p);
 const find=(c,id)=>c.parts.find(p=>p.id===id);
 
-export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
+export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
   let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, section='Setup';
   let corner=null,syncSize=null;
   const graph=createTimeGraph({$,dialog,download,icon});
@@ -487,7 +487,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     $('#experimentTitle').textContent=$('#experiments span').textContent=dc.names[c.lesson];
     $('#tabs button:first-child').innerHTML=icon('Plus')+'Equipment';
     $('#count').hidden=!records.length;$('#count').textContent=records.length;
-    toolbox();editButtons();inspector();dock();readings()
+    toolbox();editButtons();inspector();dock();readings();afterRender?.()
   }
   const columns=['reading','id','component','setting','unit','voltage_V','current_A','power_W','charge_C','energy_J','resistance_ohm','tripped'];
   const rows=n=>c.parts.map(p=>[n,p.id,p.kind,ranges[p.kind]?p.value:p.kind==='Switch'?(p.closed?'closed':'open'):'',ranges[p.kind]?ranges[p.kind][1]:'',p.floating?'':fixed(p.voltage,7),fixed(p.current,7),p.floating?'':fixed(p.power,7),p.kind==='Capacitor'&&!p.floating?p.charge:'',['Capacitor','Inductor'].includes(p.kind)&&!p.floating?p.energy:'',p.resistance??'',p.kind==='Fuse'?!!p.tripped:'']);
@@ -535,7 +535,7 @@ export function circuitLab({$, $$, icon, pic, chooseExperiment, notify, panel, d
     if(e.code==='KeyE')library();
     if(e.code==='KeyW')wires();
   }
-  return {boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, canCorner, beginCorner, design:()=>c,
+  return {add, picked, boxSelect, cut, join, remove, flip, rotate, duplicate, ids, focus, canCorner, beginCorner, design:()=>c,
     load(data){graph.reset();remember();section='Setup';restore({c:data,id:data.parts[0]?.id??null});view?.home()},
     enter(){dc.solve(c);render()},
     leave(){corner?.finish(true);pending=-1;previous=null;$('#aim').classList.remove('fault','wiring')},

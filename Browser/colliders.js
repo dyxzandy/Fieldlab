@@ -100,20 +100,20 @@ export function collider(b,p,m,values){
 // Only check the real compound solids when the broad bounds overlap.
 // A valid starting position inside a hollow object must remain usable.
 let probe;
+export function solidBody(bounds,values){
+  if(bounds.solid)return bounds.solid;
+  const b=new Body({position:bounds.c,quaternion:bounds.q});
+  b._offset=0;
+  collider(b,bounds.p,null,values);
+  return bounds.solid=b
+}
 export function fixtureOverlap(A,B,values){
   if(!probe){
     probe=new World();
     probe.defaultContactMaterial.friction=0
   }
-  function body(bounds){
-    if(bounds.solid)return bounds.solid;
-    const b=new Body({position:bounds.c,quaternion:bounds.q});
-    b._offset=0;
-    collider(b,bounds.p,null,values);
-    return bounds.solid=b
-  }
   const contacts=[];
-  probe.narrowphase.getContacts([body(A)],[body(B)],probe,contacts,[],[],[]);
+  probe.narrowphase.getContacts([solidBody(A,values)],[solidBody(B,values)],probe,contacts,[],[],[]);
   return contacts.some(({bi,bj,ni,ri,rj})=>{
     const depth=bi.position.vadd(ri).vsub(bj.position.vadd(rj)).dot(ni);
     return depth>.00045

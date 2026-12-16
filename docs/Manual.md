@@ -6,7 +6,7 @@ Build mechanical experiments and DC circuits on a continuous virtual canvas or a
 
 ## First run
 
-**Browser** · [Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/heads/main.zip), extract it and open `Fieldlab.html` in a modern browser. It starts in **Circuits**. Select **Experiments** to change setups. On a small screen, tap the experiment name. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
+**Browser** · [Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/heads/main.zip), extract it and open `Fieldlab.html` in a modern browser. It opens **Energy on a ramp** in **Mechanics**. Select **Experiments** to change setups. On a small screen, tap the experiment name. Click the question above the canvas or choose **… → Experiment guide** for setup and measurement steps. Make a prediction before opening **Check your prediction**. For general controls, use **… → Lab guide**.
 
 The browser draws the lab with WebGL 2 where available. It switches to Canvas 2D when WebGL 2 is unavailable. The simulation, camera controls and measurements are shared. Reflections, shadows and frame rates can differ. On wider screens the scale at the lower left shows horizontal distance at the camera focus. Use **Measure** for exact distances between points.
 
@@ -32,6 +32,16 @@ For a single-file copy, open `Fieldlab.html` from the extracted ZIP. To install 
 Launch the new app once while online. Open **… → App & offline use** (or **Install Fieldlab** in a browser). Wait for **Ready offline** before disconnecting. The 44 investigations, equipment and analysis tools run locally. The Unity download requires internet access.
 
 Saved designs stay in the current browser or app on this device. Existing files and hosted versions can have separate storage. To move a setup, choose **Designs → Export JSON** in the old copy, then **Designs → Import JSON / SVG** in the new app. Back up your designs before clearing site data. The browser checks for updates when you reopen the lab online. An update leaves open trials running.
+
+## Explore and build in the browser
+
+**Find something with Pip.** Tap the small robot or press Ctrl+K or ⌘K. Search for a tool like “lens”, a complete experiment like “lens setup”, a saved blueprint or a piece already on the canvas. Choose a result to add equipment or move the camera to an existing piece. Electrical components open in **Circuits**. For help, try “why can’t I run?” If pieces overlap, choose **Show me** to find them. Pip uses built-in search and checks the current design locally. It works offline and can miss questions outside its help topics.
+
+**Explore.** In Mechanics, select the compass. Use WASD to travel, Q to descend and E to rise. Hold Shift to move four times faster. On touchscreens, hold the on-screen arrows, **Up** or **Down**. Choose **Done** or press Esc to leave. Use **Fit all** to return to your build.
+
+**Build a row.** Choose **Experiments → Blank table**. Turn on **Place repeatedly** in Equipment and pick a cart. Click or tap each location. Press R to turn the next copy. Finish with **Done** or Esc. For a spring, rope, rod or hinge, choose the two endpoints on the canvas.
+
+**Reuse a build.** Shift-click pieces or use **Select multiple**, then open **Blueprints**. Save your selection or the full build. Choose a saved build and tap where the copy should go. It keeps mounted masses and internal mechanical connections. Blueprints stay in this browser. Use **Designs** for a complete backup, including reading links and older diagram panels.
 
 ## Navigate the mechanics and circuits canvas
 
@@ -140,7 +150,7 @@ The browser can save named setups and exchange JSON for Magnetism and More labs.
 
 ### Combine equipment on the Mechanics canvas
 
-In **Mechanics**, open the equipment shelf. On a phone, tap **Equipment**. Choose **Tools** for individual pieces or **Setups** for a complete experiment. Use the **More labs** category or press **/** and search by name. Click a result to add it near the current view, or drag it onto the canvas where you want it.
+In **Mechanics**, open the equipment shelf. On a phone, tap **Equipment**. Choose **Tools** for individual pieces or **Setups** for a complete experiment. Browse all **98 tools** and **18 setups** by topic, or press **/** and search by name. Click a result to add it near the current view, or drag it onto the canvas where you want it.
 
 If you already have an experiment open in **More labs**, use **Add tool** to choose one instrument or **Add setup** to place the whole experiment with its current settings. Each piece is a separate 3D object on the Mechanics canvas.
 
@@ -162,7 +172,9 @@ If you already have an experiment open in **More labs**, use **Add tool** to cho
 
 Open the setup number at the bottom of **Properties → Setup** to separate one tool or join a compatible incomplete setup. Choose **Align setup** to restore the arrangement using your current settings. For diagrams saved in preview 8, select a diagram and choose **Separate into tools**. Use **Undo** to return to the diagram.
 
-The table holds **80 pieces** in total, including each instrument, mechanical body, connector and sensor. During a mechanics trial the 71 instruments stay fixed. Moving bodies can strike their solid parts. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
+The browser canvas holds **256 pieces** in total, including instruments, mechanical bodies, connectors and sensors. All 71 instruments start pinned. Select one and choose **Properties → Setup → Release** to let it move under gravity, collide or swing on a connector. Use **Pin** to fix it in place again. Its starting body mass of 0.25 kg is an editable estimate, independent of measurements in the experiment. The readings use each experiment’s ideal model. Dropping a beaker moves the container without simulating spilling water.
+
+Moving bodies can strike the solid parts of instruments. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
 
 Each experiment uses its own measurement model. A ball dropped into a beaker can hit the glass. The liquid display and buoyancy calculation respond to the buoyancy experiment’s **Test block**. Fieldlab does not simulate fluid motion around arbitrary bodies. Light rays, field traces and electrical leads carry no collision geometry. Use a reading to transfer a value between experiments.
 
@@ -172,7 +184,7 @@ Each experiment uses its own measurement model. A ball dropped into a beaker can
 2. Choose **String tension** as the source and the cart’s **Force X** as the destination. **Copy once** sets the force for this trial. **Link** keeps it up to date as you change a hanging mass. This transfers a number in newtons. The cart and pulley have no mechanical connection.
 3. Change a mass and check the cart’s force before pressing **Run**. Fieldlab converts units and rounds to the receiving control’s step. An out-of-range or unavailable reading breaks the link and leaves the last accepted value. To disconnect a link, edit the receiving setting or press the link’s ×. Undo restores the previous state.
 
-**Save and reopen** the table in **Designs**. Browser JSON preserves complete and partial setups, positions, sizes, settings and reading links. Earlier files with grouped diagrams still open as diagrams. Unity reads the underlying mechanics pieces and their starting values, skipping browser instruments, diagrams and reading links. Keep the original browser export for further editing.
+**Save and reopen** the table in **Designs**. Browser JSON preserves complete and partial setups, positions, sizes, settings and reading links. Earlier files with grouped diagrams still open as diagrams. Unity supports up to 80 mechanics pieces and skips browser instruments, their connections, diagrams and reading links. Keep the original browser export for further editing.
 
 ## Diagrams and files
 
@@ -203,7 +215,7 @@ An imported file opens its workspace. Undo recovers the previous setup. Import a
 
 ![The cart, ramp, and photogate in the energy experiment](images/ramp.png)
 
-Open **Experiments** or select the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. Each setup can hold up to **80 pieces**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
+Open **Experiments** or select the experiment name for 12 setups from **Free fall** through **Simple pendulum**. Choose **Blank table** in the picker to start your own design. The browser holds up to **256 pieces** and Unity holds up to **80**, including connectors and sensors. Unity stores one design per workspace on the device. Undo and redo work while editing.
 
 Scroll inside the left equipment shelf to move from bodies to structures, surfaces, connections and sensors. Scrolling there leaves your camera in place. On a phone in the browser, tap **Equipment**. The browser shelf includes the 27 mechanics pieces below and [71 instruments from More labs](#combine-equipment-on-the-mechanics-canvas). Use **Tools** to add one item or **Setups** for a complete experiment. Use the layers button to select a hidden object or connector by name.
 
@@ -252,7 +264,7 @@ Set a nonzero force on an unpinned body. The amber arrow shows the applied force
 
 ### Connect two pieces
 
-Place both pieces first. Choose a connector, then select two different endpoints. At least one must be an unpinned moving body. A mounted mass, photogate, More labs instrument or connector cannot be an endpoint. Use an anchor for a fixed end. In the browser, moving bodies can hit the span of a spring, rod or rope and the solid parts of a hinge. The contact impulse acts on the connected pieces. A spring uses the outer width of the coil and a slack rope follows its visible curve. These simplified connectors have no independent mass, do not wrap around obstacles and do not collide with each other. In Unity, connectors act through their endpoint constraints.
+Place both pieces first. Choose a connector, then select two different endpoints. At least one must be an unpinned moving body. A mounted mass, photogate or connector cannot be an endpoint. In the browser you can connect instruments from **More labs**. Release one first if both ends are pinned. Use an anchor for a fixed end. In the browser, moving bodies can hit the span of a spring, rod or rope and the solid parts of a hinge. The contact impulse acts on the connected pieces. A spring uses the outer width of the coil and a slack rope follows its visible curve. These simplified connectors have no independent mass, do not wrap around obstacles and do not collide with each other. In Unity, connectors act through their endpoint constraints.
 
 | Tool | How it works |
 | --- | --- |

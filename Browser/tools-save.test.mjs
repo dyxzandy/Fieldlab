@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {make,layout} from './model.js';
+import {MAX_PARTS} from './capacity.js';
 import {environment} from './lessons.js';
 import {labs} from './investigations.js';
 import {allTools,readingTools,toolPlan,toolsFor} from './tools.js';
@@ -77,7 +78,7 @@ test('Legacy canvas panels and new tools with the same station number remain dis
   assert.equal(readingTools(restored.parts)[0].values.left,old.values.right)
 });
 
-test('Tools reject inconsistent station metadata, bad parameters, duplicate IDs and physical links',()=>{
+test('Tools reject inconsistent station metadata, bad parameters, duplicate IDs and dangling physical links',()=>{
   const t=allTools.find(tool=>tool.keys.length),key=t.keys[0];
   const file=write(table([make('Cart',1),piece(t,2,1),piece(t,3,2),make('Anchor',4)]));
   for(const patch of [{id:1},{id:3},{kind:'Cart'},{kind:'unknown'},{kind:'constructor'},
@@ -95,8 +96,11 @@ test('Tools reject inconsistent station metadata, bad parameters, duplicate IDs 
   const other=allTools.find(tool=>tool.lab.id!==t.lab.id);
   assert.throws(()=>read(write(table([piece(t,1,5),piece(other,2,5)]))));
   const spring={...make('Spring',5),a:1,b:2,length:.2};
-  assert.throws(()=>read(write(table([make('Cart',1),piece(t,2,1),spring]))));
-  const many=Array.from({length:80},(_,i)=>piece(t,i+1,i+1));
-  assert.throws(()=>read(write(table([...many,make('Cart',81)]))));
-  assert.equal(read(write(table(many))).parts.length,80)
+  const linked=write(table([make('Cart',1),piece(t,2,1),spring]));
+  assert.equal(read(linked).parts.at(-1).b,2);
+  linked.mechanics.toolLinks[0].a=999;
+  assert.throws(()=>read(linked));
+  const many=Array.from({length:MAX_PARTS},(_,i)=>piece(t,i+1,i+1));
+  assert.throws(()=>read(write(table([...many,make('Cart',MAX_PARTS+1)]))));
+  assert.equal(read(write(table(many))).parts.length,MAX_PARTS)
 });

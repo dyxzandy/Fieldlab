@@ -60,8 +60,41 @@ function ellipsoid(a,b,c){
   }
   return new ConvexPolyhedron({vertices,faces})
 }
+// The visual centre of a stand can be well outside its supporting foot.
+// Treat the authored solids as uniform-density pieces, then distribute the
+// chosen body mass by volume. Cannon uses diagonal inertia in local axes.
+function balance(body,solids){
+  const centroid=new Vec3(),variance=new Vec3();
+  let volume=0;
+  for(const part of solids){
+    const {axes:[a,b,c],type,offset}=part;
+    const fraction=type==='box'?1:type==='sphere'?Math.PI/6:Math.PI/4;
+    part.volume=Math.abs(a.dot(b.cross(c)))*fraction;
+    centroid.addScaledVector(part.volume,offset,centroid);
+    volume+=part.volume
+  }
+  centroid.scale(1/volume,centroid);
+  body._anchor=centroid.negate();
+  body.position.vadd(body.quaternion.vmult(centroid),body.position);
+  body.previousPosition.copy(body.position);
+  body.interpolatedPosition.copy(body.position);
+  for(const part of solids){
+    const {axes,type,offset}=part,mass=body.mass*part.volume/volume;
+    offset.vsub(centroid,offset);
+    // Parallel-axis shift plus the variance along each primitive's axes.
+    variance.addScaledVector(mass,offset.vmul(offset),variance);
+    axes.forEach((axis,i)=>{
+      const divisor=type==='box'||type==='xyz'[i]?12:type==='sphere'?20:16;
+      variance.addScaledVector(mass/divisor,axis.vmul(axis),variance)
+    })
+  }
+  const {x,y,z}=variance;
+  return new Vec3(y+z,x+z,x+y)
+}
 export function addFixture(body,p,values){
-  for(const {type,q,offset,axes} of fixtureParts(p,values)){
+  const parts=fixtureParts(p,values);
+  const inertia=body.mass?balance(body,parts):null;
+  for(const {type,q,offset,axes} of parts){
     const [l,h,w]=axes.map(a=>a.length());
     if(type==='box'){
       if(orthogonal(axes))body.addShape(new Box(new Vec3(l/2,h/2,w/2)),offset,q);
@@ -75,5 +108,10 @@ export function addFixture(body,p,values){
       const cylinder=new Cylinder(a/2,a/2,span,16);
       body.addShape(Math.abs(a-b)<1e-9?cylinder:scaledHull(cylinder,[normal[0],normal[1],normal[2].scale(b/a)]),offset,rotation)
     }
+  }
+  if(inertia){
+    body.inertia.copy(inertia);
+    body.invInertia.set(1/inertia.x,1/inertia.y,1/inertia.z);
+    body.updateInertiaWorld(true)
   }
 }

@@ -54,7 +54,7 @@ function controller(t){
   const prior=globalThis.document,nodes=new Map();
   const $=selector=>{
     if(!nodes.has(selector))nodes.set(selector,{
-      dataset:{},style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},
+      dataset:{},children:[],style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},
       querySelector:$,querySelectorAll:()=>[],min:50,max:250
     });
     return nodes.get(selector)

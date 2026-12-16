@@ -1,11 +1,61 @@
-#shelfTabs{display:flex;border-bottom:1px solid var(--line);margin-top:5px;gap:6px}
-#shelfTabs button{flex:1;border-radius:0;font-weight:560;min-width:0;font-size:12.5px;height:33px;border-bottom:2px solid transparent;color:#617286}
-#shelfTabs button[aria-pressed=true]{border-color:#2761cf;color:#1d53b8}
-#toolTopic,.rigJoin select{display:block;background:white;border:1px solid #d7dfe9;border-radius:5px;font:inherit;font-size:12px;height:30px;padding:0 5px;width:100%;margin:8px 0 0;color:#304760}
-#tools #shelfItems [data-piece],#tools #shelfItems [data-kit]{cursor:grab;height:auto;min-height:78px;padding:4px 2px 7px;overflow-wrap:anywhere}
+#shelfTabs{display:flex;border-bottom:1px solid var(--line);margin-top:5px;gap:4px}
+#tools #shelfTabs button{flex:1;flex-direction:row;gap:4px;padding:0;border-radius:0;font-weight:575;min-width:0;font-size:12.5px;height:34px;border-bottom:2px solid transparent;color:#526478}
+#tools #shelfTabs button[aria-pressed=true]{border-color:var(--blue);color:#194aac}
+#tools #shelfTabs span{font-size:11.5px;font-weight:470}
+#tools :is(#shelfTabs,.buildActions) button:after{display:none}
+.shelfScope{display:flex;gap:5px;margin-top:9px}
+.topicMenu{min-width:0;flex:1;display:flex;align-items:center;position:relative}
+.topicMenu svg{width:14px;height:14px;position:absolute;right:6px;color:var(--muted);pointer-events:none}
+.topicMenu select,.rigJoin select{display:block;background:white;border:1px solid #d7dfe9;border-radius:5px;font:inherit;font-size:12px;height:32px;padding:0 7px;width:100%;color:#304760}
+.topicMenu select{appearance:none;padding-right:22px;text-overflow:ellipsis;cursor:pointer}
+.rigJoin select{margin-top:8px}
+#tools .shelfScope #browse{position:static;min-width:32px;width:32px;height:32px;min-height:32px;padding:0;margin:0;border-radius:5px;border:1px solid var(--line)}
+#tools #shelfItems [draggable=true]{cursor:grab}
+#tools #shelfItems [data-piece],#tools #shelfItems [data-kit]{height:auto;min-height:78px;padding:4px 2px 7px;overflow-wrap:anywhere}
 #tools #shelfItems [data-kit]{grid-column:1/-1;flex-direction:row;text-align:left;justify-content:flex-start;gap:8px;padding:6px;min-height:55px;font-size:12px;line-height:1.25}
 #tools #shelfItems [data-kit] img{width:37%;height:auto;border-radius:3px;flex:none}
 #tools #shelfItems [draggable=true]:active{cursor:grabbing}
+#tools #shelfItems .shelfTitle span{display:none}
+.buildActions{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#tools .buildActions{position:sticky;bottom:0;z-index:2;margin-top:auto;flex-direction:column;align-items:stretch;padding:5px 0 8px;background:white;border-top:1px solid var(--line)}
+.buildActions button,#tools .buildActions button{font-weight:545;color:#415569;padding:0 5px;min-height:34px;flex-direction:row;gap:6px;font-size:13px}
+#tools .buildActions button{font-size:12.5px}
+.buildActions [aria-pressed],#tools .buildActions [aria-pressed]{justify-content:space-between}
+.buildActions [aria-pressed=true],#tools .buildActions [aria-pressed=true]{color:#1b51bc}
+.buildActions span{position:relative;display:inline-block;flex:none;width:26px;height:16px;background:#9dabb9;border-radius:10px}
+.buildActions span:before{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;background:white;border-radius:50%}
+.buildActions [aria-pressed=true] span{background:var(--blue)}
+.buildActions [aria-pressed=true] span:before{left:12px}
+.buildActions svg{width:16px;height:16px}
+#tools #blueprints,#libraryBlueprints{color:#194bac;background:#eff4fb;gap:7px;padding:0 8px}
+#tools #blueprints:hover,#libraryBlueprints:hover{background:#e1ebfc}
+.libraryControls{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.libraryControls .filters{display:flex;padding:0;gap:3px}
+.libraryControls .topicMenu{max-width:200px}
+.equipmentDialog #contents{grid-template-columns:minmax(0,1fr);gap:10px}
+.equipmentDialog .library{max-height:max(134px,calc(93dvh - 262px));align-content:start;overscroll-behavior:contain}
+.equipmentDialog .library button{min-width:0;white-space:normal;overflow-wrap:anywhere;gap:6px;color:#25384b;background:white;position:relative}
+.equipmentDialog .library button:hover{background:#f0f5fb}
+.equipmentDialog .library button .art{max-width:95%}
+.equipmentDialog .library .shelfTitle{grid-column:1/-1;font-size:14px;color:#45596a;margin:10px 0 1px;font-weight:590}
+.equipmentDialog .buildActions{border-top:1px solid var(--line);padding-top:9px}
+@media(max-width:1099px){
+  #tools .buildActions button{padding:0 2px;font-size:12px;gap:3px}
+}
+@media(max-width:570px){
+  .equipmentDialog #contents{gap:7px}
+  .equipmentDialog .libraryControls .filters button{font-size:12px;padding:0 6px}
+  .equipmentDialog .buildActions button{font-size:12px;min-height:37px}
+  .libraryControls .topicMenu select{height:35px}
+}
+@media(max-width:350px){
+  .equipmentDialog .buildActions button{font-size:11.5px;padding:0 1px}
+  .equipmentDialog #libraryBlueprints{padding:0 5px;gap:4px}
+}
+@media(max-height:480px){
+  #tools .buildActions,#tools .toolhead{position:static}
+  .equipmentDialog .library{max-height:none}
+}
 .toolDetails{padding:13px 0 4px}
 .rigTitle,.rigActions,.rigList{display:flex;gap:6px;align-items:center}
 .rigTitle{justify-content:space-between;font-size:13px;letter-spacing:-.01em}
@@ -28,5 +78,4 @@
   #tools #shelfItems [data-kit]{grid-column:auto;flex-direction:column;text-align:center}
 }
 #rigAlign{width:100%;margin-top:6px;font-size:12px}
-#tools[data-shelf^=mechanics]{scroll-padding-top:176px}
-#tools[data-shelf=kits]{scroll-padding-top:140px}
+#tools:is([data-shelf^=mechanics],[data-shelf^=kits]){scroll-padding:184px 0 94px}

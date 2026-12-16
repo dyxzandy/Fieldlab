@@ -13,8 +13,8 @@
   <div class="brand"><i data-icon="brand"></i>Fieldlab</div>
   <div class="split"></div>
   <div id="labs" role="group" aria-label="Workspace">
-    <button id="mechanics" aria-pressed="false"><i data-icon="Orbit"></i>Mechanics</button>
-    <button id="circuits" aria-pressed="true"><i data-icon="Zap"></i>Circuits</button>
+    <button id="mechanics" aria-pressed="true"><i data-icon="Orbit"></i>Mechanics</button>
+    <button id="circuits" aria-pressed="false"><i data-icon="Zap"></i>Circuits</button>
     <button id="magnetism" aria-pressed="false"><i data-icon="Magnet"></i>Magnetism</button>
     <button id="moreLabs" aria-pressed="false"><i data-icon="LayoutGrid"></i>More labs</button>
   </div>
@@ -29,6 +29,7 @@
     <div id="extra" class="float" hidden>
 
     <button id="appInstall" hidden>Install Fieldlab</button>
+    <button id="askPip"><i data-icon="Search"></i>Ask Pip<kbd>⌘/Ctrl K</kbd></button>
     <button id="activities"><i data-icon="BookOpen"></i>Experiment guide</button>
     <button id="help" class="ghost" title="How to use Fieldlab"><i data-icon="CircleHelp"></i>Lab guide</button>
     <button id="shortcuts"><i data-icon="Keyboard"></i>Canvas shortcuts<kbd>?</kbd></button>
@@ -48,6 +49,7 @@
       <button id="multi" title="Select multiple (Shift + click)" aria-label="Select multiple" aria-pressed="false"><i data-icon="SquareDashedMousePointer"></i></button>
       <div class="split"></div>
       <button id="measure" data-mode="measure" aria-pressed="false" aria-label="Measure distance" title="Measure distance (M)"><i data-icon="Ruler"></i></button>
+      <button id="explore" aria-label="Explore" title="Explore · WASD to move, E up, Q down, Shift for speed" aria-pressed="false"><i data-icon="Compass"></i><span>Explore</span></button>
       <button id="snapping" aria-expanded="false" aria-controls="canvasOptions" aria-label="Grid and snapping" title="Grid and snapping"><i data-icon="Grid3X3"></i><i data-icon="ChevronDown"></i></button>
     </div>
     <div id="canvasOptions" class="float" hidden>

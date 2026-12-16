@@ -1,5 +1,5 @@
 import {resolveLinkContacts} from './link-contact.js';
-import {fixtureValues} from './fixture-parts.js';
+import {fixtureValues,isFixture} from './fixture-parts.js';
 import {collider} from './colliders.js';
 import {gateReading} from './gate.js';
 // Six-degree-of-freedom model. Serialized equipment stays independent of
@@ -29,7 +29,7 @@ function createBody(world,p,payload,settings,values){
     allowSleep:!(p.force||p.upForce||p.sideForce),sleepSpeedLimit:.004,sleepTimeLimit:.4,
     linearDamping:1-Math.exp(-p.drag),angularDamping:1-Math.exp(-p.drag-.012)});
   b._offset=offset;b._p=p;b._payload=payload;
-  b._mu=moving(p)?(p.kind==='Cart'?.12:p.kind==='Puck'?.25:1):p.mu;
+  b._mu=isFixture(p)||!moving(p)?p.mu:(p.kind==='Cart'?.12:p.kind==='Puck'?.25:1);
   b._bounce=p.bounce>=0?p.bounce:settings.bounce;
   if(p.kind==='Conveyor')b._belt=q.vmult(vector(p.speed));
   collider(b,p,payload,values);
@@ -51,7 +51,7 @@ function createBody(world,p,payload,settings,values){
 function connect(world,p,A,B,springs){
   if(!A||!B||(!A.mass&&!B.mass))return;
   A.allowSleep=B.allowSleep=false;
-  const pa=vector(0,-A._offset),pb=vector(0,-B._offset);
+  const pa=A._anchor||vector(0,-A._offset),pb=B._anchor||vector(0,-B._offset);
   const ca=A.pointToWorldFrame(pa),cb=B.pointToWorldFrame(pb);
   const rest=p.length>0?p.length:Math.max(.01,ca.distanceTo(cb));
   if(p.kind==='Spring'){
@@ -116,7 +116,9 @@ export function start(parts,settings){
 }
 function read(p,b,offset){
   const q=b.quaternion;
-  const pos=b.position.vadd(q.vmult(vector(0,offset,0)));
+  const local=vector(0,offset,0);
+  if(b._anchor)local.vadd(b._anchor,local);
+  const pos=b.position.vadd(q.vmult(local));
   p.x=pos.x;p.y=pos.y;p.z=pos.z;
   p.cx=b.position.x;p.cy=b.position.y;p.cz=b.position.z;
   p.quat=q.toArray();
@@ -132,7 +134,8 @@ export function advance(sim,dt){
   // changing the 240 Hz sample clock.
   for(const b of mobile){
     const p=b._p,acceleration=Math.hypot(p.force,p.sideForce,p.upForce)*b.invMass;
-    subdivisions=Math.max(subdivisions,Math.ceil((b.velocity.length()+dt*acceleration)*dt/b._maxTravel));
+    const spin=b._anchor?b.angularVelocity.length()*b.boundingRadius:0;
+    subdivisions=Math.max(subdivisions,Math.ceil((b.velocity.length()+spin+dt*acceleration)*dt/b._maxTravel));
   }
   for(const s of springs){
     const invMass=s.bodyA.invMass+s.bodyB.invMass;

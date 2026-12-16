@@ -17,6 +17,21 @@ export function matchesTool(kind,name,query){
   const terms=query.trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
   return terms.every(term=>words.some(w=>['a','v'].includes(term)&&terms.length>1?w===term:w.includes(term)))
 }
+// Search the same keywords on the phone picker and desktop shelf. Keep
+// headers only when one of their tools is visible, including partial kits.
+export function filterShelf(root,query,accept=()=>true){
+  let count=0,heading;
+  for(const b of root.children){
+    if(b.tagName==='H3'){heading=b;heading.hidden=true;continue}
+    if(b.tagName!=='BUTTON')continue;
+    const {tool,dc,piece,kind}=b.dataset;
+    b.hidden=!accept(b)||!matchesTool(tool||dc||piece||kind||'',b.textContent+' '+(kind||''),query);
+    if(b.hidden)continue;
+    if(heading)heading.hidden=false;
+    count++
+  }
+  return count
+}
 const positions=new Map(), searches=new Map();
 export function setupShelf(key,title,count,tools,footer,showList,showAll){
   const root=document.querySelector('#tools');
@@ -36,23 +51,18 @@ export function setupShelf(key,title,count,tools,footer,showList,showAll){
       '<div id="shelfItems">'+tools+'</div><p id="noTools" role="status" hidden>No matches</p>'+footer;
     const input=root.querySelector('#findEquipment');
     input.value=searches.get(key)||'';
-    const items=[...root.querySelectorAll('#shelfItems button')],heads=[...root.querySelectorAll('h3')];
+    const items=root.querySelector('#shelfItems');
     function filter(reset){
       const query=input.value.trim();searches.set(key,query);
-      for(const b of items)b.hidden=!matchesTool(b.dataset.tool||b.dataset.dc||b.dataset.kind||'',b.textContent,query);
-      for(const h of heads){
-        let b=h.nextElementSibling;
-        while(b&&b.tagName==='BUTTON'&&b.hidden)b=b.nextElementSibling;
-        h.hidden=!b||b.tagName!=='BUTTON'
-      }
-      root.querySelector('#noTools').hidden=items.some(b=>!b.hidden);
+      root.querySelector('#noTools').hidden=!!filterShelf(items,query);
       if(reset)root.scrollTop=0
     }
     input.oninput=()=>filter(true);
     input.onkeydown=e=>{
+      if(e.isComposing)return;
       if(e.key==='Escape'){e.preventDefault();input.value='';filter(true);input.blur()}
       if(e.key==='Enter'){
-        e.preventDefault();const item=items.find(b=>!b.hidden);
+        e.preventDefault();const item=items.querySelector('button:not([hidden])');
         if(item){input.blur();item.click()}
       }
     };
