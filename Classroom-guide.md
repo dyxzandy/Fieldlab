@@ -225,6 +225,10 @@ Change one setting at a time. Choose **Graph** to plot a reading against an inpu
 | 43 · AC transformer | Change the secondary turns while keeping the primary supply fixed. | Compare the voltage ratio with the turns ratio. |
 | 44 · Photoelectric effect | Keep the work function fixed. Vary the light wavelength. | Where does emission stop? How does stopping potential change above threshold frequency? |
 
+## Will it float?
+
+In the web app, ask Pip for **splash** and choose **Prepare a water drop**. This adds a water beaker and an editable 8 cm ball. Predict what happens at 0.14 kg and at 0.45 kg. Run each trial from the same height. In **Live data → Customize**, compare **Buoyant force** with **Weight**. Record the displaced volume once the ball settles. If it rests on the bottom, which additional force supports it?
+
 ## Build a buoyancy experiment piece by piece
 
 1. In **Mechanics → Tools**, search for **Water beaker** and drag it onto a clear area. With the beaker selected, add **Test block**. Select either piece and choose **Finish setup** to add the spring balance and stand.

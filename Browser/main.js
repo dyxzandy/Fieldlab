@@ -1,3 +1,6 @@
+import {sensorReading} from './spatial-sensors.js';
+import {alignPlacement,clearPlacement} from './placement-assist.js';
+import {isVessel,aimAtWater,dropBall,initialFill} from './water-drop.js';
 import {MAX_PARTS} from './capacity.js';
 import {footprint,turnPlaced,runBlocker} from './sandbox.js';
 import {createBlueprints} from './blueprints.js';
@@ -21,7 +24,7 @@ import {openActivity} from './activities.js';
 import {mechanics,mechanicsOrder,circuits,circuitsOrder,environment} from './lessons.js';
 import {setupShelf} from './shelf.js';
 import {moveSelection,turnSelection,duplicateSelection} from './transforms.js';
-import {WORLD_LIMIT,resetSize,sizeAxes} from './catalog.js';
+import {WORLD_LIMIT,resetSize,sizeAxes,arrange} from './catalog.js';
 import {sizePanel,bindSize} from './size-editor.js';
 import {encodeDesign,decodeDesign,editableDiagram} from './design-files.js';
 import {schematic,freeBody} from './diagrams.js';
@@ -103,9 +106,57 @@ function select(id,add=false,drag=false){
   render()
 }
 let gridStep=.01;
-const snap=v=>grid?Math.round(v/gridStep)*gridStep:v;
+const snap=v=>grid&&!bypass?Math.round(v/gridStep)*gridStep:v;
 let refreshDimensions,preDrag,dc,electrical=false,guides=true,additive=false;
 const selection=new Set();
+// Automatic alignment is independent of the reference lines. A held X
+// temporarily bypasses both the grid and the placement assist during a drag.
+let autoPlace=true,bypass=false,lifting=false;
+try{autoPlace=localStorage.getItem('fieldlab.autoPlace')!=='off'}catch{}
+const autoButton=$('#autoPlace');
+autoButton.setAttribute('aria-pressed',autoPlace);
+autoButton.onclick=()=>{
+  autoPlace=!autoPlace;autoButton.setAttribute('aria-pressed',autoPlace);
+  try{localStorage.setItem('fieldlab.autoPlace',autoPlace?'on':'off')}catch{}
+  placement?.refresh();
+  notify(autoPlace?'Edges and centers snap together. Overlaps clear on drop. Hold X to bypass.':'Auto-adjust off. Drag freely or enter an exact position in Pose.')
+};
+function bypassPlacement(value){
+  if(bypass===value)return;
+  bypass=value;placement?.refresh()
+}
+document.addEventListener('keydown',e=>{
+  if(e.code==='KeyX'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.('input,select,textarea,[contenteditable]'))bypassPlacement(true)
+});
+document.addEventListener('keyup',e=>{if(e.code==='KeyX')bypassPlacement(false)});
+window.addEventListener('blur',()=>bypassPlacement(false));
+function assistTolerance(){
+  if(!autoPlace||bypass||!view)return 0;
+  const span=2*view.distance*Math.tan(view.camera.fov*Math.PI/360);
+  return Math.min(.04,Math.max(.0002,7*span/Math.max(1,view.canvas.clientHeight)))
+}
+function settle(ids,options={}){
+  if(!assistTolerance())return;
+  const correction=clearPlacement(parts,ids,options);
+  if(correction.moved){
+    if(correction.waterDrop)notify('Placed above the opening. Press Run to drop it.');
+    else if(correction.probe)notify('Probe in place. Select it to check the temperature.');
+    else if(correction.balance)notify('On the pan. Select the balance to check its reading.');
+    else if(Math.hypot(correction.dx,correction.dy,correction.dz)>.035)notify('Moved to a clear spot. Hold X while dragging to place freely.')
+  }
+  return correction
+}
+function alignAdded(list,p,tolerance){
+  const aligned=alignPlacement(list,p.id,{x:p.x,z:p.z,tolerance,drop:true});
+  p.x=aligned.x;p.z=aligned.z
+}
+function settleAdded(added,point){
+  const ids=added.filter(p=>!link(p)).map(p=>p.id);
+  const tolerance=assistTolerance();
+  if(tolerance&&point&&ids.length===1&&!grid)alignAdded(parts,added.find(p=>p.id===ids[0]),tolerance);
+  layout(parts);
+  if(tolerance&&ids.length)settle(ids,{drop:!!point})
+}
 function mark(ids){
   view?.multi([...ids]);
   $('#selectionBar').hidden=ids.size<2;
@@ -171,7 +222,7 @@ function beginFootprint(id){
       if(cancelled||!changed()){
         for(let i=0;i<parts.length;i++)Object.assign(parts[i],before.parts[i]);
         layout(parts)
-      }else undoPoint(before);
+      }else {undoPoint(before);settle([id])}
       render();
       if(!cancelled){
         view.ensureVisible([id]);
@@ -203,17 +254,17 @@ function beginCorner(id){
     }
   }
 }
-function guide(p,items,isDevice=false){
+function guide(p,items,isDevice=false,lines={}){
   const box=$('#coordinates');
   if(!guides||!p){
     view?.guides(); box.hidden=true; return
   }
   const aligned=axis=>Math.abs(p[axis])<.01||items.some(q=>q!==p&&(isDevice||(!link(q)&&!selection.has(q.id)&&q.mount!==p.id&&q.support!==p.id))&&Math.abs(p[axis]-q[axis])<.01);
-  const ax=aligned('x'),az=aligned('z');
-  view?.guides(p.x,isDevice?0:p.y,isDevice?-p.z:p.z,ax,az);
+  const ax=lines.x!=null||aligned('x'),az=lines.z!=null||aligned('z');
+  view?.guides(lines.x??p.x,isDevice?0:lines.y??p.y,(isDevice?-1:1)*(lines.z??p.z),ax,az);
   box.hidden=false;
   const tag=(axis,n,on)=>'<span class="'+(on?'aligned':'')+'">'+axis+' '+n.toFixed(3)+' m</span>';
-  box.innerHTML=tag('X',p.x,ax)+(isDevice?'':tag('Y',p.y,false))+tag('Z',p.z,az)
+  box.innerHTML=tag('X',p.x,ax)+(isDevice?'':tag('Y',p.y,lines.y!=null))+tag('Z',p.z,az)
 }
 $('#forceVisible').onclick=e=>{
   const button=e.currentTarget,show=button.getAttribute('aria-pressed')!=='true';
@@ -257,21 +308,32 @@ try{
     },
     cut(index){dc.cut(index)},join(a,b){dc.join(a,b)},
     terminal(key){dc.terminal(key)},
-    dragDevice(id,x,z){dc.drag(id,snap(x),snap(z))},
-    select(id,add,drag){preDrag=drag?snapshot():null;select(id,add,drag)},
+    dragDevice(id,x,z){dc.drag(id,snap(x),snap(z),grid)},
+    select(id,add,drag){preDrag=drag?snapshot():null;lifting=false;select(id,add,drag)},
     move(id,x,z){
       let p=get(id);if(!p||link(p))return;
-      groupMove(id,snap(x),snap(z));onToolMove(p);updateSubtitle(p);
-      view.frame(parts,settings);guide(p,parts)
+      const tolerance=assistTolerance();
+      const a=!grid&&tolerance?alignPlacement(parts,id,{x,z,ids:selection,tolerance}):{x:snap(x),z:snap(z)};
+      groupMove(id,a.x,a.z);onToolMove(p);updateSubtitle(p);
+      view.frame(parts,settings);guide(p,parts,false,a.guides);updateSpatial()
     },
     lift(id,y){
       const p=get(id);if(!p||link(p))return;
-      p.lift=Math.min(20,Math.max(0,snap(y)));layout(parts,id);onToolMove(p);updateSubtitle(p);view.frame(parts,settings);guide(p,parts)
+      lifting=true;
+      const tolerance=assistTolerance();
+      const a=!grid&&tolerance?alignPlacement(parts,id,{lift:y,tolerance}):{lift:snap(y)};
+      p.lift=Math.min(20,Math.max(0,a.lift));layout(parts,id);onToolMove(p);updateSubtitle(p);
+      view.frame(parts,settings);guide(p,parts,false,a.guides);updateSpatial()
     },
     end(){
       guide();
       if(electrical)return dc.end();
-      if(preDrag)undoPoint(preDrag);preDrag=null;render()
+      if(preDrag){
+        undoPoint(preDrag);
+        const fix=settle(lifting?[selected]:selection,{lift:lifting});
+        if(fix?.moved)onToolMove(get(selected))
+      }
+      preDrag=null;lifting=false;render()
     }
   });
 }catch(e){$('#error').hidden=false;console.error(e)}
@@ -317,7 +379,7 @@ function shortcuts(){
     ['Pan the canvas','Drag empty space'],['Pan over equipment','Space + drag'],['Orbit the view','Right-drag'],['Select · Pan · Orbit','V · H · O'],
     ['Ruler · Exit tool','M · Esc'],['My designs','Ctrl / ⌘ + S'],['Search equipment','/'],['Ask Pip','Ctrl / ⌘ + K'],['Explore · move / up / down','WASD · E · Q'],['Rotate placement · Done','R · Esc'],['Notebook','N'],['Frame selection · Fit all','F · 0'],['Show or hide panels','Z'],['Toggle guides · Snap','G · B'],
     ['Select multiple','Shift + click or drag'],['Move 1 cm · 10 cm','Arrows · Shift + arrows'],
-    ['Resize a selected piece','S'],['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
+    ['Bypass snapping while dragging','Hold X'],['Resize a selected piece','S'],['Rotate 90°','R'],['Rotate 15° · 1°','[ ] · Shift + [ ]'],['Duplicate selection','Ctrl / ⌘ + D'],
     ['Undo · Redo','Ctrl / ⌘ + Z · Shift + Z'],
     ...(electrical?[['Connect terminals','Drag or tap two'],['Remove wire','Click wire']]:[['Lift a piece','Alt + drag'],['Run or pause','Space'],['Reset a trial','R']])
   ];
@@ -348,7 +410,7 @@ function snapState(){
   $('#snapping').title=grid?'Snapping to '+Math.round(gridStep*100)+' cm':'Grid and snapping'
 }
 $('#grid').onclick=()=>{
-  grid=!grid;snapState();notify(grid?'Snap to '+Math.round(gridStep*100)+' cm enabled.':'Free placement enabled.')
+  grid=!grid;snapState();notify(grid?'Snap to '+Math.round(gridStep*100)+' cm enabled.':autoPlace?'Grid off. Auto-adjust is still on.':'Free placement enabled.')
 };
 $('#gridStep').onchange=e=>{gridStep=+e.target.value;grid=true;snapState()};
 function paperStyle(value){
@@ -376,7 +438,9 @@ function add(k,point,yaw=0){
   const id=nextId(),at=point||(settings.rails?{x:0,z:0}:view?.center()||{x:0,z:0});
   const p=make(k,id,snap(at.x),snap(at.z));
   if(point){p._laid=true;p.yaw=yaw}
-  parts.push(p);layout(parts,id);
+  parts.push(p);
+  if(assistTolerance())settleAdded([p],point);
+  else layout(parts,id);
   if(p.crowded){
     p.free=true;p.lift=.4;p._laid=true;layout(parts,id);
     if(p.crowded){restore(history.pop());notify('Make room for this piece first.');return}
@@ -397,7 +461,7 @@ function rotate(delta=90){
     else return notify('Choose Free placement in Pose to turn across a ramp.');
   }
   const before=snapshot();
-  if(turnSelection(parts,selection,delta)){undoPoint(before);render()}
+  if(turnSelection(parts,selection,delta)){undoPoint(before);settle(selection);render()}
 }
 function duplicate(){
   if(!edit()||!selection.size)return;
@@ -416,8 +480,12 @@ function nudge(key,step){
   moveSelection(parts,before.parts,selection,dx,dz);onToolMove(get(selected));
   render();view?.ensureVisible([...selection])
 }
-function surfacePoint(e){
+function surfacePoint(e,kind){
   const {origin,direction}=view.screenRay(e.clientX,e.clientY);
+  if(kind&&assistTolerance()&&!grid){
+    const hit=aimAtWater(parts,origin,direction,kind);
+    if(hit)return hit
+  }
   const t=-origin.y/direction.y;
   if(!(t>0&&direction.y<-.04))return null;
   const x=snap(origin.x+t*direction.x),z=snap(origin.z+t*direction.z);
@@ -457,14 +525,32 @@ function stamp(source,at,yaw){
     const created=source.blueprint?blueprints.make(source.blueprint,parts,at):
       toolPlan(parts,{kind:source.kind,id:source.kit,center:at,drop:at},make);
     turnPlaced(created,at,yaw);
-    undoPoint();apparatus.deselect();parts.push(...created);layout(parts);
+    undoPoint();apparatus.deselect();parts.push(...created);settleAdded(created,at);
     selection.clear();
     for(const p of created)if(!link(p))selection.add(p.id);
     selected=selection.values().next().value;tab=sub=0;
     panel();render()
   }catch(error){notify(error.message)}
 }
-placement=createPlaceMode({$,icon,pic,view,point:surfacePoint,place:stamp,
+// Resolve against nearby copies so hovering never moves an existing rider
+// or changes a live reading. On drop the complete canvas is checked again.
+function previewPlacement(source,at,yaw){
+  const tolerance=assistTolerance();
+  if(!source.kind||!tolerance||parts.length>=MAX_PARTS||nextId()>1000000)return at;
+  const p=toolByKind(source.kind)?
+    toolPlan(parts,{kind:source.kind,center:at,drop:at},make)[0]:make(source.kind,nextId(),at.x,at.z);
+  p._laid=true;p.yaw=yaw;
+  const margin=1.6+Math.hypot(p.length,p.width);
+  const near=parts.filter(q=>link(q)||Math.hypot(q.x-at.x,q.z-at.z)<=margin+q.scale*Math.hypot(q.length,q.width,q.height));
+  const list=near.map(q=>({...q}));list.push(p);
+  if(!grid)alignAdded(list,p,tolerance);
+  // In a dense scene avoid a full collision pass on every pointer event.
+  if(near.length>48)return p;
+  arrange(list);
+  const fix=clearPlacement(list,p.id,{drop:true});
+  return {x:p.x,y:p.y,z:p.z,...fix}
+}
+placement=createPlaceMode({$,icon,pic,view,point:surfacePoint,place:stamp,preview:previewPlacement,
   change(){
     if(placement.active()){
       explore?.cancel();panel();
@@ -479,6 +565,26 @@ explore=createExplore({$,icon,view,change(){
 $('#explore').onclick=()=>explore.toggle();
 const library=equipment.library;
 let animateTools=true;
+function prepareDrop(vessel){
+  if(!edit())return;
+  placement.cancel();explore.cancel();
+  const create=!vessel;
+  if(parts.length+(create?2:1)>MAX_PARTS||nextId()+(create?1:0)>1000000)return notify('Make room for the drop first.');
+  const before=snapshot();
+  try{
+    if(create){
+      const center=view.center();
+      [vessel]=toolPlan(parts,{kind:'GraduatedBeaker',center,drop:center},make);
+      parts.push(vessel);layout(parts);
+      if(clearPlacement(parts,vessel.id).blocked)throw Error('Make space for a beaker first.')
+    }
+    const ball=dropBall(vessel,nextId());
+    parts.push(ball);layout(parts);
+    if(ball.overlap)throw Error('There is an obstacle above the water. Clear it first.');
+    undoPoint(before);panel();select(ball.id);view.focus([vessel.id,ball.id]);
+    notify('Press Run to drop the ball. Try 0.25× for slow motion.')
+  }catch(e){restore(before);notify(e.message)}
+}
 function placeTool({id,kind,values,station},point,legacy){
   if(!edit())return;
   const d=toolByKind(kind);
@@ -493,6 +599,11 @@ function placeTool({id,kind,values,station},point,legacy){
     const radius=p=>.5*Math.max(p.length,p.width)*p.scale;
     const local=parts.filter(p=>!link(p)&&Math.abs(p.z-center.z)<radius(p)+.6&&Math.abs(p.x-center.x)<radius(p)+1.6);
     if(local.length){
+      // Click-to-add continues a nearby row. Camera framing after the first
+      // addition can shift the ground under the viewport center by a full
+      // instrument width, enough to miss a lens with a horizontal light beam.
+      const anchor=get(selected);
+      if(d&&assistTolerance()&&!grid&&local.includes(anchor))created[0].z=anchor.z;
       // Leave room for the rest of a kit when clicking its first tool.
       const footprint=d?toolPlan([],{id:d.id,values,center},make):created;
       const offset=d?created[0].x-footprint[d.index].x:0;
@@ -505,8 +616,9 @@ function placeTool({id,kind,values,station},point,legacy){
   parts.push(...created);
   const first=created[0];
   if(legacy)apparatus.replace(legacy,readingId(first.station));
-  layout(parts);
-  if(station&&drop)inferMoved(parts,first);
+  if(station&&!point)layout(parts);
+  else settleAdded(created,point);
+  if(station&&drop){inferMoved(parts,first);layout(parts)}
   tab=sub=0;select(first.id);$('#side').scrollTop=0;
   const ids=groupOf(parts,first).parts.filter(Boolean).map(p=>p.id);
   if(!point){
@@ -675,7 +787,7 @@ const common={
 const uni=(key,name,unit,min,max,step=.01)=>['X','Y','Z'].map((a,i)=>ctrl(key[i],name+' '+a,unit,min,max,step));
 function controls(obj,defs){
   return '<div class="fields">'+defs.map(([key,n,u,min,max,step])=>{
-    const val=obj[key]===-1&&key==='bounce'?settings.bounce:obj[key];
+    const val=key==='waterFill'?initialFill(obj):obj[key]===-1&&key==='bounce'?settings.bounce:obj[key];
     return '<div class="field"><div class="row"><label for="s-'+key+'">'+n+'</label><div class="quantity"><input aria-label="Exact '+n+'" type="number" data-number="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'">'+u+'</div></div><input id="s-'+key+'" aria-label="'+n+'" type="range" data-key="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"></div>'
   }).join('')+'</div>'
 }
@@ -716,7 +828,8 @@ function connect(obj,scope){
       const val=key==='bounce'&&obj[key]===-1?settings.bounce:obj[key];
       recenter(val);input.value=val;output();
       if(obj.id&&['x','z','lift','scale','length','angle'].includes(key))view?.ensureVisible([obj.id]);
-      if(obj.id&&obj.overlap)notify('Separate overlapping pieces or lift one before running.');
+      if(obj.id&&obj.overlap)notify('Select Clear overlap, or lift one piece before running.');
+      if(obj.id&&!!$('#clearSpace')!==!!obj.overlap)inspector();
       if(obj.id&&obj.mount)render();
     }
     input.oninput=changed;input.onchange=done;
@@ -758,10 +871,10 @@ function inspector(){
   const binding=(id,fn)=>{const btn=$('#'+id);if(btn)btn.onclick=fn};
   if(!edit()){
     const s=tracked();
-    const q=p&&(link(p)||p.kind==='Gate')?p:s;
+    const q=p&&(link(p)||p.kind==='Gate'||isTool(p))?p:s;
     box.innerHTML=head('Trial '+String(runId).padStart(2,'0'),'<span class="small">'+(running()?'Running':'Paused')+'</span>')+
-      '<div class="product">'+pic(q.kind)+'<div><b>'+title(q)+'</b><span>'+(live(q)?fmt(q.mass+q.payload)+' kg total mass':'Instrument')+'</span></div><button id="pick" class="small" title="Select piece">'+icon('ChevronDown')+'</button></div><div class="metrics" id="measurements"></div><div class="row actions"><button id="back" class="soft">'+icon('RotateCcw')+'Reset to edit</button></div>';
-    $('#back').onclick=reset;$('#pick').onclick=()=>picker(false);
+      '<div class="product">'+pic(q.kind)+'<div><b>'+title(q)+'</b><span>'+(live(q)?fmt(q.mass+q.payload)+' kg total mass':'Instrument')+'</span></div><button id="pick" class="small" title="Select piece">'+icon('ChevronDown')+'</button></div><div id="spatial" hidden></div><div class="metrics" id="measurements"></div><div class="row actions"><button id="back" class="soft">'+icon('RotateCcw')+'Reset to edit</button></div>';
+    $('#back').onclick=reset;$('#pick').onclick=()=>picker(false);updateSpatial();
     return
   }
   const row=(...items)=>'<div class="row controls">'+items.join('')+'</div>';
@@ -801,6 +914,9 @@ function inspector(){
         if(isTool(p)){
           content+='<div class="bodyState"><span>'+(p.locked?'Pinned in trials':'Free in trials')+'</span>'+
             mini('releaseTool',p.locked?'Release':'Pin',p.locked,p.locked?'LockOpen':'Lock')+'</div>'+
+            (['GraduatedBeaker','RippleTank'].includes(p.kind)?controls(p,[ctrl('waterFill','Water fill','%',0,100,.1)]):'')+
+            (isVessel(p)?mini('waterDrop','Add ball above water',true,'ArrowDownToLine'):'')+
+            '<div id="spatial" hidden></div>'+
             (!p.locked?controls(p,[ctrl('mass','Body mass','kg',.01,10)])+
               '<p class="info">Body mass affects motion and collisions. The setup readings use their own lab settings.</p>':'')+toolDetails(p);
           break
@@ -848,10 +964,11 @@ function inspector(){
         }
     }
   }
+  const separate=p.overlap?mini('clearSpace','Clear overlap',true,'Move'):'';
   box.innerHTML=head('Properties','<button class="small" id="env" title="Edit environment">'+icon('Settings2')+'Environment</button>')+
-    '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+content+actions;
+    '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+separate+content+actions;
   connect(p,'#inspect');updateSubtitle(p);
-  if(isTool(p)&&$('#labInputs'))bindTool(p);
+  if(isTool(p)&&$('#labInputs')){bindTool(p);updateSpatial()}
   if($('#shapeSize')){
     $('#keepProportions').onchange=e=>{view.keepProportions=e.target.checked};
     refreshDimensions=bindSize(box,p,{
@@ -861,8 +978,11 @@ function inspector(){
         view?.sync(parts,selected,settings);mark(selection);updateData()
       },
       end:()=>{
+        const result=settle([p.id]);
+        if(result?.moved){view?.sync(parts,selected,settings);mark(selection);updateSubtitle(p);updateData()}
         pip?.refresh();view?.ensureVisible([p.id]);
-        if(p.overlap)notify('Separate overlapping pieces or lift one before running.')
+        if(p.overlap)notify('Select Clear overlap, or lift one piece before running.');
+        if(!!$('#clearSpace')!==!!p.overlap)inspector()
       }
     });
     $('#resetSize').onclick=()=>{
@@ -891,6 +1011,12 @@ function inspector(){
   binding('zeroMotion',()=>change(()=>{for(const k of ['speed','force','sideForce','upForce'])apparatus.detach('body',p.id,k);p.speed=p.upSpeed=p.sideSpeed=p.force=p.upForce=p.sideForce=p.spinX=p.spinY=p.spinZ=0}));
   binding('inherit',()=>change(()=>p.bounce=-1));
   binding('pin',togglePin);
+  binding('waterDrop',()=>prepareDrop(p));
+  binding('clearSpace',()=>{
+    const before=snapshot(),result=clearPlacement(parts,p.id);
+    if(!result.moved)return notify('Try lifting this piece or making it smaller.');
+    undoPoint(before);onToolMove(p);render();view?.ensureVisible([p.id])
+  });
   binding('releaseTool',togglePin);
   function togglePin(){
     change(()=>{p.locked=!p.locked;if(!p.locked)sensor=p.id});
@@ -944,7 +1070,51 @@ function refreshPlotBodies(){
     gravity:settings.gravity*b.gravityScale,gravityX:settings.gravityX*b.gravityScale,gravityZ:settings.gravityZ*b.gravityScale}));
   instruments=parts.filter(t=>t.kind==='Gate')
 }
+// Keep contact readings separate from the ideal experiment below them.
+function updateSpatial(){
+  const box=$('#spatial');
+  if(!box)return;
+  const selectedPart=get(selected);
+  const item=edit()||isTool(selectedPart)?selectedPart:tracked();
+  const p=view?.wet?.get(item?.id)||item;
+  if(!p){box.hidden=true;return}
+  const rows=[];
+  const add=(label,value,unit)=>rows.push([label,typeof value==='string'?value:
+    Number.isFinite(value)?+value.toPrecision(4)+' '+unit:'—']);
+  const reading=sensorReading(parts,item,view?.wet);
+  if(reading)add(reading.label,reading.value,reading.unit);
+  else if(p.kind==='CoulombGauge')add('Nearest pair','Needs two charges');
+  else if(p.kind==='ThermalProbe'||p.kind==='GasThermometer')add('Probe tip','Outside water');
+  if(p.water){
+    add('Water depth',Math.max(0,p.water.level-p.water.bottom)*100,'cm');
+    add('Displaced',p.water.displaced*1e6,'mL');
+    if(p.water.spilled)add('Spilled',p.water.spilled*1e6,'mL')
+  }
+  if(item.fieldForce){
+    const charge=p.kind.startsWith('Charge');
+    add(charge?'Electric force':'Magnetic force',item.fieldForce.length()*(charge?1e6:1),charge?'µN':'N')
+  }
+  if(item.electricField){
+    add('Electric field',item.electricField.length(),'N/C');
+    add('Potential',item.electricPotential,'V')
+  }
+  if(p.waterForce&&!p.water&&live(p)&&(!edit()||p.immersed>0)){
+    add('Immersed',p.immersed*100,'%');add('Buoyant force',p.buoyancy,'N');
+    add('Water force Y',p.waterForce.y,'N')
+  }
+  box.hidden=rows.length===0;
+  while(box.children.length>rows.length)box.lastChild.remove();
+  for(const [i,[label,value]] of rows.entries()){
+    let row=box.children[i];
+    if(!row){
+      row=document.createElement('div');
+      row.append(document.createElement('span'),document.createElement('b'));box.append(row)
+    }
+    setReading(row.firstChild,label);setReading(row.lastChild,String(value))
+  }
+}
 function updateData(){
+  updateSpatial();
   setReading($('#clock'),fmt(clock()));
   const p=tracked(),v=p?(edit()?designSpeed(p):p.velocity):0;
   const mass=p?.mass?p.mass+p.payload:0;
@@ -962,7 +1132,9 @@ function updateData(){
     if(q?.kind==='Gate')readings(target,metrics.gate,String(q.gateCount),fmt(q.gateTime),fmt(q.gateSpeed));
     else if(link(q))readings(target,q.kind==='Hinge'?metrics.hinge:metrics.link,
       fmt(center(get(q.a)).distanceTo(center(get(q.b)))),fmt(q.length));
-    else readings(target,metrics.motion,fmt(peaks[p.id]||0),fmt(p.cy),fmt(Math.hypot(p.wx,p.wy,p.wz)))
+    else if(isTool(q)&&!live(q)){
+      target.hidden=true
+    }else readings(target,metrics.motion,fmt(peaks[p.id]||0),fmt(p.cy),fmt(Math.hypot(p.wx,p.wy,p.wz)))
   }
   if(edit())refreshPlotBodies();
   plots.update({samples,sensor,bodies:plotBodies,
@@ -1006,7 +1178,8 @@ function toggle(){
       return notify(issue.message)
     }
     stored=snapshot();layout(parts);tick(parts,0,settings);refreshPlotBodies();
-    if(!link(get(selected))&&get(selected)?.kind!=='Gate')selected=sensor;runId++;measure();
+    if(!link(get(selected))&&get(selected)?.kind!=='Gate'&&!isTool(get(selected)))selected=sensor;
+    runId++;measure();
   }
   mode='run';last=performance.now();panel();render();task=requestAnimationFrame(loop)
 }
@@ -1093,7 +1266,9 @@ $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Explore.</b> Use the compass to fly with WASD, E to rise and Q to descend. Hold Shift to speed up. Touch controls work on phones. Press Esc or Done to exit.</p>'+
   '<p><b>Build copies.</b> Turn on Place repeatedly, choose equipment, then click to stamp copies. R rotates and Esc finishes. Save a selection in Blueprints to reuse it in other builds.</p>'+
   '<p><b>Resize.</b> Drag a blue corner to stretch length and width independently. Press S or open Properties → Size to adjust height, enter exact dimensions or turn on Keep proportions. Round pieces use a diameter. On a ramp, rise controls the angle. Resizing leaves mass unchanged.</p>'+
-  '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Open Grid and snapping to change alignment guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
+  '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Auto-adjust lines up nearby edges and centers, then clears overlaps on drop. Hold X to bypass it. Grid and snapping controls auto-adjust, guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
+  '<p><b>Water.</b> Ask Pip for a splash, or drag a ball into an open vessel from the shelf. Press Run. Try a different body mass, water fill or drop height. In Live data, choose Customize and look under Water and fields.</p>'+
+  '<p><b>Instruments.</b> Lower a thermometer into a beaker, put a free object on a balance or bring a probe near a charge. Their displays follow nearby pieces. Release a magnet and turn a second magnet around to reverse the interaction.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. Amber arrows show applied force in newtons. Toggle them in Grid and snapping. A dot points toward you and a cross points away. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+
   '<p><b>Measure.</b> Use the ruler (M) to check distances. Tap two points or drag. Teal dots follow equipment centers. Front and side views show vertical distances. Space runs or pauses. Step forward 1/60 s when paused. Choose Customize in Live data to set both axes, overlay another reading, compare bodies or pin a trial. Net force is loaded mass times the change in velocity over each 1/60 s interval. The first interval starts at zero time and ends at the first acceleration reading. Export CSV before resetting with R.</p>'+
@@ -1110,7 +1285,7 @@ document.addEventListener('keydown',e=>{
   if(special)return bench.key(e);
   if(placement.key(e))return;
   if(!electrical&&apparatus?.key(e))return;
-  if(e.target.closest('#tools')&&['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.code)){
+  if(e.target.closest?.('#tools')&&['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.code)){
     const shelf=$('#tools');
     e.preventDefault();
     const dy={PageDown:shelf.clientHeight*.72,PageUp:-shelf.clientHeight*.72,Home:-shelf.scrollHeight,End:shelf.scrollHeight,ArrowDown:74,ArrowUp:-74};
@@ -1157,7 +1332,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 const hints=$('#directions').innerHTML;
-dc=circuitLab({$, $$, afterRender:()=>pip?.refresh(), icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
+dc=circuitLab({$, $$, assistTolerance, afterRender:()=>pip?.refresh(), icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive:()=>additive});
 apparatus=labCanvas({$,icon,view,notify,panel,snapshot,undoPoint,render,dialog,close,download,edit,
   readingTools:()=>readingTools(parts),convert:p=>placeTool(p,{x:p.x,z:p.z},p),
   active:()=>!special&&!electrical,additive:()=>additive,snap,bodies,
@@ -1288,6 +1463,7 @@ function pipAction({id,type}){
       else notify('Select one piece to edit its size.');
       break
     }
+    case 'splash':requireBoard(()=>prepareDrop(isVessel(get(selected))?get(selected):null));break;
     case 'blank':requireBoard(()=>loadMechanics(4));break;
     case 'tools':if(electrical&&!special)dc.library();else requireBoard(library);break;
     case 'blueprints':requireBoard(()=>blueprints.open());break;

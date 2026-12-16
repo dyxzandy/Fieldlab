@@ -36,6 +36,13 @@ const groups=[
     ...vector('appliedForce','appliedF','Applied force','N',15),
     scalar('weight','Weight','N',(_,b)=>b.mass*Math.hypot(b.gravityX??0,b.gravity,b.gravityZ??0))
   ]],
+  ['Water and fields',[
+    scalar('buoyancy','Buoyant force','N',row=>row[18]),
+    scalar('immersed','Immersed volume','%',row=>row[19]),
+    scalar('displaced','Displaced water','mL',row=>row[20]),
+    ...vector('waterForce','waterF','Water force','N',21),
+    ...vector('fieldForce','fieldF','Field force','N',24)
+  ]],
   ['Energy and power',[
     scalar('energy','Kinetic energy','J',row=>row[2]),
     scalar('potential','Potential energy','J',potential),

@@ -47,6 +47,7 @@ export function encodeDesign(data,electric){
     const instrumentIds=new Set(data.parts.filter(p=>toolByKind(p.kind)).map(p=>p.id));
     data.parts.forEach((p,index)=>{
       const saved=mirror(copy(p,fields)),tool=toolByKind(p.kind);
+      if(p.waterFill!=null)saved.waterFill=p.waterFill;
       if(tool)tools.push({...saved,kind:p.kind,index:index-toolLinks.length,station:p.station,params:copy(p.params,tool.keys)});
       else if(link(p)&&(instrumentIds.has(p.a)||instrumentIds.has(p.b)))toolLinks.push({...saved,kind:p.kind,index});
       else parts.push({...saved,kind:mechanics.indexOf(p.kind)})
@@ -95,6 +96,10 @@ function restoreTools(tools,parts,ids){
     const q=readPart(p,p.kind);
     valid(!q.a&&!q.b&&!q.mount);
     q.station=p.station;q.params=copy(p.params,tool.keys);
+    if('waterFill' in p){
+      valid((p.kind==='RippleTank'||p.kind==='GraduatedBeaker')&&Number.isFinite(p.waterFill)&&p.waterFill>=0&&p.waterFill<=100);
+      q.waterFill=p.waterFill
+    }
     parts.splice(p.index,0,q)
   }
 }

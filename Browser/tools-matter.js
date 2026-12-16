@@ -1,5 +1,6 @@
 // Freestanding apparatus for the bench. Each object has its own pick target.
 // Keep scales, graduations and dial readings tied to the four lab models.
+import {buildWater} from './water-view.js';
 import {matter} from './matter.js';
 import {toolPoints} from './tool-points.js';
 
@@ -31,14 +32,27 @@ function beaker(g,a,r,h,liquid,color,n){
   disk(g,grey,0,.003,0,r,.006);
   tube(g,a,h/2,h-.006,r,glass(a));
   rim(g,a,silver,h-.004,r);
-  disk(g,glass(a,color,.54),0,(liquid+.006)/2,0,r-.002,liquid-.006);
-  rim(g,a,color,liquid,r-.002,.0014);
+  buildWater(g,{round:true,level:liquid,bottom:.006,halfX:r-.002,halfZ:r-.002,
+    rim:h,slopeX:0,slopeZ:0},color);
   for(let i=1;i<=n;i++)box(g,black,0,.006+(h-.022)*i/n,r+.001,
     r*(i%5?.22:.54),.00165,.0015)
 }
-function readout(g,a,x,y,z,w,h,s){
+function readout(g,a,x,y,z,w,h,s,dynamic){
   a.box(g,black,x,y,z,w,h,.008,.002);
-  caption(g,a,x,y,z+.0042,w*.91,h*.66,s,'#85faf1')
+  if(!dynamic||!a.label)return caption(g,a,x,y,z+.0042,w*.91,h*.66,s,'#85faf1');
+  // Repaint the existing screen texture only when the reading changes.
+  const face=a.label(s,'#85faf1',w*.91/(h*.66));
+  a.skin(g,face,x,y,z+.0042,w*.91,h*.66,0);
+  let last=s;
+  g.userData.display=reading=>{
+    const text=dynamic(reading);
+    if(last===text)return false;
+    const canvas=face.map.image,c=canvas.getContext('2d');
+    c.clearRect(0,0,canvas.width,canvas.height);
+    c.fillText(text,canvas.width/2,canvas.height*.54,canvas.width*.96);
+    face.map.needsUpdate=true;
+    last=text;return true
+  }
 }
 function dial(g,a,fraction,value,units){
   const {box,disk,group}=a;
@@ -65,9 +79,14 @@ function thermalProbe(g,a,fraction,value,unit){
   box(g,silver,0,.175,0,.029,.154,.015,.005);
   box(g,white,0,.175,.008,.025,.15,.003,.001);
   const h=.011+.12*fraction;
-  box(g,hot,-.003,.105+h/2,.01,.0045,h,.002);
+  const column=box(g,hot,-.003,.105+h/2,.01,.0045,h,.002);
   for(let i=0;i<=10;i++)box(g,black,.007,.116+i*.012,.01,i%5?.006:.01,.001,.001);
-  readout(g,a,0,.26,.005,.079,.031,value+' '+unit)
+  readout(g,a,0,.26,.005,.079,.031,value+' '+unit,r=>{
+    const ratio=r?(unit==='K'?(r.value-200)/300:r.value/100):unit==='K'?fraction:0;
+    const height=.011+.12*Math.min(1,Math.max(0,ratio));
+    column.position.y=.105+height/2;column.scale.y=height/h;
+    return (r?+r.value.toFixed(2):unit==='K'?value:'—')+' '+unit
+  })
 }
 const leads=(points,color=black,radius=.0035)=>points.slice(1).map((b,i)=>({a:points[i],b,color,radius}));
 function hose(a,b,low){
@@ -194,7 +213,7 @@ const calorimetry=[mixingBeaker(false),mixingBeaker(true),
     build(g,v,a){
       base(g,a,.25,.235,.034);
       a.disk(g,silver,0,.043,-.013,.096,.014);
-      readout(g,a,0,.019,.115,.108,.026,v.hotMass+v.coldMass+' g')
+      readout(g,a,0,.019,.115,.108,.026,'0 g',r=>+(r?.value||0).toFixed(1)+' g')
     }}
 ];
 

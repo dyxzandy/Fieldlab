@@ -56,6 +56,7 @@ Drag an empty area to pan, right-drag to orbit and scroll or pinch to zoom. New 
 | Fit the whole experiment | 0 or Home |
 | Hide or restore the panels | Z |
 | Toggle alignment guides or grid snapping | G or B |
+| Bypass automatic alignment and grid snapping during a drag in the browser | Hold X |
 | Nudge in 1 cm or 10 cm increments | Arrows or Shift + arrows |
 | Rotate in 15° or 1° steps | [ and ] or Shift with [ and ] |
 | Rotate by a quarter turn in design mode | R |
@@ -71,7 +72,11 @@ The grid and virtual floor continue as you pan. The former 1.60 m × 0.86 m benc
 
 ### Grid and ruler in the browser
 
-Open **Grid and snapping** beside the ruler. **Lines**, **Dots** and **Plain** change the background. **Snap to grid** rounds dragged positions independently of the background. Choosing a **Snap distance** of 1, 5 or 10 cm enables snapping. Switch it off for continuous placement.
+Open **Grid and snapping** beside the ruler. **Lines**, **Dots** and **Plain** change the background. **Snap to grid** rounds dragged positions independently of the background. Choosing a **Snap distance** of 1, 5 or 10 cm enables snapping. Grid spacing takes priority over alignment while dragging.
+
+**Auto-adjust placement** is on by default for Mechanics and Circuits. Drag an object close to another centerline or edge. A green guide shows the match. When you let go, Fieldlab looks for nearby space to clear an overlap. A selected group moves together. If a group overlaps itself or the area is too crowded, separate the pieces individually. In Mechanics, select a piece with a red overlap warning and use **Clear overlap** to try again.
+
+For precise placement, hold **X** during the drag or turn off **Auto-adjust placement** and **Snap to grid**. You can also enter exact coordinates in **Pose**. Circuits still requires clearance between components. Turning off **Alignment guides** hides the lines independently of snapping.
 
 Select the ruler or press **M**. Tap two points or drag from A to B. Drag either endpoint to adjust it. Read the straight-line distance and signed changes in X, Y and Z in meters. The teal dots follow equipment centers, even during a trial. Turn off **Snap to centers** with the magnet to place free endpoints. Use **Top** for the horizontal plane or **Front** and **Side** to measure vertically. Grid snapping also applies to free endpoints. Use **Clear measurement** to start over or **Esc** to return to selection.
 
@@ -172,13 +177,27 @@ If you already have an experiment open in **More labs**, use **Add tool** to cho
 
 Open the setup number at the bottom of **Properties → Setup** to separate one tool or join a compatible incomplete setup. Choose **Align setup** to restore the arrangement using your current settings. For diagrams saved in preview 8, select a diagram and choose **Separate into tools**. Use **Undo** to return to the diagram.
 
-The browser canvas holds **256 pieces** in total, including instruments, mechanical bodies, connectors and sensors. All 71 instruments start pinned. Select one and choose **Properties → Setup → Release** to let it move under gravity, collide or swing on a connector. Use **Pin** to fix it in place again. Its starting body mass of 0.25 kg is an editable estimate, independent of measurements in the experiment. The readings use each experiment’s ideal model. Dropping a beaker moves the container without simulating spilling water.
+The browser canvas holds **256 pieces** in total, including instruments, mechanical bodies, connectors and sensors. All 71 instruments start pinned. Select one and choose **Properties → Setup → Release** to let it move under gravity, collide or swing on a connector. Use **Pin** to fix it in place again. Its starting body mass of 0.25 kg is an editable estimate, independent of measurements in the experiment. Look for **On the canvas** in Properties to read local conditions. **Setup model** shows values from the guided experiment’s settings.
 
 Moving bodies can strike the solid parts of instruments. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
 
-Each experiment uses its own measurement model. A ball dropped into a beaker can hit the glass. The liquid display and buoyancy calculation respond to the buoyancy experiment’s **Test block**. Fieldlab does not simulate fluid motion around arbitrary bodies. Light rays, field traces and electrical leads carry no collision geometry. Use a reading to transfer a value between experiments.
+### Physical interactions in the browser
 
-**Link a measurement to another experiment**
+**Water.** Try **Experiments → Blank table**. Add a **Water beaker** or **Ripple tank**, adjust **Water fill** in Properties and choose **Add ball above water**. You can also drag a suitable object directly from the shelf over the opening. Hold Alt and drag upward to change the release height. Press **Run** at 0.25× speed to see the impact. A **Hot beaker** or **Cool beaker** uses its own water mass and temperature controls.
+
+- The liquid rises with displacement. Buoyancy, water resistance and object mass determine the motion. A tilted vessel can spill over its lowest rim. Reset restores the original amount.
+- Select the object during a trial for its immersed fraction and buoyant force. Select the vessel to read water depth, displaced volume and any spill. **Live data → Customize → Water and fields** offers force components and displacement. The free-body diagram includes the combined water force during trials.
+- The simulation estimates water motion from submerged geometry and a gravity-level surface. Spray and ripples are visual effects. Spilled liquid leaves the simulation. There is no puddle or pouring from one container into another. The guided buoyancy diagram has its own scale and calibrated test block. Its formula readings can differ from a trial using the displayed 3D dimensions.
+
+**Thermometers and balances.** Lower the tip of a **Thermometer** or **Gas sensor** into the water. Hot and cool beakers use their set temperatures. Other open water defaults to 20 °C. The gas sensor reads in kelvin. Move a free mass onto the **Balance**. Its display estimates the mass supported on the pan in grams, including mounted loads. Pinned items and brief impacts are excluded.
+
+**Magnets and charges.** Put a **Left magnet** and **Right magnet** about 20 cm apart along X. Choose **Release** on one magnet, run, reset and turn the other through 180°. Compare attraction and repulsion. The simulation approximates each magnet with two poles and limits very large forces at close range. Charges from separate experiments also interact. Their forces can be tiny compared with friction. An electric probe samples the total field and potential at its tip. The force gauge reads the nearest pair of charges in µN, with negative values for attraction. For a pair in different dielectric settings, the calculation uses the geometric mean of their relative permittivities.
+
+**Light.** Place a **Slit light**, **Grating light** or **Polarizer lamp** on its own. Position a lens or mirror in the beam. Lift a block into its path and watch it intercept the rays. Free rays use simple thin-lens and curved-mirror approximations, up to 3 m of travel and eight changes of direction. Adding the matching diffraction or polarization equipment switches the source to its guided diagram. Detector readings still use those experiments’ models.
+
+Light, field arrows and diagram leads have no rigid mass. Circuit wiring and the magnetic field map use their respective workspaces. Use a reading to pass a compatible value between experiments.
+
+### Link a measurement to another experiment
 
 1. Add an **Atwood machine** setup and a cart. Select a piece of the complete Atwood setup and choose **Use a reading**.
 2. Choose **String tension** as the source and the cart’s **Force X** as the destination. **Copy once** sets the force for this trial. **Link** keeps it up to date as you change a hanging mass. This transfers a number in newtons. The cart and pulley have no mechanical connection.
@@ -260,7 +279,7 @@ Saved designs and editable SVG diagrams retain these measurements. Older designs
 
 ### Read applied forces
 
-Set a nonzero force on an unpinned body. The amber arrow shows the applied force in newtons. When the arrow points toward you it appears as a dot, and when it points away it appears as a cross. Read the number for magnitude because the display scales the arrow for visibility. Toggle **Grid and snapping → Applied forces** in the browser or **Forces** in Unity. Use the free-body diagram to inspect other forces.
+Set a nonzero force on an unpinned body. The amber arrow shows the applied force in newtons. When the arrow points toward you it appears as a dot, and when it points away it appears as a cross. Read the number for magnitude because the display scales the arrow for visibility. Toggle **Grid and snapping → Forces and fields** in the browser or **Forces** in Unity. Use the free-body diagram to inspect other forces.
 
 ### Connect two pieces
 
@@ -295,7 +314,7 @@ If no crossing appears, watch the motion at quarter speed. The body may have str
 
 Run a mechanics experiment and choose **Live data → Customize** in the browser. On a phone, tap **Data** first. Opening the graph pauses the run.
 
-1. Choose a **Y axis** from 36 measurements. For example, select net force X to study a collision or acceleration Y to study a fall. Keep **Time** in seconds on the **X axis** or choose a measurement such as position X.
+1. Choose a **Y axis** from 47 measurements. For example, select net force X to study a collision or acceleration Y to study a fall. Keep **Time** in seconds on the **X axis** or choose a measurement such as position X.
 2. Use **Compare with** to overlay another quantity for the same body or the same quantity for a second body. Check both scales when the units differ. Try **Include zero** and **Points**. Move the time slider to inspect both readings at the same instant.
 3. For two runs, choose **Pin trial** before resetting. Change one setting and run again. A dash marks a missing sample. **Replace pin** stores a new reference for this tab.
 4. **Export CSV** in the graph saves the displayed traces. **CSV** in **Live data** saves the full current trial. Save a copy before closing the tab.

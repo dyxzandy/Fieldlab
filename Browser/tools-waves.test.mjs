@@ -73,3 +73,18 @@ test('Dragged string, tube, dipper and charge instruments update their geometric
   const changes=rigs.charges.infer(pair,{},1);
   near(changes.distance,25*Math.SQRT2);near(changes.angle,45);near(changes.y,-12.5)
 });
+
+test('The force gauge needle responds to signed physical readings and returns to zero without a pair',()=>{
+  const g=new THREE.Group();
+  kits.charges.find(d=>d.kind==='CoulombGauge').build(g,values('charges'),api);
+  const needle=g.children.find(child=>child.isGroup);
+  const display=g.userData.display;
+  near(needle.rotation.z,0);
+  assert.ok(display({value:-3}));
+  assert.ok(needle.rotation.z>0);
+  assert.equal(display({value:-3}),false);
+  assert.ok(display({value:1}));
+  assert.ok(needle.rotation.z<0);
+  assert.ok(display(null));
+  near(needle.rotation.z,0)
+});

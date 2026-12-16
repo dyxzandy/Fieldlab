@@ -222,6 +222,18 @@ function lead(out,a,b,color){
     out.push(segment(prev,p,color));prev=p
   }
 }
+// The uniform-field schematic only represents a coil sitting between
+// opposite poles. Elsewhere the canvas shows the spatial force vectors.
+function facesCoil(L,R,rotor){
+  if(!rotor)return false;
+  const mid=new Vector3().fromArray(rotor(0,.158,0));
+  return [[L,1],[R,-1]].every(([frame,sign])=>{
+    const center=new Vector3().fromArray(frame(0,.153,0));
+    const end=new Vector3().fromArray(frame(sign*.052,.153,0));
+    const toCoil=mid.clone().sub(center),axis=end.sub(center);
+    return toCoil.length()<6*axis.length()&&toCoil.dot(axis)>.98*toCoil.length()*axis.length()
+  })
+}
 function inductionLines(parts,v,t=0){
   const [rotor,L,R,meter,resistor]=frames('faraday',parts),out=[];
   const angle=tau*v.rate*t/4;
@@ -232,7 +244,7 @@ function inductionLines(parts,v,t=0){
       rotor(u*h*sin(angle),.158+w*h,u*h*cos(angle)));
     for(let i=0;i<4;i++)out.push(segment(loop[i],loop[(i+1)%4],i<2?copper:'#bb5926',.002+.000021*v.turns));
   }
-  if(L&&R&&v.field>0){
+  if(L&&R&&v.field>0&&facesCoil(L,R,rotor)){
     for(const y of [.116,.158,.2]){
       const a=L(.052,y,0),b=R(-.052,y,0),tip=lerp(a,b,.8);
       out.push(segment(a,b,'#008e94',.0008+.000003*v.field));

@@ -104,8 +104,8 @@ export function equipmentShelf({$,$$,groups,icon,pic,name,add,placeTool,picker,d
   scene.addEventListener('drop',e=>{
     if(!canDrop()||!e.dataTransfer.types.includes(type))return;
     e.preventDefault();const item=e.dataTransfer.getData(type);
-    if(draggable.has(item))add(item,point(e));
-    else if(toolByKind(item))placeTool({kind:item},point(e));
+    if(draggable.has(item))add(item,point(e,item));
+    else if(toolByKind(item))placeTool({kind:item},point(e,item));
     else if(labs.some(l=>l.id===item))placeTool({id:item},point(e))
   });
 

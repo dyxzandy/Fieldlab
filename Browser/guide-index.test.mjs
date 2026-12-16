@@ -59,6 +59,8 @@ test('Pip answers common controls and limitations without triggering a change',(
     ['Why is the graph flat?','flat'],['why isn’t the photogate working','gate'],['why can’t I edit','edit'],
     ['delete a wire','wire'],['Can I use wires in mechanics?','models'],['how to select multiple items','select'],
     ['show me the limits','limits'],['can I pour water?','fluids'],['how to enable AR','ar'],
+    ['splash','fluids'],['how to line up','guides'],['trace rays','freeLight'],
+    ['how to weigh things','instruments'],['how do magnets repel','fieldMotion'],
     ['what can you do?','pip'],['what can’t I do?','limits']
   ])assert.equal(top(q)?.id,id,q);
   assert.match(top('limits').detail,new RegExp(MAX_PARTS));

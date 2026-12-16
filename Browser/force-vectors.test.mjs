@@ -126,3 +126,17 @@ test('Force overlay is passive, tracks canvas bounds, and clears for circuits or
   assert.match(layer['aria-label'],/away from you/);
   p.sideForce=0;draw();assert.equal(layer.hidden,true)
 });
+
+test('Pinned magnets, charges and probes show resultant vectors in the correct units',()=>{
+  const a=make('LeftMagnet',1,-.15),b=make('RightMagnet',2,.15);
+  const view=scene(layout([a,b]));
+  const [left,right]=forceMarks(view,800,600);
+  assert.ok(left.ux>0&&right.ux<0&&left.y!==right.y);
+  assert.match(left.label,/^Mag .* N$/);
+  b.yaw=180;layout([a,b]);
+  assert.ok(forceMarks(view,800,600)[0].ux<0);
+  const parts=layout([make('ChargeA',3,-.125),make('ChargeB',4,.125),make('ElectricProbe',5)]);
+  const labels=forceMarks(scene(parts),800,600).map(m=>m.label);
+  assert.deepEqual(labels,['Elec 3.6 µN','Elec 3.6 µN','E 5750 N/C']);
+  assert.deepEqual(forceMarks(scene(layout([parts[2]])),800,600),[])
+});

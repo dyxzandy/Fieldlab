@@ -79,3 +79,9 @@
 }
 #rigAlign{width:100%;margin-top:6px;font-size:12px}
 #tools:is([data-shelf^=mechanics],[data-shelf^=kits]){scroll-padding:184px 0 94px}
+#spatial{margin:10px 0 6px;padding:8px 0;border-block:1px solid var(--line);font-size:12px;color:#40556d}
+#spatial:before{content:'On the canvas';display:block;font-weight:620;color:#0d706a;margin:0 0 4px}
+#spatial>div{display:flex;justify-content:space-between;gap:6px;align-items:baseline;line-height:1.7}
+#spatial b{font-variant-numeric:tabular-nums;font-weight:600;color:#18364a}
+#inspect #waterDrop{width:100%;margin-top:8px;gap:6px}
+#labOutput:not(:empty):before{content:'Setup model';display:block;margin-top:12px;color:#546477;font-size:12px;font-weight:620}

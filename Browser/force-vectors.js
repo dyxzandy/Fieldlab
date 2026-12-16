@@ -11,14 +11,16 @@ export function appliedVector(p){
 }
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
-const amber='#c25207';
+const applied={ink:'#c25207',paper:'#fffaf4',edge:'#e2b591',text:'#933900'};
+const magnetic={ink:'#4c53b7',paper:'#f6f7ff',edge:'#aeb7e3',text:'#323d91'};
+const electric={ink:'#087f78',paper:'#f0fcfa',edge:'#8fcfc6',text:'#04615c'};
 const format=n=>n<.01?+n.toPrecision(2):+n.toFixed(2);
 
 // Use a short step on the ray through the actual centre, so perspective
 // remains correct even for bodies well away from the camera's target.
-export function projectForce(center,force,camera,w,h){
+export function projectForce(center,force,camera,w,h,scale=1){
   const magnitude=Math.hypot(force.x,force.y,force.z);
-  if(!(magnitude>1e-8))return null;
+  if(!(magnitude*scale>1e-8))return null;
   const a=center.clone().project(camera);
   if(Math.max(Math.abs(a.x),Math.abs(a.y),Math.abs(a.z))>1)return null;
   const x=(1+a.x)*w/2,y=(1-a.y)*h/2;
@@ -30,17 +32,56 @@ export function projectForce(center,force,camera,w,h){
   const ux=dx/n,uy=dy/n;
   // Length is a visual cue. Keep low forces visible, cap large ones, and
   // show the full 3D magnitude in newtons regardless of foreshortening.
-  const length=Math.min(116,44+24*Math.sqrt(magnitude*(1-facing*facing)));
+  const length=Math.min(116,44+24*Math.sqrt(magnitude*scale*(1-facing*facing)));
   return {x,y,magnitude,ux,uy,length}
+}
+
+// At a canvas edge let the head stay on-screen and move the tail back.
+function clipShaft(mark,w,h,min){
+  const {ux,uy}=mark;
+  const room=(v,u,bound)=>Math.abs(u)<1e-6?Infinity:((u>0?bound-8:8)-v)/u;
+  const space=Math.min(room(mark.x,ux,w),room(mark.y,uy,h));
+  mark.length=Math.max(min,Math.min(mark.length,space));
+  if(space<min){
+    mark.x-=(min-space)*ux;mark.y-=(min-space)*uy
+  }
+}
+
+// Show the resultant vector from all sources, including pinned sources.
+// A probe reports E in N/C. It has no test charge or force of its own.
+function fieldMark(view,p,w,h){
+  const field=p.electricField||p.fieldForce;
+  if(!field)return;
+  const probe=!!p.electricField,magnet=!!p.fieldTorque;
+  const origin=new Vector3().copy(p.fieldCenter);
+  const mark=projectForce(origin,field,view.camera,w,h,probe ? .0002 : magnet ? 1 : 1e6);
+  if(!mark)return;
+  const n=mark.magnitude;
+  const value=probe?+n.toPrecision(3)+' N/C':magnet?format(n)+' N':format(n*1e6)+' µN';
+  mark.label=(probe?'E ':magnet?'Mag ':'Elec ')+value;
+  mark.description=(probe?'Electric field ':magnet?'Magnetic force ':'Electric force ')+value;
+  mark.tone=magnet?magnetic:electric;
+  mark.part=p;
+  if(!mark.endOn){
+    // Opposed forces need separate shafts when bodies approach one another.
+    const shift=probe?0:9;
+    mark.x-=mark.uy*shift;mark.y+=mark.ux*shift;
+    mark.length=Math.min(76,mark.length*.78);
+    clipShaft(mark,w,h,24)
+  }
+  return mark
 }
 
 // A mounted weight belongs to the host's rigid body. Both its mass and
 // position contribute to the centre used for the force in the solver.
 export function forceMarks(view,w,h,grips=[]){
-  const marks=[];
+  const marks=[],fields=[];
   for(const model of view.models.values()){
     const {part:p,center}=model.userData;
-    if(!model.visible||!moving(p)||p.mount||p.locked||!(p.force||p.upForce||p.sideForce))continue;
+    if(!model.visible||!moving(p)||p.mount)continue;
+    const field=fieldMark(view,p,w,h);
+    if(field)fields.push(field);
+    if(p.locked||!(p.force||p.upForce||p.sideForce))continue;
     const load=p.payload&&view.parts.find(piece=>piece.mount===p.id);
     const origin=load?center.clone().lerp(view.models.get(load.id).userData.center,p.payload/(p.mass+p.payload)):center;
     const mark=projectForce(origin,appliedVector(p),view.camera,w,h);
@@ -62,22 +103,22 @@ export function forceMarks(view,w,h,grips=[]){
           shift=across<0?23:-23;
       }
       mark.x-=uy*shift;mark.y+=ux*shift;
-      // At a canvas edge let the head stay on-screen and move the tail back.
-      const room=(v,u,bound)=>Math.abs(u)<1e-6?Infinity:((u>0?bound-8:8)-v)/u;
-      const space=Math.min(room(mark.x,mark.ux,w),room(mark.y,mark.uy,h));
-      mark.length=Math.max(28,Math.min(mark.length,space));
-      if(space<28){
-        mark.x-=(28-space)*mark.ux;mark.y-=(28-space)*mark.uy;
-      }
+      clipShaft(mark,w,h,28)
     }
     mark.label='F '+format(mark.magnitude)+' N';
     mark.part=p;
     marks.push(mark)
   }
+  // In a crowded field prioritize the selected instrument. Keep all shafts
+  // visible, but avoid burying the apparatus under dozens of labels.
+  for(const mark of fields){
+    mark.hideLabel=fields.length>6&&view.selectedId!==mark.part.id;
+    marks.push(mark)
+  }
   return marks;
 }
 
-function arrow(c,{x,y,ux,uy,length,endOn}){
+function arrow(c,{x,y,ux,uy,length,endOn,tone=applied}){
   c.save();
   c.translate(x,y);
   c.lineJoin='round';c.lineCap='round';
@@ -86,9 +127,9 @@ function arrow(c,{x,y,ux,uy,length,endOn}){
     c.beginPath();c.arc(0,0,9,0,Math.PI*2);
     c.lineWidth=5;c.strokeStyle='#fff';c.stroke();
     c.fillStyle='#fff';c.fill();
-    c.lineWidth=2.5;c.strokeStyle=amber;c.stroke();
+    c.lineWidth=2.5;c.strokeStyle=tone.ink;c.stroke();
     c.beginPath();
-    if(endOn>0){c.arc(0,0,3.3,0,Math.PI*2);c.fillStyle=amber;c.fill()}
+    if(endOn>0){c.arc(0,0,3.3,0,Math.PI*2);c.fillStyle=tone.ink;c.fill()}
     else{c.moveTo(-4,-4);c.lineTo(4,4);c.moveTo(-4,4);c.lineTo(4,-4);c.stroke()}
   }else{
     c.rotate(Math.atan2(uy,ux));
@@ -99,7 +140,7 @@ function arrow(c,{x,y,ux,uy,length,endOn}){
     c.arc(0,0,3.7,.54,Math.PI*2-.54);
     c.closePath();
     c.lineWidth=3.5;c.strokeStyle='#fff';c.stroke();
-    c.fillStyle=amber;c.fill()
+    c.fillStyle=tone.ink;c.fill()
   }
   c.restore()
 }
@@ -107,7 +148,7 @@ function arrow(c,{x,y,ux,uy,length,endOn}){
 // Try both sides of the tip, then above and below. Prefer an unclipped
 // reading that covers neither an existing label nor any other arrowhead.
 function caption(c,mark,w,h,busy){
-  const {x,y,ux,uy,length,label}=mark;
+  const {x,y,ux,uy,length,label,tone=applied}=mark;
   const tx=x+ux*length,ty=y+uy*length;
   const rx=Math.ceil(c.measureText(label).width/2)+7,ry=11;
   let best,score=Infinity;
@@ -129,8 +170,8 @@ function caption(c,mark,w,h,busy){
   const left=best.x-rx,top=best.y-ry;
   if(c.roundRect)c.roundRect(left,top,2*rx,2*ry,5);
   else c.rect(left,top,2*rx,2*ry);
-  c.fillStyle='#fffaf4';c.fill();c.strokeStyle='#e2b591';c.lineWidth=1;c.stroke();
-  c.fillStyle='#933900';c.fillText(label,best.x,best.y+.5);
+  c.fillStyle=tone.paper;c.fill();c.strokeStyle=tone.edge;c.lineWidth=1;c.stroke();
+  c.fillStyle=tone.text;c.fillText(label,best.x,best.y+.5);
 }
 
 export function forceLayer(view){
@@ -161,8 +202,8 @@ export function forceLayer(view){
       arrow(c,m);
       for(const d of [0,.5,1])busy.push({x:m.x+m.ux*m.length*d,y:m.y+m.uy*m.length*d,rx:7,ry:7});
     }
-    for(const m of marks)caption(c,m,w,h,busy);
-    const text='Applied forces. '+marks.map(m=>m.part.kind+' '+m.part.id+' '+format(m.magnitude)+' N'+
+    for(const m of marks)if(!m.hideLabel)caption(c,m,w,h,busy);
+    const text='Forces and fields. '+marks.map(m=>m.part.kind+' '+m.part.id+' '+(m.description||format(m.magnitude)+' N')+
       (m.endOn>0?' toward you':m.endOn<0?' away from you':'')).join(', ');
     if(layer.getAttribute('aria-label')!==text)layer.setAttribute('aria-label',text);
     if(layer.hidden)layer.hidden=false

@@ -1,3 +1,5 @@
+import {waterPreview} from './water-drop.js';
+import {sensorReading} from './spatial-sensors.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -643,7 +645,8 @@ const build={Cart:cart,Block:block,Mass:weight,Ramp:ramp,Mat:mat,
 
 const toolArt={THREE,box,disk,skin,group,material,mesh,label};
 // Rebuild meter faces as instruments join or leave an otherwise unchanged rig.
-const displayValues=g=>({...g.values,complete:g.parts.every(Boolean)});
+const displayValues=g=>({...g.values,complete:g.parts.every(Boolean),
+  ...(g.id==='buoyancy'&&!g.parts[1]?{submerged:0}:{})});
 export function toolThumbnail(kind){
   const tool=toolByKind(kind);
   if(!tool)return '';
@@ -1125,6 +1128,8 @@ export class View {
           art.scale.set(p.length/template.length,template.height?p.height/template.height:1,p.width/template.width);
           if(tool)fitLabels(art);
           model.userData.belt=art.userData.belt;
+          model.userData.water=art.userData.water;
+          model.userData.display=art.userData.display;
           model.userData.light=art.userData.light;
         }
         model.traverse(m=>{if(m.userData.contact)model.userData.shades.push(m);});
@@ -1178,7 +1183,8 @@ export class View {
   }
   frame(parts,settings,groups) {
     if(this.electrical)return;
-    let changed=false;
+    let changed=false,visualChange=false;
+    this.wet=waterPreview(parts,settings);
     if(settings && this.table.visible!==!!settings.rails){
       this.setTable(!!settings.rails);changed=true;
     }
@@ -1186,6 +1192,8 @@ export class View {
       const m=this.models.get(p.id);if(!m || m.userData.link)continue;
       const data=m.userData;
       data.part=p;
+      if(data.water?.(p.water||this.wet?.get(p.id)?.water))visualChange=true;
+      if(data.display?.(sensorReading(parts,p,this.wet)))visualChange=true;
       data.marker.userData.accent?.set(p.overlap?'#ce3e28':'#0766ff');
       if(data.belt){
         const offset=-(p.beltTravel||0)/(.21*(p.scale||1));
@@ -1245,10 +1253,11 @@ export class View {
       // A released apparatus moves under rigid-body physics. Its idealised
       // ray or wave diagram applies to the static setup only.
       this.toolLines.setGroups(this.h?.editable?.()===false?
-        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups)
+        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups,parts)
     }
     this.velocityArrow();
     if(changed){this.renderer.shadowMap.needsUpdate=true;this.draw();}
+    else if(visualChange)this.draw()
   }
   screenRay(x,y) {
     const r=this.canvas.getBoundingClientRect();

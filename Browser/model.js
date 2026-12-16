@@ -1,3 +1,5 @@
+import {clearWater} from './water.js';
+import {previewFields} from './spatial-fields.js';
 import {make,arrange,attach} from './catalog.js';
 import {start,advance} from './dynamics.js';
 export {make,moving,link,stretch,attach,normalize,center,orientation,WORLD_LIMIT} from './catalog.js';
@@ -6,7 +8,10 @@ const worlds=new WeakMap();
 
 export function layout(parts,edited=0){
   worlds.delete(parts);
-  return arrange(parts,edited);
+  clearWater(parts);
+  arrange(parts,edited);
+  previewFields(parts);
+  return parts;
 }
 
 export function tick(parts,dt,settings){

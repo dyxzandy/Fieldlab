@@ -47,3 +47,8 @@
   #placeBar #placePick{width:40px}
   #placeBar #placePick .art{width:36px}
 }
+#placeGhost.adjusted{color:#00765b}
+#placeGhost.adjusted polygon{fill:#03947717}
+#placeGhost.blocked{color:#ba432d}
+#placeGhost.blocked polygon{fill:#c9543918}
+#inspect #clearSpace{margin-top:7px;color:#9d371e;background:#fff0e8}

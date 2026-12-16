@@ -1,3 +1,4 @@
+import {spatialLight} from './spatial-optics.js';
 // Rays, tubes and cords are scene geometry, not handles. Both renderers
 // depth-test the same meshes; picking remains on each independent instrument.
 import {Group,Mesh,CylinderGeometry,MeshBasicMaterial,Vector3,Box3,PerspectiveCamera} from 'three';
@@ -12,8 +13,14 @@ export class ToolLines extends Group {
     this.time=0;this.last=null;this.enabled=false;
     this.setGroups([])
   }
-  setGroups(groups){
+  setGroups(groups,parts){
     this.rigs=groups.filter(g=>g.rig?.lines);
+    // Reuse the same segment pool for freely placed light sources. Rays
+    // change on motion or adjustment, not on the diagram animation clock.
+    if(parts){
+      const rays=spatialLight(parts,groups);
+      if(rays.length)this.rigs.push({rig:{lines:()=>rays}})
+    }
     this.redraw();
     this.animated=this.visible&&this.rigs.some(g=>g.rig.animated);
     if(!this.animated)this.last=null

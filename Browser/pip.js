@@ -35,7 +35,7 @@ export const sprite=`<svg class="pipBot" viewBox="0 0 100 104" fill="none" aria-
  </g>
 </svg>`;
 
-const labels={blank:'Start blank table',tools:'Browse equipment',setup:'Open designs',shortcuts:'Show shortcuts',guide:'Lab guide',
+const labels={splash:'Prepare a water drop',blank:'Start blank table',tools:'Browse equipment',setup:'Open designs',shortcuts:'Show shortcuts',guide:'Lab guide',
   size:'Open Size',finish:'Finish setup',focus:'Frame selection',frame:'Fit all',camera:'Camera views',
   release:'Release instrument',diagnose:'Show me',snap:'Grid and snapping',diagram:'Show diagram',
   circuits:'Open Circuits',mechanics:'Main canvas',magnetism:'Open Magnetism',labs:'Guided labs',
@@ -177,6 +177,7 @@ export function createPip({$,icon,pic,groups,name,context,act}){
       }
       suggest('What can’t I do?',()=>{query.value='limits';draw()});
       if(state.workspace==='mechanics'&&state.mode==='design'){
+        suggest('Try a splash',()=>{query.value='splash';draw()});
         suggest('Place copies',()=>{query.value='repeat';draw()});
         suggest('Start from scratch',()=>{query.value='blank table';draw()})
       }

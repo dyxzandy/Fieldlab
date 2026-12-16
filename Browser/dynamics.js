@@ -2,6 +2,8 @@ import {resolveLinkContacts} from './link-contact.js';
 import {fixtureValues,isFixture} from './fixture-parts.js';
 import {collider} from './colliders.js';
 import {gateReading} from './gate.js';
+import {startFields,applyFields,sampleFields} from './spatial-fields.js';
+import {startWater,applyWater,sampleWater} from './water.js';
 // Six-degree-of-freedom model. Serialized equipment stays independent of
 // the solver world so a trial can be reset to its exact original design.
 import {
@@ -112,7 +114,8 @@ export function start(parts,settings){
   }
   const links=parts.filter(link);
   for(const p of links)connect(world,p,all.get(p.a),all.get(p.b),springs);
-  return {world,mobile,gates,belts,springs,all,links,time:0,ended:false};
+  const fields=startFields(all,values),water=startWater(all,values,gravity);
+  return {world,mobile,gates,belts,springs,all,links,fields,water,time:0,ended:false};
 }
 function read(p,b,offset){
   const q=b.quaternion;
@@ -133,7 +136,8 @@ export function advance(sim,dt){
   // Subdivide fast movement and stiff, light spring systems without
   // changing the 240 Hz sample clock.
   for(const b of mobile){
-    const p=b._p,acceleration=Math.hypot(p.force,p.sideForce,p.upForce)*b.invMass;
+    const p=b._p,acceleration=(Math.hypot(p.force,p.sideForce,p.upForce)+
+      (p.fieldForce?.length()||0)+(p.waterForce?.length()||0))*b.invMass;
     const spin=b._anchor?b.angularVelocity.length()*b.boundingRadius:0;
     subdivisions=Math.max(subdivisions,Math.ceil((b.velocity.length()+spin+dt*acceleration)*dt/b._maxTravel));
   }
@@ -152,8 +156,12 @@ export function advance(sim,dt){
       b.force.vadd(force,b.force);
     }
     for(const spring of springs)spring.applyForce();
+    applyFields(sim.fields,h);
+    applyWater(sim.water,h);
     if(sim.links.length)resolveLinkContacts(sim.links,sim.all,h);
     world.step(h);
+    sampleFields(sim.fields);
+    sampleWater(sim.water,sim.time+h,h);
     for(const b of mobile){
       const p=b._p;
       b.angularVelocity.vmul(b.angularFactor,b.angularVelocity);

@@ -2,6 +2,7 @@ import {cornerOption} from './size-editor.js';
 import {matchesTool,setupShelf} from './shelf.js';
 import {circuits} from './lessons.js';
 import * as dc from './circuit.js';
+import {alignCorner,assistCircuit,clearCircuit} from './circuit-assist.js';
 import {createTimeGraph,timePanel} from './time-graph.js';
 import {openSweep, ranges} from './sweep.js';
 import {DEG, WORLD_LIMIT} from './catalog.js';
@@ -30,7 +31,7 @@ const fixed=(v,n=3)=>!Number.isFinite(v)?'—':(+v.toFixed(n)).toFixed(n);
 const name=p=>dc.title(p);
 const find=(c,id)=>c.parts.find(p=>p.id===id);
 
-export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive}){
+export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, notify, panel, dialog, close, option, download, controls, guide, view, copy, membership, mark, additive, assistTolerance=()=>0}){
   let c=dc.preset(0), id=c.parts.find(p=>p.kind==='Resistor')?.id, pending=-1, previous, section='Setup';
   let corner=null,syncSize=null;
   const graph=createTimeGraph({$,dialog,download,icon});
@@ -79,6 +80,7 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
   // Validate a rigid transform before changing any component. Internal
   // spacing and terminal identities stay fixed throughout group gestures.
   const members=(source=c)=>source.parts.filter(p=>selection.has(p.id));
+  const stationary=()=>c.parts.filter(p=>!selection.has(p.id));
   const inRange=p=>Math.abs(p.x)<=WORLD_LIMIT&&Math.abs(p.z)<=WORLD_LIMIT;
   function fits(parts,duplicate=false){
     return parts.every(p=>inRange(p)&&
@@ -94,8 +96,9 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     const cx=parts.reduce((a,p)=>a+p.x,0)/parts.length;
     const cz=parts.reduce((a,p)=>a+p.z,0)/parts.length;
     const co=Math.cos(delta*DEG),si=Math.sin(delta*DEG);
-    return parts.map(p=>({...p,yaw:wrap(p.yaw+delta),
-      x:cx+(p.x-cx)*co+(p.z-cz)*si,z:cz-(p.x-cx)*si+(p.z-cz)*co}))
+    const next=parts.map(p=>({...p,yaw:wrap(p.yaw+delta),
+      x:cx+(p.x-cx)*co+(p.z-cz)*si,z:cz-(p.x-cx)*si+(p.z-cz)*co}));
+    return assistTolerance()>0?clearCircuit(next,stationary())??next:next
   }
   function changePose(next){
     if(!next.every(inRange))return notify('Keep positions within ±'+WORLD_LIMIT+' m.');
@@ -130,7 +133,8 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     const transaction={
       update(proposal){
         if(corner!==transaction||picked()!==p)return false;
-        const next=dc.cornerPose(before.c,key,proposal);
+        const request=alignCorner(start,before.c.parts,proposal,assistTolerance());
+        const next=dc.cornerPose(before.c,key,request);
         return !!next&&show(differs(start,next)?next:start)
       },
       finish(cancelled=false){
@@ -144,15 +148,21 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     corner=transaction;
     return transaction
   }
-  function drag(i,x,z){
+  function drag(i,x,z,grid=false){
     const p=find(c,i);if(!p)return;
     if(!previous)previous=snap();
-    const base=members(previous.c),origin=find(previous.c,i);
-    for(const [u,v] of [[x,z],[x,p.z],[p.x,z]]){
+    const base=members(previous.c),origin=find(previous.c,i),fixed=stationary(),tolerance=assistTolerance();
+    let adjusted;
+    if(tolerance>0){
+      const group=moved(base,x-origin.x,z-origin.z);
+      adjusted=assistCircuit(group,fixed,group.find(q=>q.id===i),grid?0:tolerance,p)
+    }
+    if(adjusted&&fits(adjusted.parts))applyPose(adjusted.parts);
+    else for(const [u,v] of [[x,z],[x,p.z],[p.x,z]]){
       const next=moved(base,u-origin.x,v-origin.z);
       if(fits(next)){applyPose(next);break}
     }
-    view?.circuit(c,id,pending);view?.multi([...selection]);guide(p,c.parts.filter(q=>!selection.has(q.id)),true)
+    view?.circuit(c,id,pending);view?.multi([...selection]);guide(p,fixed,true,adjusted?.guides)
   }
   function end(){
     if(previous){
@@ -176,6 +186,11 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     if(kind==='Wire')return wires();
     const before=snap(),p=dc.add(c,kind,view?.center());
     if(!p)return notify('Each circuit holds up to '+dc.MAX_COMPONENTS+' components.');
+    const tolerance=assistTolerance();
+    if(tolerance>0){
+      const next=assistCircuit([p],before.c.parts,p,tolerance)?.parts[0];
+      if(next&&!before.c.parts.some(q=>dc.overlap(next,q,.035)))applyPose([next])
+    }
     remember(before);id=p.id;pending=-1;section='Setup';panel();render();reveal()
   }
   function remove(){
@@ -510,7 +525,7 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
       '<p><b>Time graph.</b> Choose a component and reading in the right sidebar or tap Data on a phone. Drag across the graph to inspect a sample. DC traces are flat until you add a capacitor or inductor. Try Discharge through resistor in RC charging. The meters show steady DC.</p>'+
       '<p><b>Sweep.</b> Under Meter readings, choose Sweep to graph a range of voltages or resistances. Pick a point to apply that setting or export all readings as CSV.</p>'+
       '<p><b>Navigate.</b> Drag the canvas to pan or right-drag to orbit. Scroll or pinch to zoom. Use F to focus the selection. New parts appear near the center of the view.</p>'+
-      '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Move the group by dragging or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
+      '<p><b>Arrange.</b> Shift-click or Shift-drag a box to select parts. On touch, use multi-select. Drag to line up centers or edges and slide clear of other components. Hold X to bypass alignment or turn it off in Grid and snapping. Enter exact coordinates in Pose or use arrow keys for 1 cm steps. Hold Shift for 10 cm steps. Copy with Ctrl or Cmd + D to keep wires inside the group.</p>'+
       '<p><b>Position.</b> Open Pose for exact X, Z and angle. Press R to turn 90°, [ or ] for 15°, or Shift with [ or ] for 1°.</p>'+
       '<p><b>Size.</b> Drag a blue corner to stretch length and width independently. The opposite corner stays fixed and wires follow their terminals. Press S or open Properties → Size to turn on Keep proportions or set each dimension from 50% to 250%. The sliders can move a component to make room. Readings stay the same. Reset size returns all dimensions to 100%.</p>'+
       '<p><b>Record.</b> Save a reading in the notebook or download a CSV. This model uses ideal meters, wires, switches and DC supplies. Lamp resistance is constant.</p>'+

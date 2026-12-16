@@ -7,7 +7,7 @@ export function projectFootprint(source,anchor,yaw,camera,w,h){
   const angle=yaw*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
   const point=new Vector3();
   function project(x,z){
-    point.set(anchor.x+cos*x+sin*z,0,anchor.z-sin*x+cos*z).project(camera);
+    point.set(anchor.x+cos*x+sin*z,anchor.y??0,anchor.z-sin*x+cos*z).project(camera);
     if(!Number.isFinite(point.x+point.y+point.z)||Math.abs(point.z)>1)return null;
     return [(point.x+1)*w/2,(1-point.y)*h/2]
   }
@@ -19,7 +19,7 @@ export function projectFootprint(source,anchor,yaw,camera,w,h){
   return {center,corners:corners.every(Boolean)?corners:[],end:project(x+l,z)}
 }
 
-export function createPlaceMode({$,icon,pic,view,point,place,change}){
+export function createPlaceMode({$,icon,pic,view,point,place,change,preview}){
   const scene=$('#scene'),canvas=$('#world');
   const ghost=document.createElement('div');
   ghost.id='placeGhost';
@@ -46,14 +46,19 @@ export function createPlaceMode({$,icon,pic,view,point,place,change}){
     ghost.hidden=true
   }
   const gesture=window.matchMedia?.('(pointer: coarse)').matches?'Tap':'Click';
-  function setHint(valid=true){
-    const text=!source?'Pick a tool or setup':!valid?'Tilt the view to place':gesture+' to place · Drag to pan';
+  function setHint(valid=true,info){
+    const text=!source?'Pick a tool or setup':!valid?'Tilt the view to place':
+      info?.blocked?'Check clearance':info?.waterDrop?'Drop above water':
+      info?.probe?'Insert probe':info?.balance?'Place on balance':info?.moved?'Moved clear · Hold X to bypass':gesture+' to place · Drag to pan';
     if(hint.textContent!==text)hint.textContent=text
   }
   function refresh(){
     if(!source||!pointer||!view?.camera)return;
-    const anchor=point(pointer);
-    setHint(!!anchor);
+    const at=point(pointer,source.kind);
+    const anchor=at&&preview?preview(source,at,yaw):at;
+    setHint(!!anchor,anchor);
+    ghost.classList.toggle('adjusted',!!anchor?.moved);
+    ghost.classList.toggle('blocked',!!anchor?.blocked);
     const shape=projectFootprint(source,anchor,yaw,view.camera,canvas.clientWidth,canvas.clientHeight);
     ghost.hidden=!shape;
     if(!shape)return;
@@ -103,9 +108,9 @@ export function createPlaceMode({$,icon,pic,view,point,place,change}){
   }
   function tap(e){
     if(!source)return;
-    const anchor=point(e);
+    const anchor=point(e,source.kind);
     setHint(!!anchor);
-    if(anchor)place(source,anchor,yaw)
+    if(anchor){place(source,anchor,yaw);refresh()}
   }
   function follow(e){
     if(!source||e.buttons||e.pointerType==='touch')return hide();

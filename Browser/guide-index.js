@@ -107,7 +107,7 @@ const topics={
   gravity:['Change gravity','gravity vector environment earth moon zero friction floor rails 重力',
     'Choose Environment to adjust downward gravity, horizontal gravity, friction and rails. For weightlessness, set all three gravity components to zero.'],
   guides:['Grid and guides','snap grid guides reference lines alignment 参考线 对齐 网格',
-    'Open Grid and snapping for guides and spacing. G toggles alignment guides and B toggles grid snapping.','snap'],
+    'Auto-adjust lines up edges and centers and clears overlaps on drop. Hold X to bypass it, or switch it off under Grid and snapping. G toggles guides. B toggles grid snapping.','snap'],
   measure:['Measure distance','measure distance ruler length height meter stick tape 尺子 测量',
     'Press M or choose the ruler. Tap two points or drag between them. Switch to a front or side view to measure height.'],
   gate:['Check a photogate','photogate crossing missed collision timing speed count blocked sensor 光电门',
@@ -115,7 +115,7 @@ const topics={
   links:['Connect two pieces','attach join link rope spring rod hinge connector connect endpoints 连接',
     'Place two pieces and choose a connector. At least one end must move. For a hinge, choose the moving piece first. Mounted masses, photogates and other links cannot be endpoints.'],
   collision:['Resolve a collision','collisions impact hit overlap crashing red corner blocked 碰撞',
-    'Solid pieces need clearance at the start. Move them apart or raise one in Pose. The red corners warn you about overlaps. Change restitution before running to vary the bounce.'],
+    'Auto-adjust finds room when you drop a piece. If red corners remain, move it or raise it in Pose. Try a smaller size to pass through a narrow opening.'],
   pendulum:['Make a pendulum','pendulum swinging swing oscillator',
     'Set an anchor above the floor, put a ball below and to one side, then choose Rod to connect them. Leave the ball unpinned and run the trial.'],
   load:['Load a cart','load mass weight cart block mount unload payload 砝码',
@@ -138,8 +138,14 @@ const topics={
     'Choose Record to keep readings in the notebook for this session. Download a CSV before resetting a trial or closing Fieldlab.'],
   limits:['What can’t I do?','limits limitations constraints restrictions unsupported impossible maximum many pieces cannot cant 禁止 限制 不能',
     'A canvas holds up to '+MAX_PARTS+' pieces. You can mix different instruments, but each experiment uses its own model. Complete its setup for graphs. Wires work in Circuits.'],
-  fluids:['Liquids and fields','water fluid liquid dynamics spill pour flow particles simulation magnet light beam collision 流体 液体',
-    'Solid containers can collide. Liquid levels, light rays and field lines are visual. Use the Buoyancy or Hydraulic lift setup for calculated readings.'],
+  fluids:['Drop an object into water','water splash fluid liquid spill pour flow sink float 液体 水花 浮力',
+    'Drag a small object over an open beaker or ripple tank, then press Run. Try 0.25× speed. Change Water fill on the tank or water beaker. Graph buoyancy and displaced water in Live data. Spilled water leaves the vessel and is not collected.','splash'],
+  freeLight:['Build a light path','rays lamp free optics mirror lens screen block beam reflect 光线',
+    'Place a Slit light on its own. Move a lens into the beam, add a mirror or lift a block to intercept the light. A matching slit plate switches to the diffraction diagram.'],
+  fieldMotion:['Make magnets move','attract repel magnet poles polarity charge dipole field 磁力 吸引 排斥',
+    'Place two magnets 20 cm apart with the poles facing. Select one, choose Release, then Run. Turn it 180° to reverse the force. Charges also interact across setups. Try zero gravity to isolate small forces.'],
+  instruments:['Measure by touch','balance pan weigh mass thermometer probe hot cold temperature 温度 天平',
+    'Place a free object on the balance pan and let it settle. For temperature, lower the tip of a thermometer into an open beaker. The readings follow the equipment on the canvas.'],
   models:['Mix different experiments','combine connect circuit mechanics magnetic magnetism battery wires equipment tools workspaces 联动',
     'Mix tools on the main canvas and link compatible readings. Circuit wiring and the magnetic field map have separate workspaces. A nearby magnet does not automatically drive a circuit.'],
   ar:['Can I use AR?','augmented reality ar phone mobile camera android ios 增强现实',
@@ -191,6 +197,11 @@ function relevance(term,words){
 // Prefer a direct explanation for questions about actions or limitations.
 // Simple equipment names stay direct add actions, even when they name a kit.
 function intent(q,state){
+  if(/\b(?:splash|splashes|float|sink|drop.*water|water.*drop|spill|pour)\b|水花|落水/.test(q))return 'fluids';
+  if(/\b(?:light path|light rays?|trace rays?|reflect light|block light|beam of light|laser beam)\b/.test(q))return 'freeLight';
+  if(/\b(?:attract|repel|attraction|repulsion|polarity|magnet.*move|move.*magnet)\b|磁力/.test(q))return 'fieldMotion';
+  if(/\b(?:weigh|weighing|measure temperature|read temperature|how.*(?:thermometer|balance))\b/.test(q))return 'instruments';
+  if(/\b(?:align|line up|auto adjust|bypass snapping)\b|对齐/.test(q))return 'guides';
   if(/\b(?:blank|empty|clear|new) (?:table|canvas|build|sandbox)\b|from scratch|空白/.test(q))return 'blank';
   if(/\b(?:what (?:can|do) (?:i|you|we) not|more than \d+|too many (?:pieces|tools|items)|full canvas)\b/.test(q))return 'limits';
   if(/\b(?:how|can i|what can i)\b.*\b(build|create)\b/.test(q)&&!q.includes('pendulum'))return 'build';
@@ -209,7 +220,7 @@ function intent(q,state){
   if(/\b(?:photogate|gate)\b/.test(q)&&issue.test(q))return 'gate';
   if(/\b(missing|finish|incomplete)\b|缺少/.test(q))return 'setup';
   if(/\b(graphs?|charts?|plot|compare)\b/.test(q)||q.includes('图表'))return 'graph';
-  if(/\b(splash|spill|pour|fluid dynamics|liquid simulation)\b/.test(q))return 'fluids';
+  if(/\b(fluid dynamics|liquid simulation)\b/.test(q))return 'fluids';
   if(/\bblueprints?\b/.test(q))return 'blueprints';
   if(/\b(repeat|repeatedly|repeated|stamp|many copies)\b/.test(q))return 'repeat';
   if(/\b(wasd|explore|fly|roam|walk)\b/.test(q))return 'explore';

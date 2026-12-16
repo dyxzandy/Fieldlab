@@ -253,7 +253,7 @@ const vec=(x=0,y=0,z=0)=>new Vec3(x,y,z);
 const size=(p,name)=>p[name]*p.scale/2;
 const id=p=>p.kind+' '+String(p.id).padStart(2,'0');
 const velocity=(p,editing)=>!moving(p)||p.locked?vec():editing?launch(p):vec(p.vx,p.vy,p.vz);
-const rounded=x=>Math.abs(x)<.00001?'0':Number(x.toPrecision(3)).toString();
+const rounded=x=>Math.abs(x)<1e-10?'0':Math.abs(x)<.001?x.toExponential(2):Number(x.toPrecision(3)).toString();
 function contactPlane(parts,p,settings){
   // Infer a single support geometrically. The saved support ID may be
   // stale during a trial, especially after a cart clears the ramp.
@@ -288,6 +288,8 @@ function forces(parts,p,g,editing){
   add('W','Weight',blue,vec(g.gravityX||0,-g.gravity,g.gravityZ||0).scale(mass*p.gravityScale),false,true);
   const applied=q.vmult(vec(p.force,0,p.sideForce));applied.y+=p.upForce;
   add('F','Applied','#c25207',applied);
+  if(p.waterForce)add('H','Water force','#007a9b',p.waterForce,true);
+  if(p.fieldForce)add('B',p.kind.startsWith('Charge')?'Electric force':'Magnetic force','#7439b0',p.fieldForce,true);
   add('D','Air drag','#527080',v.scale(-p.drag*mass),true);
   const links=parts.filter(t=>t.a===p.id||t.b===p.id),joints=links.filter(t=>t.kind!=='Spring');
   let spring=vec();
@@ -360,7 +362,7 @@ export function freeBody(parts,selected,settings,plane='XY',editing=true){
   const labels=[],arrows=[];
   const largest=Math.max(1e-6,...items.map(({d})=>Math.hypot(d[ax],d[ay])));
   for(const [i,{code,label,c,d,estimate}] of items.entries()){
-    const row=173+i*52;
+    const row=173+i*Math.min(52,255/Math.max(1,items.length-1));
     svg+=dot(664,row-5,14,c)+txt(664,row,code,15,'white',700,'middle')+txt(690,row,label,16,ink,600)+
       txt(861,row,rounded(d[ax]),16,muted,500,'end')+txt(950,row,rounded(d[ay]),16,muted,500,'end')+
       txt(1082,row,(estimate?'≈ ':'')+rounded(d.length()),17,ink,700,'end')+line('M649 '+(row+21)+'H1085','#dee6ef',1);

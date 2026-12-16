@@ -1,3 +1,4 @@
+import {buildWater} from './water-view.js';
 import {toolPoints} from './tool-points.js';
 // Tool dimensions are metres. The local origin is the centre of the base.
 const {PI,cos,sin,hypot,abs}=Math,rad=PI/180,tau=2*PI;
@@ -17,15 +18,25 @@ function stand(g,api,h,tone=blue){
   api.disk(g,silver,0,h/2,0,.008,h,16);
   api.disk(g,dark,0,.031,0,.017,.018,20)
 }
-function dial(g,{box,disk},value){
+function dial(g,{box,disk,THREE},value,live=false){
   for(const [z,r,col] of [[0,.044,dark],[.014,.04,silver],[.017,.036,white]])
     disk(g,col,0,.105,z,r,z?.005:.028,32,PI/2);
   for(let i=0;i<=10;i++){
     const a=(i/10-.5)*PI*1.4;
     box(g,i>8?red:slate,.029*sin(a),.105+.029*cos(a),.020,.0019,.006,.002,0,-a)
   }
-  const a=(value-.5)*PI*1.4;
-  box(g,red,.014*sin(a),.105+.014*cos(a),.022,.003,.029,.002,0,-a);
+  // Keep the moving needle out of the rigid frame's merged geometry.
+  const needle=new THREE.Group();
+  needle.position.set(0,.105,.022);
+  needle.rotation.z=-(value-.5)*PI*1.4;
+  g.add(needle);
+  box(needle,red,0,.014,0,.003,.029,.002);
+  if(live)g.userData.display=reading=>{
+    const angle=-Math.atan(reading?.value??0)*1.4;
+    if(needle.rotation.z===angle)return false;
+    needle.rotation.z=angle;
+    return true
+  };
   disk(g,dark,0,.105,.024,.005,.004,12,PI/2)
 }
 function transparent(api){
@@ -114,7 +125,8 @@ export const kits={
   ripple:[
     tool('RippleTank','Ripple tank',[.55,.33,.058],[0,0],['lambda'],'water waves tray',(g,v,{box})=>{
       box(g,dark,0,.008,0,.55,.016,.33,.005);
-      box(g,'#59cbe1',0,.024,0,.528,.016,.309);
+      buildWater(g,{round:false,level:.032,bottom:.016,halfX:.264,halfZ:.1545,
+        rim:.057,slopeX:0,slopeZ:0},'#50c6e1');
       for(const s of both){
         box(g,slate,.269*s,.032,0,.012,.05,.329,.003);
         box(g,slate,0,.032,.159*s,.535,.05,.012,.003)
@@ -135,8 +147,7 @@ export const kits={
       for(const a of [0,PI/2])box(g,white,0,.134,.02,.027,.004,.002,0,a)
     }),
     tool('CoulombGauge','Force gauge',[.104,.09,.15],[0,.34],['epsilon'],'charges permittivity',(g,v,api)=>{
-      const force=8.98755e-3*v.first*v.second/v.epsilon/(.01*v.distance)**2;
-      stand(g,api,.102,teal);dial(g,api,.5+Math.atan(force)/PI)
+      stand(g,api,.102,teal);dial(g,api,.5,true)
     })
   ],
   pulley:[
@@ -275,6 +286,9 @@ const charges={
   },
   lines([a,b,p],v){
     const out=[];
+    // The Mechanics force layer includes all charges on the canvas in 3D.
+    // Keep the standalone illustration only for unplaced previews.
+    if(a?.fieldForce||b?.fieldForce||p?.electricField)return out;
     if(a&&b){
       const A=point(a,0,.134),B=point(b,0,.134),direction=Math.sign(v.first*v.second);
       const d=hypot(B[0]-A[0],B[2]-A[2]);
