@@ -1,3 +1,4 @@
+import {guidedRay} from './ray-aim.js';
 import {waterPreview} from './water-drop.js';
 import {sensorReading} from './spatial-sensors.js';
 import * as THREE from 'three';
@@ -646,6 +647,7 @@ const build={Cart:cart,Block:block,Mass:weight,Ramp:ramp,Mat:mat,
 const toolArt={THREE,box,disk,skin,group,material,mesh,label};
 // Rebuild meter faces as instruments join or leave an otherwise unchanged rig.
 const displayValues=g=>({...g.values,complete:g.parts.every(Boolean),
+  ...(g.id==='refraction'?{guided:guidedRay(g.parts)}:{}),
   ...(g.id==='buoyancy'&&!g.parts[1]?{submerged:0}:{})});
 export function toolThumbnail(kind){
   const tool=toolByKind(kind);
@@ -1248,12 +1250,12 @@ export class View {
         m.userData.placed=true;changed=true;
       }
     }
-    if(groups||changed&&this.toolLines.rigs.length){
+    if(groups||(changed||visualChange)&&this.toolLines.rigs.length){
       const setups=groups||toolGroups(parts);
       // A released apparatus moves under rigid-body physics. Its idealised
       // ray or wave diagram applies to the static setup only.
       this.toolLines.setGroups(this.h?.editable?.()===false?
-        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups,parts)
+        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups,parts,this.wet)
     }
     this.velocityArrow();
     if(changed){this.renderer.shadowMap.needsUpdate=true;this.draw();}

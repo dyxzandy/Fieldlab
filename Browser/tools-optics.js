@@ -1,4 +1,5 @@
 import {Euler,Vector3} from 'three';
+import {guidedRay,rayEmission,SIDE_PORT} from './ray-aim.js';
 // Optical apparatus is built around an axis 16 cm above the work surface.
 // Lengths in the 3D scene are in metres. Slit widths and fringes are enlarged
 // to make them visible. The numerical readouts retain their original units.
@@ -66,11 +67,28 @@ function imageKit(mirror){
 function rayBox(g,v,a){
   const {box,disk}=a;
   disk(g,navy,0,.009,0,.054,.018,28);
+  disk(g,steel,0,.017,0,.047,.003,28);
   box(g,dark,0,.039,0,.071,.042,.072,.006);
-  disk(g,steel,0,.059,0,.031,.014);
-  disk(g,red,0,.067,0,.025,.003);
-  disk(g,navy,0,.069,0,.008,.004,20);
-  box(g,white,.015*sin(v.angle*rad),.069,.015*cos(v.angle*rad),.006,.002,.006)
+  disk(g,steel,0,.059,0,.031,.004);
+  disk(g,red,0,.0645,0,.030,.007,32);
+  disk(g,'#fc664a',0,.067,0,.0302,.0012,32);
+  disk(g,navy,0,.069,0,.011,.003,24);
+  disk(g,steel,0,.0705,0,.008,.001,24);
+  disk(g,v.guided?dark:'#ff683b',0,.07125,0,.005,.0005,24);
+  if(!v.guided){
+    // The end of the visible aperture coincides with the free beam's origin.
+    disk(g,'#fff3d5',0,.07175,0,.0028,.0005,16);
+    return
+  }
+  // On the original protractor bench a rotating side port sends light
+  // across the scale. Its white index indicates the angle from the normal.
+  const angle=v.angle*rad;
+  box(g,white,.017*sin(angle),.0685,.017*cos(angle),.003,.001,.008).rotation.y=angle;
+  for(const [r,near,far,color] of [[.008,.033,.051,navy],[.007,.051,.052,steel],
+    [.0048,.052,SIDE_PORT-.0002,red],[.0024,SIDE_PORT-.0002,SIDE_PORT,white]]){
+    const distance=(near+far)/2;
+    disk(g,color,distance*sin(angle),.037,distance*cos(angle),r,far-near,18).rotation.set(half,angle,0,'YXZ')
+  }
 }
 function interfaceBlock(g,v,{mesh,THREE,box}){
   for(const [i,n] of [v.n1,v.n2].entries()){
@@ -245,13 +263,14 @@ const refraction={
     const [x,z]=unit(box,block),y=yaw(block);
     return {angle:Math.atan2(abs(x*cos(y)-z*sin(y)),abs(x*sin(y)+z*cos(y)))/rad}
   },
-  lines([box,block],v){
-    if(!box||!block)return [];
+  lines(parts,v){
+    if(!guidedRay(parts))return [];
+    const [box,block]=parts;
     const center=point(block,.024),[x,z]=unit(box,block),y=yaw(block);
     const a=v.angle*rad,side=Math.sign(x*cos(y)-z*sin(y))||1,front=Math.sign(x*sin(y)+z*cos(y))||1;
     const end=(u,w)=>at(center,.26*(u*side*cos(y)+w*front*sin(y)),0,.26*(w*front*cos(y)-u*side*sin(y)));
     const ratio=v.n1*sin(a)/v.n2;
-    const out=[line(point(box,.037),center,red,.0028)];
+    const out=[line(rayEmission(box,parts).origin.toArray(),center,red,.0028)];
     if(v.n1!==v.n2)out.push(line(center,end(sin(a),-cos(a)),red,ratio>=1 ? .0028 : .0014));
     if(ratio<1)out.push(line(center,end(ratio,sqrt(1-ratio*ratio)),red,.0025));
     return out

@@ -1,5 +1,4 @@
-import {createGuideIndex} from './guide-index.js';
-import {toolByKind} from './tools.js';
+import {createGuideIndex,instrumentTip} from './guide-index.js';
 
 // Pip is a pocket-sized survey robot. A compass in the shell doubles as
 // the status light when the selected experiment needs attention.
@@ -36,7 +35,8 @@ export const sprite=`<svg class="pipBot" viewBox="0 0 100 104" fill="none" aria-
 </svg>`;
 
 const labels={splash:'Prepare a water drop',blank:'Start blank table',tools:'Browse equipment',setup:'Open designs',shortcuts:'Show shortcuts',guide:'Lab guide',
-  size:'Open Size',finish:'Finish setup',focus:'Frame selection',frame:'Fit all',camera:'Camera views',
+  size:'Open Size',finish:'Add optional pieces',focus:'Frame selection',frame:'Fit all',camera:'Camera views',
+  aimWater:'Aim at water',refraction:'Try water refraction',
   release:'Release instrument',diagnose:'Show me',snap:'Grid and snapping',diagram:'Show diagram',
   circuits:'Open Circuits',mechanics:'Main canvas',magnetism:'Open Magnetism',labs:'Guided labs',
   graph:'Open graph',repeat:'Place repeatedly',explore:'Explore',blueprints:'Blueprints',reset:'Reset trial'};
@@ -79,7 +79,7 @@ export function createPip({$,icon,pic,groups,name,context,act}){
     launch.classList.toggle('pipAlert',!!issue);
     launch.title=issue?issue.message+' Ask Pip for help.':'Ask Pip · Find tools and get help (Ctrl / ⌘ + K)';
     launch.setAttribute('aria-label',issue?launch.title:'Ask Pip');
-    launch.querySelector('span').textContent=issue?'Check setup':'Ask Pip';
+    launch.querySelector('span').textContent=issue?'Check design':'Ask Pip';
     if(!box.hidden)draw()
   }
   function open(){
@@ -157,16 +157,15 @@ export function createPip({$,icon,pic,groups,name,context,act}){
       for(const hit of hits.slice(4,24))hit.type==='help'?answer(hit):row(hit);
       suggest('Back to tips',()=>{query.value='';draw();query.focus()})
     }else{
+      const instrument=state.workspace==='mechanics'&&state.mode==='design'&&instrumentTip(state);
       if(state.problem)answer(tip(state.problem.message,state.problem.hint,state.problem.ids?'diagnose':state.problem.action));
       else if(state.mode!=='design')answer(tip('Your trial is '+(state.mode==='run'?'running.':'paused.'),
         'Use Customize to graph force or acceleration. Export any data you need before resetting to edit.','graph'));
-      else if(state.missing.length)answer(tip('Complete '+state.rigTitle,'Add '+state.missing.join(', ')+'. You can also use this piece on its own.','finish'));
-      else if(state.rigTitle)answer(tip(state.rigTitle,state.question,'graph'));
+      else if(instrument)answer(instrument);
       else if(state.workspace==='mechanics')answer(tip('What would you like to build?',
         'Try a lens beside the ramp or a pulley above a cart. Search for a tool, add a whole setup, or ask why something won’t move.','tools'));
       else answer(tip('Try a different measurement',state.question||'Search for equipment by name, or ask me how to use a control.','graph'));
       if(state.workspace==='mechanics'&&state.mode==='design'){
-        if(toolByKind(state.selected?.kind)&&state.selected.locked)row(command('release'));
         row(command('explore'));row(command('blueprints'));
         suggest('Try a challenge',()=>{
           const [id,title,detail]=experiments[trial++%experiments.length];
@@ -177,6 +176,8 @@ export function createPip({$,icon,pic,groups,name,context,act}){
       }
       suggest('What can’t I do?',()=>{query.value='limits';draw()});
       if(state.workspace==='mechanics'&&state.mode==='design'){
+        if(instrument?.action!=='aimWater'&&instrument?.action!=='refraction')
+          suggest('Bend light in water',()=>{query.value='water refraction';draw()});
         suggest('Try a splash',()=>{query.value='splash';draw()});
         suggest('Place copies',()=>{query.value='repeat';draw()});
         suggest('Start from scratch',()=>{query.value='blank table';draw()})

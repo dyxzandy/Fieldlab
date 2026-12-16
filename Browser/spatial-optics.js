@@ -4,14 +4,17 @@ import {Vector3,Matrix3} from 'three';
 import {rotation,center,link,cartGeometry} from './catalog.js';
 import {isFixture,fixtureParts,fixtureValues} from './fixture-parts.js';
 import {toolPoints} from './tool-points.js';
-import {allTools} from './tools.js';
+import {allTools,toolGroups} from './tools.js';
+import {opticalVolume,opticalBoundary,refractRay} from './refractive-volume.js';
+import {rayEmission} from './ray-aim.js';
 
 const {frame}=toolPoints({all:allTools});
 const V=(...a)=>new Vector3(...a);
 const {abs,min,max,sqrt}=Math;
 const EPS=1e-7;
-const lamps=new Set(['SlitSource','GratingSource','PolarLamp']);
+const lamps=new Set(['SlitSource','GratingSource','PolarLamp','RayBox']);
 function independent(parts,p,active){
+  if(p.kind==='RayBox')return true;
   if(!lamps.has(p.kind))return false;
   if(p.kind==='PolarLamp'&&p.params.input<=0)return false;
   if(active&&!active.has(p.station))return true;
@@ -26,7 +29,7 @@ function tone(n){
 
 // Transform each solid once. Rays in these coordinates keep their world
 // distance parameter but intersect unit boxes, disks and spheres.
-function shapes(p,values,add){
+function shapes(p,values,add,wet){
   const q=rotation(p),c=V().copy(center(p)),s=p.scale;
   function primitive(offset,axes,type='box'){
     const [a,b,d]=axes.map(v=>V().copy(v).applyQuaternion(q));
@@ -35,6 +38,13 @@ function shapes(p,values,add){
     add({p,type,matrix,radius,at:V().copy(offset).applyQuaternion(q).add(c)})
   }
   if(isFixture(p)){
+    if(['GraduatedBeaker','HotBeaker','CoolBeaker','RippleTank','OpticalBlock'].includes(p.kind)){
+      const medium=opticalVolume(p,wet);
+      if(medium)add(medium);
+      // Thin clear walls have negligible path length here. The ripple
+      // tank has a solid opaque deck and rim, even when emptied.
+      if(p.kind!=='RippleTank')return
+    }
     const optic=p.kind==='GlassLens'||p.kind==='CurvedMirror';
     const filter=/^Polarizer[ABC]$/.test(p.kind);
     if(optic||filter){
@@ -128,19 +138,25 @@ function intersection(type,o,d){
   return leave>=enter?enter:Infinity
 }
 
-function trace(out,scene,source,origin,dir,color,radius){
-  let left=3,previous=source,polarization;
+function trace(out,scene,source,origin,dir,color,radius,branch=false,left=3){
+  let previous=branch?null:source,polarization,reflection;
   const rel=V(),v=V();
   for(let pass=0;pass<=8&&left>EPS;pass++){
     let distance=dir.y<0?min(left,-origin.y/dir.y):left;
-    if(distance<=EPS)return;
-    let redirect=null;
+    if(distance<=EPS)break;
+    let redirect=null,hitId=null;
     for(const shape of scene){
       if(shape.p===previous)continue;
       rel.subVectors(origin,shape.at);
       const t=-rel.dot(dir),r=shape.radius;
       if(t< -r||t>distance+r||rel.lengthSq()-t*t>r*r)continue;
-      if(shape.type==='plane'){
+      if(shape.type==='volume'){
+        const hit=opticalBoundary(shape,rel,dir,distance);
+        if(hit){
+          distance=hit.distance;hitId=shape.p.id;
+          redirect=shape.p.kind==='RippleTank'&&hit.surface!=='water'?null:hit
+        }
+      }else if(shape.type==='plane'){
         const cos=dir.dot(shape.normal);
         if(abs(cos)<EPS)continue;
         const range=-rel.dot(shape.normal)/cos;
@@ -148,23 +164,32 @@ function trace(out,scene,source,origin,dir,color,radius){
         rel.addScaledVector(dir,range);
         const position=rel.dot(shape.y)**2+rel.dot(shape.z)**2;
         if(position>shape.outer)continue;
-        distance=range;redirect=position<=1?shape:null
+        distance=range;hitId=shape.p.id;redirect=position<=1?shape:null
       }else{
         const hit=intersection(shape.type,rel.applyMatrix3(shape.matrix),v.copy(dir).applyMatrix3(shape.matrix));
-        if(hit<distance){distance=hit;redirect=null}
+        if(hit<distance){distance=hit;hitId=shape.p.id;redirect=null}
       }
     }
-    if(distance<=EPS)return;
+    if(distance<=EPS)break;
     const end=origin.clone().addScaledVector(dir,distance);
-    out.push({a:origin.toArray(),b:end.toArray(),color,radius});
-    if(!redirect)return;
+    const segment={a:origin.toArray(),b:end.toArray(),sourceId:source.id,hitId,branch,color,radius};
+    out.push(segment);
+    if(!redirect)break;
     const {p,normal}=redirect;
-    if(redirect.filter){
+    if(redirect.type==='boundary'){
+      const {out:transmitted,bounce,reading:r}=refractRay(dir,redirect);
+      segment.refraction=r;
+      // Draw at most one secondary reflection per ray. Total internal
+      // reflection remains part of the primary path with full intensity.
+      if(!branch&&!reflection&&!r.reflected&&r.power>.001&&r.incident>.01)
+        reflection={origin:end,dir:bounce,left:left-distance,radius:radius*max(.33,sqrt(r.power))};
+      if(!r.reflected)radius*=sqrt(1-r.power);
+      dir=transmitted
+    }else if(redirect.filter){
       const angle=(p.params.first??p.params.middle??p.params.last)*Math.PI/180;
       const axis=redirect.z.clone().normalize().multiplyScalar(Math.cos(angle))
         .addScaledVector(redirect.y.clone().normalize(),Math.sin(angle));
       radius*=polarization?abs(axis.dot(polarization)):Math.SQRT1_2;
-      if(radius<.00015)return;
       polarization=axis
     }else{
       // Paraxial thin-element law in both transverse directions. A mirror
@@ -174,11 +199,13 @@ function trace(out,scene,source,origin,dir,color,radius){
       if(mirror)dir.addScaledVector(normal,-2*cos);
       dir.addScaledVector(rel.subVectors(end,redirect.at),-abs(cos)*power).normalize()
     }
-    left-=distance;origin=end;previous=p
+    if(radius<.00015)break;
+    left-=distance;origin=end;previous=redirect.type==='boundary'?null:p
   }
+  if(reflection)trace(out,scene,source,reflection.origin,reflection.dir,color,reflection.radius,true,reflection.left)
 }
 
-export function spatialLight(parts,activeGroups){
+export function spatialLight(parts,activeGroups,wet){
   if(!parts.some(p=>lamps.has(p.kind)))return [];
   // A released component hides its guided diagram during a trial. Its
   // source still emits from its current pose like any standalone lamp.
@@ -186,8 +213,17 @@ export function spatialLight(parts,activeGroups){
   const sources=parts.filter(p=>independent(parts,p,active));
   if(!sources.length)return [];
   const scene=[],out=[],values=fixtureValues(parts);
-  for(const p of parts)if(!link(p))shapes(p,values,s=>scene.push(s));
+  const rayBoxes=new Map();
+  if(sources.some(p=>p.kind==='RayBox')){
+    for(const g of toolGroups(parts))if(g.id==='refraction')rayBoxes.set(g.uid,g.parts)
+  }
+  for(const p of parts)if(!link(p))shapes(p,values,s=>scene.push(s),wet);
   for(const p of sources){
+    if(p.kind==='RayBox'){
+      const {origin,dir}=rayEmission(p,rayBoxes.get(p.station));
+      trace(out,scene,p,origin,dir,'#e32e3e',.0025);
+      continue
+    }
     const f=frame(p),d=V(1,0,0).applyQuaternion(rotation(p));
     const polar=p.kind==='PolarLamp',color=polar?'#f1b136':tone(p.params.wavelength);
     const strength=polar?sqrt(p.params.input/500):1;

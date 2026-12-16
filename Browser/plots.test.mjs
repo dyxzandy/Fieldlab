@@ -1,12 +1,76 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {alignTraces, makeTrace, nearestSample, pinTrial, plotBounds, plotRows, timeTicks} from './plots.js';
+import {alignTraces, compatibleAxes, makeTrace, nearestSample, pinTrial, plotBounds, plotDefaults, plotRows, timeTicks} from './plots.js';
+import {appendInstrument, instrumentIds} from './instrument-data.js';
+import {allTools} from './tools.js';
 import {preset, tick} from './model.js';
 import {environment} from './lessons.js';
 
 const ball={id:1,label:'Ball 01',mass:.5};
 const sample=(t,v)=>({t,data:{1:[Math.abs(v),2*t,.25*v*v,-3,.6,0,v,-.45,.3,.1,.2,-.2]}});
 const run=()=>({runId:1,lesson:'Free fall',samples:[sample(0,1),sample(1,-2)]});
+
+test('A lone instrument has graph axes without a setup, even when pinned',()=>{
+  for(const [kind,metric] of Object.entries({
+    Cart:'speed',RayBox:'incidence',OpticalBlock:'incidence',ThermalProbe:'probeTemperature',
+    LabBalance:'panLoad',Gate:'crossings',GraduatedBeaker:'waterDepth',ElectricProbe:'electricField'
+  })){
+    const defaults=plotDefaults({kind,locked:true});
+    assert.equal(defaults.metric,metric,kind);
+    assert.equal(defaults.xMetric,'time');
+    assert.equal(defaults.compare,metric==='incidence'?'metric:refraction':'none',kind);
+  }
+  for(const {kind} of allTools){
+    const body={kind,locked:true};
+    const {metric}=plotDefaults(body);
+    assert(compatibleAxes(body,metric),kind);
+    assert.notEqual(metric,'speed',kind);
+    for(const id of instrumentIds(body)){
+      const trace=makeTrace(run(),{...body,id:1,label:kind},id);
+      assert.equal(plotRows([trace]).length,3);
+    }
+  }
+});
+
+test('Comparison instruments must support both chosen axes',()=>{
+  const ray={kind:'RayBox'},block={kind:'OpticalBlock'},cup={kind:'HotBeaker'};
+  assert(compatibleAxes(ray,'refraction','incidence'));
+  assert(compatibleAxes(block,'refraction','incidence'));
+  assert(!compatibleAxes(block,'refraction','beamDistance'));
+  assert(!compatibleAxes(cup,'refraction'));
+  assert(!compatibleAxes(cup,'y','refraction'));
+  assert(compatibleAxes(cup,'speed','y'));
+  assert(!compatibleAxes(undefined,'speed'));
+});
+
+test('A stationary gate records zero crossings before the first speed reading',()=>{
+  const gate={kind:'Gate',id:1,label:'Gate 01',gateCount:0};
+  const sample=t=>({t,data:{1:appendInstrument(Array(27).fill(0),[gate],gate)}});
+  const samples=[sample(0)];
+  Object.assign(gate,{gateCount:1,gateSpeed:2.5,gateTime:.4});
+  samples.push(sample(.4));
+  const traces=['crossings','gateSpeed'].map(id=>makeTrace({runId:8,samples},gate,id));
+  assert.deepEqual(plotRows(traces).slice(1),[[0,0,''],[.4,1,2.5]]);
+});
+
+test('Pinned optical graphs retain zero angles and leave gaps at a missed or totally reflected ray',()=>{
+  const ray={kind:'RayBox',id:2,label:'Ray box 02',locked:true};
+  const sample=(t,refraction)=>{
+    const light={sourceId:2,a:[0,1,0],b:[0,0,0],refraction};
+    return {t,data:{2:appendInstrument(Array(27).fill(0),[ray],ray,[light])}};
+  };
+  const state={runId:14,samples:[
+    sample(0),sample(1,{incident:0,transmitted:0}),sample(2,{incident:35,transmitted:23}),
+    sample(3,{incident:65,transmitted:null})
+  ]};
+  const saved=pinTrial(state,ray);
+  state.samples[2].data[2].fill(0);
+  const traces=['incidence','refraction'].map(id=>makeTrace(saved,saved.body,id));
+  assert.deepEqual(plotRows(traces),[
+    ['time_s','trial_14_ray_box_02_incidence_deg','trial_14_ray_box_02_refraction_deg'],
+    [0,'',''],[1,0,0],[2,35,23],[3,65,'']
+  ]);
+});
 
 test('A pinned run preserves the original mass, samples and signed physical quantities',()=>{
   const state=run(), body={...ball}, saved=pinTrial(state,body);

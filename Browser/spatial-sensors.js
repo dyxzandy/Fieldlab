@@ -30,7 +30,7 @@ function thermometer(parts,probe,preview){
         tip[0]-vessel.x,tip[1]-vessel.y,tip[2]-vessel.z));
       // Match the calibrated graduations in the design preview. During a
       // trial the solver already accounts for all displaced liquid.
-      if(!vessel.water&&vessel.kind==='GraduatedBeaker'&&water&&local.y>water.level){
+      if(!vessel.water&&!preview?.get(vessel.id)?.water&&vessel.kind==='GraduatedBeaker'&&water&&local.y>water.level){
         const block=parts.find(p=>p.station===vessel.station&&p.kind==='ImmersionBlock');
         if(block){
           const displaced=block.params.volume*block.params.submerged/100;

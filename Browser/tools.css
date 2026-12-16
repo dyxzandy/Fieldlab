@@ -85,3 +85,12 @@
 #spatial b{font-variant-numeric:tabular-nums;font-weight:600;color:#18364a}
 #inspect #waterDrop{width:100%;margin-top:8px;gap:6px}
 #labOutput:not(:empty):before{content:'Setup model';display:block;margin-top:12px;color:#546477;font-size:12px;font-weight:620}
+.beamControls{display:flex;gap:8px;align-items:stretch;margin:0 0 10px}
+.beamControls>*{flex:1;min-width:0;white-space:nowrap}
+.beamControls select{background:var(--paper,#fff);color:inherit;padding:6px;border:1px solid #d6dfea;border-radius:6px;font:inherit;font-size:12px}
+.optionalRig{margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px}
+.optionalRig>summary{cursor:pointer;font-size:12px;font-weight:600;color:#53677d}
+.optionalRig[open]>summary{margin-bottom:10px}
+#side #spatial + .sections button:first-child{flex:1.45}
+#side .beamControls button{font-size:12px;padding:5px;gap:5px}
+#side [data-param=aimAngle]{margin:5px 0 12px}

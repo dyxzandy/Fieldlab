@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createGuideIndex} from './guide-index.js';
+import {createGuideIndex,instrumentTip} from './guide-index.js';
 import {inventory} from './tool-shelf.js';
 import {MAX_PARTS} from './capacity.js';
 import {MAX_COMPONENTS,MAX_WIRES} from './circuit.js';
@@ -81,7 +81,11 @@ test('Live blockers, missing parts and selected instruments affect only the curr
   assert.equal(top(query,{blocked:{message:blocked,hint:'Try lifting.'}}).detail,blocked+' Try lifting.');
   assert.notEqual(top(query).detail,blocked);
   const state=Object.freeze({mode:'design',selected:Object.freeze({kind:'GlassLens',locked:true}),missing:['Object arrow','Optical ruler']});
-  const finish=top('Why can’t I graph?',state);
+  assert.equal(top('Why can’t I graph?',state).action,'graph');
+  assert.equal(top('Why can’t I graph this incomplete setup?',state).action,'graph');
+  assert.equal(top('Can I run with missing pieces?',state).id,'run');
+  assert.equal(top('Don’t complete the setup',state).id,'standalone');
+  const finish=top('finish setup',state);
   assert.equal(finish.action,'finish');
   for(const part of state.missing)assert.ok(finish.detail.includes(part));
   assert.equal(top('How do I release this?',state).action,'release');
@@ -91,4 +95,40 @@ test('Live blockers, missing parts and selected instruments affect only the curr
   assert.match(top('run',{workspace:'circuits'}).detail,/circuit updates/);
   assert.match(top('run',{mode:'pause'}).detail,/Resume/);
   assert.equal(top('Why can’t I add a piece?',{mode:'pause'}).id,'edit')
+});
+
+test('Each independent instrument gets a usable tip, and pinned tools can run and graph',()=>{
+  for(const {kind,core} of inventory(groups,name).tools){
+    if(core)continue;
+    const state={workspace:'mechanics',mode:'design',selected:{kind,locked:true},rigTitle:'Guided lab',missing:['Other piece']};
+    const tip=instrumentTip(state);
+    assert.ok(tip?.title&&tip.detail,kind);
+    assert.notEqual(tip.action,'finish',kind);
+    assert.doesNotMatch(tip.detail,/other piece|finish setup|missing|complete the setup/iu);
+    for(const query of ['can I run this pinned?', 'why can’t I graph?', 'do I need to finish a setup?']){
+      const hits=find(query,state);
+      assert.ok(hits.length);
+      assert.ok(hits.every(hit=>hit.action!=='finish'&&hit.action!=='release'),kind);
+      assert.doesNotMatch(hits[0].detail,/other piece|unpinned body|finish setup/i)
+    }
+  }
+  assert.equal(instrumentTip({selected:{kind:'Cart'}}),null);
+  assert.equal(top('I need a lens setup').type,'kit');
+  assert.equal(top('I still need setup').id,'standalone')
+});
+
+test('Pip aims the existing ray box into water before suggesting any new equipment',()=>{
+  const pair={workspace:'mechanics',mode:'design',selected:{kind:'RayBox',locked:true},missing:['Optical media','Protractor'],canAimWater:true};
+  for(const query of ['refraction','water refraction','how to aim?', 'shine a light on water','ray box and beaker','why isn’t my ray box working?','光线折射']){
+    const hit=top(query,pair);
+    assert.equal(hit.action,'aimWater',query);
+    assert.doesNotMatch(hit.detail,/protractor|optical media|guided|setup/i)
+  }
+  assert.equal(instrumentTip(pair).action,'aimWater');
+  assert.equal(instrumentTip({...pair,selected:{kind:'GraduatedBeaker'}}).action,'aimWater');
+  assert.equal(top('refraction',{...pair,mode:'run'}).action,undefined);
+  assert.equal(top('refraction',{...pair,canAimWater:false}).action,'refraction');
+  assert.equal(top('Ray box',pair).id,'RayBox');
+  assert.equal(top('Refraction setup',pair).type,'kit');
+  assert.equal(top('Refraction setup',pair).id,'refraction')
 });

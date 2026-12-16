@@ -54,7 +54,7 @@ const names={
   AtwoodPulley:'滑轮',HangingLeft:'左砝码',HangingRight:'右砝码',TravelRuler:'直尺',
   GraduatedBeaker:'烧杯 量杯',ImmersionBlock:'浸没物体',SpringScale:'弹簧秤 测力计',RetortStand:'铁架台',
   PumpPiston:'活塞',HydraulicGauge:'油压表',GlassLens:'lenses 透镜 凸透镜 凹透镜',LensArrow:'物箭头',
-  CurvedMirror:'镜子 反射镜 凸面镜 凹面镜',RayBox:'光线盒',RayProtractor:'量角器',OpticalRule:'光具座',
+  CurvedMirror:'镜子 反射镜 凸面镜 凹面镜',RayBox:'raybox 光线盒',RayProtractor:'量角器',OpticalRule:'光具座',
   SlitPlate:'双缝',SlitScreen:'光屏',GratingPlate:'光栅',PolarizerA:'偏振片',PolarSensor:'光度计',
   WaveString:'琴弦',TuningFork:'音叉',AirColumn:'共鸣管',RippleTank:'水波槽',RippleProbe:'探头',
   MixingCup:'量热器',ThermalProbe:'温度计',LabBalance:'天平',GasSyringe:'注射器',GasGauge:'压力表',
@@ -75,7 +75,9 @@ const topics={
   blank:['Start from scratch','blank empty sandbox clear canvas new build 空白',
     'Start with an empty Mechanics canvas. This replaces the current layout. Undo restores it, or save a copy in Designs first.','blank'],
   build:['Build an experiment','start blank table build create sandbox creative open world explore freedom placing tools equipment how play 搭建 自由',
-    'Choose a tool and place it anywhere on the canvas. Mix pieces from different topics. For a quick start, add a setup, then move or remove individual parts.','tools'],
+    'Use Tools to place individual pieces on the canvas, then press Run. Mix instruments from different topics. Try pointing a ray box into a beaker of water.','tools'],
+  standalone:['Use a tool on its own','standalone alone independent optional required need setup without free mix match 自由实验 单独',
+    'Press Run with just the pieces you placed. Pinned instruments work in place. Choose Release only if you want gravity or collisions to move them. Guided setups are optional.'],
   blueprints:['Save a blueprint','blueprints blueprint reusable assembly save group paste selection build 蓝图',
     'Select a group, open Blueprints and save the selection. Place copies of that build anywhere on the canvas.','blueprints'],
   explore:['Explore the canvas','explore walk move camera free flight fly roam wasd world 探索 漫游',
@@ -92,14 +94,14 @@ const topics={
     'Select the pieces, then choose Copy or press Ctrl or Cmd + D. Links and wires between selected endpoints are copied with them.'],
   size:['Stretch or resize','resize stretch scale size ratios proportions wider length width height bigger blue corners 调整大小 拉伸 缩放',
     'Drag a blue corner for independent length and width. Press S for individual dimensions or Keep proportions. Round bases use a diameter. Resizing keeps mass fixed.','size'],
-  setup:['Complete a setup','finish missing parts pieces setup kit complete tools reading graph 缺少 配齐',
-    'Select an instrument. In Properties, choose a missing piece or Finish setup to add the rest. A complete setup can graph its readings.'],
+  setup:['Optional guided experiments','finish missing parts pieces setup kit complete 缺少 配齐',
+    'Choose Setups in Equipment for a guided experiment. Use Tools to add equipment one piece at a time. You can run the pieces you already have.'],
   arrange:['Move between setups','join separate split align setup regroup station rearrange detach 组合',
-    'Open the setup number in Properties to separate an instrument, join a compatible setup with an empty slot, or align the pieces again.'],
+    'Open the guided options in Properties to separate a piece, group compatible instruments or align them again.'],
   transfer:['Use a reading','transfer link connect across experiments values units readings 读数',
     'Choose Use a reading on a complete setup. Only compatible units and values within the destination range appear. A link cannot create a feedback loop.'],
   release:['Let an instrument move','unpin release anchored gravity drop falling instrument rigid body physics free dynamic static 固定 解锁',
-    'Select an instrument and choose Release under Properties → Setup. Body mass starts at 0.25 kg and affects motion. The experiment’s calculations use the setup controls. Choose Pin to fix it again.'],
+    'Pinned instruments work in place. To let gravity and collisions move one, select it and choose Release under Properties → Instrument. Choose Pin to fix it again.'],
   motion:['Control motion','speed velocity force spin arrows acceleration initial momentum apply push movement 施加力 速度',
     'Select an unpinned body and open Motion. Set speed, force or spin on each axis. Amber arrows show applied forces. Check Body for locked axes.'],
   fall:['Test free fall','free fall drop gravity experiment',
@@ -121,7 +123,7 @@ const topics={
   load:['Load a cart','load mass weight cart block mount unload payload 砝码',
     'Place a mass on a cart or block with Snap to supports on. Each holds one attached mass. Drag the mass off to unload it.'],
   run:['Run a trial','run play start experiment simulate simulation pause restart stopped step 运行 开始',
-    'Add at least one unpinned body. Separate overlapping pieces, lift anything below the floor and check the rails. Press Space to run or pause. A trial lasts up to 30 seconds.'],
+    'Press Run or Space to start a trial with the pieces on the canvas. Pinned instruments work in place. Press Space again to pause. A trial lasts up to 30 seconds.'],
   edit:['Return to editing','edit trial reset paused stuck delete move add during running locked 修改',
     'Export trial data first. Reset restores the starting layout and clears the current trial graph. You can then move, resize or add pieces.'],
   graph:['Plot a measurement','chart plot graph time customize compare data speed force acceleration momentum energy axes 曲线 图表 加速度',
@@ -137,11 +139,13 @@ const topics={
   record:['Keep your data','csv record measurements export data notebook history 记录',
     'Choose Record to keep readings in the notebook for this session. Download a CSV before resetting a trial or closing Fieldlab.'],
   limits:['What can’t I do?','limits limitations constraints restrictions unsupported impossible maximum many pieces cannot cant 禁止 限制 不能',
-    'A canvas holds up to '+MAX_PARTS+' pieces. You can mix different instruments, but each experiment uses its own model. Complete its setup for graphs. Wires work in Circuits.'],
+    'A canvas holds up to '+MAX_PARTS+' pieces. Mix instruments in Mechanics and use Live data for graphs. Some guided formulas have their own inputs. Wire components in Circuits.'],
   fluids:['Drop an object into water','water splash fluid liquid spill pour flow sink float 液体 水花 浮力',
     'Drag a small object over an open beaker or ripple tank, then press Run. Try 0.25× speed. Change Water fill on the tank or water beaker. Graph buoyancy and displaced water in Live data. Spilled water leaves the vessel and is not collected.','splash'],
   freeLight:['Build a light path','rays lamp free optics mirror lens screen block beam reflect 光线',
-    'Place a Slit light on its own. Move a lens into the beam, add a mirror or lift a block to intercept the light. A matching slit plate switches to the diffraction diagram.'],
+    'Point the ray box at a lens, a mirror or a beaker of water. Drag an object across the beam to see where the light stops.'],
+  waterLight:['Bend light in water','ray box beam aim water beaker refraction snell angle bend 折射 光线 水',
+    'Aim a ray box at the water surface from above. Try a slanted beam, then aim straight down. Watch how the ray changes direction as it enters the water.','refraction'],
   fieldMotion:['Make magnets move','attract repel magnet poles polarity charge dipole field 磁力 吸引 排斥',
     'Place two magnets 20 cm apart with the poles facing. Select one, choose Release, then Run. Turn it 180° to reverse the force. Charges also interact across setups. Try zero gravity to isolate small forces.'],
   instruments:['Measure by touch','balance pan weigh mass thermometer probe hot cold temperature 温度 天平',
@@ -176,6 +180,8 @@ function normalize(s){
 }
 const skip=new Set('the a an i we you my me pip please some what can could would where is are this that find get give locate search for tell show add need want like put make place use open in on of do does did from to into with and it'.split(' '));
 const issue=/\b(why|cannot|cant|wont|doesnt|isnt|stuck|blocked|broken|wrong|failed|fail|missing|unable|trouble)\b|不能|无法/;
+const rayTerm=/\bray ?box\b|光线盒/;
+const openWater=new Set(['GraduatedBeaker','HotBeaker','CoolBeaker','RippleTank']);
 
 // Allow a single typo, including two adjacent letters in reverse order. Never
 // fuzz short catalog words such as AR and LED into unrelated tools.
@@ -197,6 +203,16 @@ function relevance(term,words){
 // Prefer a direct explanation for questions about actions or limitations.
 // Simple equipment names stay direct add actions, even when they name a kit.
 function intent(q,state){
+  if(/\b(standalone|independent|on (?:its|my) own|without (?:a |the )?(?:full |complete )?(?:setup|kit)|no setup|skip setup|alone)\b|单独|无需套装/.test(q)||
+      /\b(setup|kit)\b/.test(q)&&/\b(must|required|mandatory|optional|require|requires|requiring|have to|dont want|dont (?:need|finish|complete)|still need|forced?|need (?:the |a |to |full |complete )*setup|do i need|does .* need)\b/.test(q))return 'standalone';
+  // An explicit request for a kit keeps its ordinary shelf result. Asking how
+  // to aim light at a beaker should use the apparatus already on the canvas.
+  const water=/\b(water|beaker|tank)\b|水/.test(q);
+  const beam=rayTerm.test(q)||/\b(light|laser|beam|ray|rays|aim|bend|shine|refract)\b|光/.test(q);
+  if(!/\b(kit|setup|complete|finish)\b/.test(q)&&(
+      /\b(refraction|snell|snells)\b|折射/.test(q)||
+      water&&beam||state.canAimWater&&/\b(aim|shine|point)\b/.test(q)||
+      rayTerm.test(q)&&/\b(how|what|work|works|working|shine|aim|turn on|beam|light)\b/.test(q)))return 'waterLight';
   if(/\b(?:splash|splashes|float|sink|drop.*water|water.*drop|spill|pour)\b|水花|落水/.test(q))return 'fluids';
   if(/\b(?:light path|light rays?|trace rays?|reflect light|block light|beam of light|laser beam)\b/.test(q))return 'freeLight';
   if(/\b(?:attract|repel|attraction|repulsion|polarity|magnet.*move|move.*magnet)\b|磁力/.test(q))return 'fieldMotion';
@@ -218,13 +234,18 @@ function intent(q,state){
   if(/\b(?:circuit|current|meter|bulb)\b/.test(q)&&/\b(no|zero|short|fault|undefined|wont|why|stopped)\b/.test(q))return 'current';
   if(/\b(flat|steady)\b.*\b(line|graph|trace)\b|graph.*flat/.test(q))return 'flat';
   if(/\b(?:photogate|gate)\b/.test(q)&&issue.test(q))return 'gate';
-  if(/\b(missing|finish|incomplete)\b|缺少/.test(q))return 'setup';
   if(/\b(graphs?|charts?|plot|compare)\b/.test(q)||q.includes('图表'))return 'graph';
+  if(/\b(missing|finish|incomplete|complete)\b|缺少|配齐/.test(q)&&
+    /\b(setup|pieces?|parts?|kit)\b|^(?:complete|finish)$|缺少|配齐/.test(q)){
+    if(/\b(run|running|play|simulate|start trial)\b|运行/.test(q))return 'run';
+    if(/\b(incomplete|without|skip)\b/.test(q))return 'standalone';
+    return 'setup'
+  }
   if(/\b(fluid dynamics|liquid simulation)\b/.test(q))return 'fluids';
   if(/\bblueprints?\b/.test(q))return 'blueprints';
   if(/\b(repeat|repeatedly|repeated|stamp|many copies)\b/.test(q))return 'repeat';
   if(/\b(wasd|explore|fly|roam|walk)\b/.test(q))return 'explore';
-  if(/\b(unpin|release|pinned)\b/.test(q)||state.selected?.locked&&/\b(fall|move|drop)\b/.test(q)&&issue.test(q))return 'release';
+  if(/\b(unpin|release)\b/.test(q)||state.selected?.locked&&/\b(fall|move|drop)\b/.test(q)&&issue.test(q))return 'release';
   if(/\b(select|selection)\b.*\b(many|several|multiple|group|together|two|all)\b|多选/.test(q))return 'select';
   if(/\b(resize|stretch|resizing|wider|taller|longer|proportions|blue corner|bigger|smaller|narrower|size)\b/.test(q))return 'size';
   if(/\b(rotate|tilt|turn|spin)\b/.test(q)&&!q.includes('camera')&&!q.includes('turn on')&&!q.includes('turn off'))return 'rotate';
@@ -244,11 +265,20 @@ function intent(q,state){
   }
   if(issue.test(q))return 'limits'
 }
-function answer(id,state,q){
+function answer(id,state,q,requested=false){
   const [title,,detail,action]=topics[id];
   const result={type:'help',id,title,detail,action};
   const {workspace,mode,missing,selected}=state;
   const blocked=state.blocked||state.problem;
+  if(id==='waterLight'){
+    if(mode==='run'||mode==='pause'){
+      result.detail='Watch where the beam meets the water. Pause to inspect the path, then reset to change the angle.';
+      delete result.action
+    }else if(state.canAimWater){
+      result.detail='Aim the ray box into the water already on your canvas. Tilt the beam to see how its direction changes at the surface.';
+      result.action='aimWater'
+    }
+  }
   if(id==='limits'&&(workspace==='circuits'||/\b(wires?|circuits?|components)\b/.test(q)))
     result.detail='A circuit can have up to '+MAX_COMPONENTS+' components and '+MAX_WIRES+' wires. It models DC circuits with ideal wires and meters. For AC, try the transformer setup on the main canvas.';
   else if(id==='limits'&&workspace==='magnetism')
@@ -262,11 +292,11 @@ function answer(id,state,q){
   }
   if(id==='graph'){
     if(workspace==='circuits')result.detail='Pick a component and reading in the time graph. Use Sweep for a range of voltages or resistances.';
-    if(workspace==='labs'||state.rigTitle)result.detail='Choose Graph and vary a control to compare how a reading changes across its range.';
+    if(workspace==='labs')result.detail='Choose Graph and vary a control to compare how a reading changes across its range.';
     if(workspace==='magnetism')result.detail='Sweep the probe position, current or pole strength. Record measurements and use the notebook to export them.'
   }
-  if((id==='setup'||id==='graph')&&missing?.length){
-    result.detail='This setup still needs '+missing.join(', ')+'. Choose Finish setup to add the missing pieces before graphing.';
+  if(id==='setup'&&requested&&missing?.length&&mode==='design'){
+    result.detail='You can run your design now. The guided version also includes '+missing.join(', ')+'.';
     result.action='finish'
   }
   if(id==='run'){
@@ -276,12 +306,28 @@ function answer(id,state,q){
       if(blocked.action)result.action=blocked.action
     }
     else if(workspace==='magnetism')result.detail='Drag the compass or a field source to update the reading. The field map is static, so there is no timed trial.';
-    else if(workspace==='labs')result.detail='Use the blue handles or controls for live readings. Some labs also have Play and Pause. Choose Add setup to run a motion trial on the main canvas.'
+    else if(workspace==='labs')result.detail='Use the blue handles or controls for live readings. Some labs also have Play and Pause. Choose Add tool to use one instrument on the main canvas.'
     else if(workspace==='circuits')result.detail='The circuit updates as you edit. Use the time graph in the sidebar to follow a capacitor or inductor.';
     else if(mode==='pause')result.detail='Resume the trial or advance it one step at a time. At 30 seconds, export any readings and reset to try again.';
     else if(mode==='run')result.detail='The trial is running. Press Space to pause. Export the data before you reset.'
   }
   return result
+}
+
+// The default tip follows the selected object. A guided experiment's missing
+// slots are irrelevant here, even if the tool belongs to a partly built kit.
+export function instrumentTip(state){
+  const kind=state.selected?.kind,d=toolByKind(kind);
+  if(!d)return null;
+  if(state.canAimWater&&(kind==='RayBox'||openWater.has(kind)))return answer('waterLight',state,'');
+  if(kind==='RayBox')return {title:'Aim the ray box',detail:'The ray box shines on its own. Turn it in Pose to direct the beam, or aim it at water to see the light bend.',action:'refraction'};
+  if(openWater.has(kind))return {title:d.name,detail:'Try dropping a small object into the water or lowering a thermometer tip through the surface. Press Run to watch the motion.',action:'splash'};
+  if(['GlassLens','CurvedMirror','SlitSource','GratingSource','PolarLamp'].includes(kind))return answer('freeLight',state,'');
+  if(['LabBalance','ThermalProbe','GasThermometer'].includes(kind))return answer('instruments',state,'');
+  if(['LeftMagnet','RightMagnet'].includes(kind))return answer('fieldMotion',state,'');
+  if(['ChargeA','ChargeB','ElectricProbe','CoulombGauge'].includes(kind))
+    return {title:'Explore the electric field',detail:'Move a field probe around a charge. Compare the reading near the charge and farther away. Try reversing the sign of the charge.'};
+  return {title:d.name,detail:'Press Run to test your design as it is. Use Pose to move or tilt this piece. In Properties, choose Release if you want it to move during a trial.'}
 }
 
 export function createGuideIndex({groups,name}){
@@ -356,7 +402,7 @@ export function createGuideIndex({groups,name}){
         if(type==='command'&&['circuit','canvas','equipment','labs','free body','magnetic field','diagram','tools','home'].includes(phrase))score+=25;
         if(type==='circuit'&&((id==='Resistor'&&phrase==='resistance')||(id==='Voltmeter'&&phrase==='voltage')))score+=20
       }
-      const hit=type==='help'?answer(id,state,q):{type,id,title,detail};
+      const hit=type==='help'?answer(id,state,q,topic===id):{type,id,title,detail};
       (loose?fallback:hits).push({...hit,score})
     }
     // Suggest typos only when literal matches failed. Otherwise a search

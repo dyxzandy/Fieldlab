@@ -1,3 +1,8 @@
+import {pointRayAt,guidedRay} from './ray-aim.js';
+import {potentialPair,planWaterPose} from './beam-placement.js';
+import {spatialLight} from './spatial-optics.js';
+import {instrumentTip} from './guide-index.js';
+import {instrumentReadings,appendInstrument,instrumentColumns,instrumentCsv} from './instrument-data.js';
 import {sensorReading} from './spatial-sensors.js';
 import {alignPlacement,clearPlacement} from './placement-assist.js';
 import {isVessel,aimAtWater,dropBall,initialFill} from './water-drop.js';
@@ -14,7 +19,7 @@ import {equipmentShelf,toolImage} from './tool-shelf.js';
 import {isTool,toolByKind,toolGroups,groupOf,toolPlan,findStation,nextStation,readingId,readingTools,setRigValues,inferMoved,hasMeasurements,realign} from './tools.js';
 import {labById,labTitle} from './lab-objects.js';
 import {enableInstall} from './install.js';
-import {sampleBody,sampleColumns,derivedColumns,sampleCsv} from './measurements.js';
+import {sampleBody,sampleColumns,derivedColumns,sampleCsv,sampleLength} from './measurements.js';
 import {teachingLab,graphLab} from './investigations-ui.js';
 import {magnetLab} from './magnet-ui.js';
 import {encodeField} from './field-design.js';
@@ -54,6 +59,9 @@ let view, timer, last=0, carry=0, rate=1, frame=0, samples=[], peaks={}, records
 let tab=0, sub=0, grid=false, ended=false;
 const get=id=>parts.find(p=>p.id===id), edit=()=>mode==='design', running=()=>mode==='run';
 const live=p=>p&&moving(p)&&!p.mount&&!p.locked;
+// A pin prevents motion. Instruments keep emitting and measuring while fixed.
+const trackable=p=>live(p)||isTool(p)||p?.kind==='Gate';
+const observables=()=>parts.filter(trackable);
 const tracked=()=>get(sensor), bodies=()=>parts.filter(live);
 const copy=data=>JSON.parse(JSON.stringify(data));
 const snapshot=()=>copy({parts,lesson,settings,selected,sensor,group:[...selection],labItems:apparatus?.items()||[],labLinks:apparatus?.links()||[],labIds:apparatus?.ids()||[]});
@@ -102,7 +110,7 @@ function select(id,add=false,drag=false){
   id=membership(selection,selected,id,edit()&&add,edit()&&drag);
   if(selected!==id)tab=sub=0;
   selected=id;
-  if(get(id)&&moving(get(id)))sensor=get(id).mount||id;
+  if(get(id)&&(moving(get(id))||trackable(get(id))))sensor=get(id).mount||id;
   render()
 }
 let gridStep=.01;
@@ -340,8 +348,7 @@ try{
 $$('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 if(location.protocol==='file:')$('#unity').hidden=true;
 for(const b of $$('#tabs button'))b.onclick=()=>{
-  if(b.dataset.tab==='sensor'&&!electrical&&edit()&&isTool(get(selected)))return graphTools(groupOf(parts,get(selected)));
-  if(b.dataset.tab==='sensor'&&!electrical&&edit()&&apparatus.items().length&&(apparatus.current()||!bodies().length)){
+  if(b.dataset.tab==='sensor'&&!electrical&&edit()&&apparatus.items().length&&(apparatus.current()||!observables().length)){
     const p=apparatus.current()||apparatus.items()[0];
     panel();return apparatus.graph(p)
   }
@@ -564,7 +571,49 @@ explore=createExplore({$,icon,view,change(){
 }});
 $('#explore').onclick=()=>explore.toggle();
 const library=equipment.library;
-let animateTools=true;
+const referenceBench=g=>hasMeasurements(g)&&(g.id!=='refraction'||guidedRay(g.parts));
+function canAim(p){
+  if(!isVessel(p)&&p?.kind!=='RayBox')return false;
+  const pair=potentialPair(parts,p);
+  return !!(pair.box&&pair.vessel)
+}
+function beamBoundary(p){
+  return view?.toolLines?.rays?.find(r=>!r.branch&&r.sourceId===p.id&&r.refraction)?.refraction
+}
+function beamControls(p){
+  const aim=canAim(p)?mini('aimWater','Aim at water',true,'Focus'):'';
+  const targets=p.kind==='RayBox'?parts.filter(q=>q!==p&&!link(q)):[];
+  if(!aim&&!targets.length)return '';
+  return '<div class="beamControls">'+aim+(targets.length?
+    '<select id="beamTarget" aria-label="Point ray box at"><option value="">Point at…</option>'+
+    targets.map(q=>'<option value="'+q.id+'">'+title(q)+'</option>').join('')+'</select>':'')+'</div>'
+}
+function prepareBeam(p,addMissing=false){
+  if(!edit())return;
+  let {box,vessel}=potentialPair(parts,p);
+  if(!addMissing&&(!box||!vessel))return notify('Select a ray box and a filled vessel.');
+  if(isVessel(p)&&!vessel)return notify('Add some water first.');
+  const count=Number(!box)+Number(!vessel);
+  if(parts.length+count>MAX_PARTS||nextId()+count-1>1000000)return notify('Make room for these tools first.');
+  placement.cancel();explore.cancel();
+  const before=snapshot();
+  function add(kind){
+    const center=view.center();
+    const [q]=toolPlan(parts,{kind,center,drop:center},make);
+    parts.push(q);layout(parts);return q
+  }
+  try{
+    if(!vessel){
+      vessel=add('GraduatedBeaker');
+      if(clearPlacement(parts,vessel.id).blocked)throw Error('Make space for the beaker first.')
+    }
+    box??=add('RayBox');
+    Object.assign(box,planWaterPose(parts,box,vessel,settings));
+    layout(parts);
+    undoPoint(before);panel();tab=sub=0;select(box.id);view.focus([box.id,vessel.id])
+  }catch(e){restore(before);notify(e.message)}
+}
+
 function prepareDrop(vessel){
   if(!edit())return;
   placement.cancel();explore.cancel();
@@ -619,6 +668,17 @@ function placeTool({id,kind,values,station},point,legacy){
   if(station&&!point)layout(parts);
   else settleAdded(created,point);
   if(station&&drop){inferMoved(parts,first);layout(parts)}
+  // A shelf click can line up a new emitter. Never override an explicit
+  // drop, kit, existing source pose, or the user's auto-adjust preference.
+  if(kind==='RayBox'&&!point&&!station&&assistTolerance()){
+    const {vessel}=potentialPair(parts,first);
+    if(vessel&&(vessel.id===selected||Math.hypot(vessel.x-center.x,vessel.z-center.z)<1)){
+      try{
+        const patch=planWaterPose(parts,first,vessel,settings);
+        Object.assign(first,patch);layout(parts)
+      }catch{/* Keep the normal shelf position if the space is occupied. */}
+    }
+  }
   tab=sub=0;select(first.id);$('#side').scrollTop=0;
   const ids=groupOf(parts,first).parts.filter(Boolean).map(p=>p.id);
   if(!point){
@@ -636,30 +696,56 @@ function onToolMove(p){
   view?.sync(parts,selected,settings);mark(selection)
 }
 function graphTools(g){
-  if(g.parts.every(Boolean))return graphLab({$,dialog,icon,download},g.lab,g.values);
-  select(g.parts.find(Boolean).id);panel('inspect');notify('Add the remaining tools to graph this setup.')
+  if(referenceBench(g))return graphLab({$,dialog,icon,download},g.lab,g.values);
+  $('#expandPlot').click()
 }
 let refreshTool;
 function toolDetails(p){
   const g=groupOf(parts,p),n=g.parts.filter(Boolean).length,full=n===g.kit.length;
   const choices=toolGroups(parts).filter(other=>other.id===g.id&&!other.parts[toolByKind(p.kind).index]);
-  return '<div class="toolDetails"><div class="rigTitle"><strong>'+g.lab.title+'</strong><span>'+n+' / '+g.kit.length+'</span></div>'+
+  const ideal=referenceBench(g);
+  return '<div class="toolDetails"><div id="labInputs"></div>'+
+    (ideal?'<div id="labOutput"></div>':'')+
+    (ideal?'<div class="rigActions">'+mini('rigPlot','Model graph',false,'ChartSpline')+
+      (full?mini('labUse','Use a reading',false,'ArrowRight'):'')+'</div>':'')+
+    '<details class="optionalRig"><summary>Related equipment</summary>'+
     '<div class="rigList">'+g.kit.map((d,i)=>{
       const q=g.parts[i];
       return '<button data-slot="'+i+'" aria-pressed="'+(p===q)+'" title="'+(q?'Select ':'Add ')+name(d.kind)+'">'+(q?pic(d.kind):icon('Plus'))+'<span>'+name(d.kind)+'</span></button>'
     }).join('')+'</div><div class="rigActions">'+
-    (full?mini('rigPlot','Graph',true,'ChartSpline'):mini('rigFinish','Finish setup',true,'Plus'))+
+    (!full?mini('rigFinish','Add remaining tools',false,'Plus'):'')+
     (n>1?mini('rigSelect','Select setup',false,'Layers3'):'')+'</div>'+
-    '<div id="labInputs"></div>'+
-    (hasMeasurements(g)?'<div id="labOutput"></div>':'')+
-    (full?mini('labUse','Use a reading',false,'ArrowRight'):'')+
     (n>1||choices.length?'<details class="rigJoin"><summary>Setup '+g.uid+'</summary><select aria-label="Assign tool to setup"><option value="'+g.uid+'">Setup '+g.uid+' (current)</option>'+
-      choices.map(other=>'<option value="'+other.uid+'">Join setup '+other.uid+'</option>').join('')+(n>1?'<option value="">Separate this tool</option>':'')+'</select>'+(n>1?mini('rigAlign','Align setup',false,'RotateCcw'):'')+'</details>':'')+'</div>'
+      choices.map(other=>'<option value="'+other.uid+'">Join setup '+other.uid+'</option>').join('')+(n>1?'<option value="">Separate this tool</option>':'')+'</select>'+(n>1?mini('rigAlign','Align setup',false,'RotateCcw'):'')+'</details>':'')+'</details></div>'
+}
+// Change the angle by moving the emitter, never by overriding the
+// measured ray. Intervening objects and the vessel rim still matter.
+function bindIncidence(p){
+  const hit=beamBoundary(p),vessel=get(hit?.id);
+  if(!isVessel(vessel)||hit.surface!=='water'||hit.from!==1)return;
+  const target=document.createElement('div');
+  $('#labInputs').before(target);
+  const values={aimAngle:Math.round(hit.incident)};
+  let last=values.aimAngle;
+  const refresh=labControls(target,{controls:[['aimAngle','Aim from normal','°',0,70,1]]},values,{
+    begin:snapshot,finish:undoPoint,
+    update(){
+      try{
+        const pose=planWaterPose(parts,p,vessel,settings,values.aimAngle);
+        Object.assign(p,pose);last=180-pose.tilt;
+        layout(parts);view.sync(parts,selected,settings);mark(selection);updateSubtitle(p);updateData();
+        if(last<values.aimAngle)notify('Angle limited by the rim. Raise the water level to aim lower.')
+      }catch(e){notify(e.message)}
+      values.aimAngle=last;refresh()
+    }
+  })
 }
 function bindTool(p){
   const g=groupOf(parts,p),values={...g.values},d=toolByKind(p.kind);
-  const controls=g.lab.controls.filter(([k])=>g.parts.some(q=>q&&Object.hasOwn(q.params,k)))
+  const controls=g.lab.controls.filter(([k])=>
+    !(g.id==='refraction'&&k==='angle'&&!guidedRay(g.parts))&&g.parts.some(q=>q&&Object.hasOwn(q.params,k)))
     .sort(([a],[b])=>Number(d.keys.includes(b))-Number(d.keys.includes(a)));
+  if(p.kind==='RayBox')bindIncidence(p);
   const uid=readingId(p.station);
   const refresh=labControls($('#labInputs'),{controls},values,{
     begin:snapshot,finish:undoPoint,
@@ -726,15 +812,14 @@ function connectDialog(k){
 function renderTools(){
   const count=icon('Layers3')+(parts.length+apparatus.items().length);
   if(edit())return equipment.render(count);
-  const rows=bodies().map(p=>
+  const rows=observables().map(p=>
     '<button data-track="'+p.id+'" data-kind="'+p.kind+'" class="'+(p.id===sensor?'on':'')+'" title="Track '+title(p)+'">'+pic(p.kind)+title(p)+'</button>').join('');
-  const tools=setupShelf('tracking','Track moving objects',count,rows,'',()=>picker(false));
+  const tools=setupShelf('tracking','Track equipment',count,rows,'',()=>picker(false));
   for(const b of tools.querySelectorAll('[data-track]'))b.onclick=()=>{select(+b.dataset.track);panel();view?.focus([+b.dataset.track])}
 }
 function render(){
   apparatus?.propagate();
-  if(!live(tracked()))sensor=get(tracked()?.mount)?.id||bodies()[0]?.id||null;
-  if(!live(tracked()))sensor=bodies()[0]?.id||null;
+  if(!trackable(tracked()))sensor=get(tracked()?.mount)?.id||bodies()[0]?.id||observables()[0]?.id||null;
   view?.sync(parts,selected,settings);
   if(!edit()||!selection.has(selected))selection.clear();
   if(selected!=null)selection.add(selected);
@@ -747,12 +832,15 @@ function render(){
   $('#run').innerHTML=icon(running()?'Pause':'Play')+(edit()?'Run':running()?'Pause':'Resume');
   $('#step').hidden=mode!=='pause';$('#step').disabled=ended||frame>=7200;
   if(mode==='pause'&&(ended||frame>=7200))$('#run').innerHTML=icon('RotateCcw')+'Restart';
-  const model=apparatus.current(),rig=groupOf(parts,get(selected)),anyTools=parts.some(isTool);
-  const onlyLabs=edit()&&!bodies().length&&(apparatus.items().length>0||anyTools);
-  view?.playTools(edit()?animateTools:running());
-  if(edit()&&rig){
-    $('#experimentTitle').textContent=rig.lab.title;
-    $('#aim p').textContent=rig.lab.question
+  const model=apparatus.current(),picked=get(selected),rig=groupOf(parts,picked);
+  const onlyLabs=edit()&&!observables().length&&apparatus.items().length>0;
+  view?.playTools(edit()||running());
+  if(rig){
+    const ready=referenceBench(rig),pair=picked.kind==='RayBox'&&potentialPair(parts,picked);
+    $('#experimentTitle').textContent=ready?rig.lab.title:name(picked.kind);
+    $('#aim p').textContent=!edit()?'Open Live data to inspect the readings.':ready?rig.lab.question:picked.kind==='RayBox'?
+      (pair.vessel?'Aim at water or turn the ray box in Pose.':'The beam follows the red aperture. Turn it in Pose.'):
+      isVessel(picked)?'Drop an object into the water or aim a beam at it.':'Move a tool to explore what changes.'
   }
   $('main').classList.toggle('onlyLabs',!!onlyLabs);
   $('main').classList.toggle('inspectingLab',!!model&&edit());
@@ -761,17 +849,12 @@ function render(){
     $('#experimentTitle').textContent=labTitle(model);
     $('#aim p').textContent=lab.question
   }
-  if(onlyLabs){
-    const active=rig||toolGroups(parts)[0];
-    $('#run').innerHTML=model||!active?apparatus.transport():
-      !active.parts.every(Boolean)?icon('Plus')+'Finish setup':
-      active.rig.animated?icon(animateTools?'Pause':'Play')+(animateTools?'Pause':'Play'):icon('ChartSpline')+'Graph'
-  }
+  if(onlyLabs)$('#run').innerHTML=apparatus.transport();
   $('#rate').textContent=rate+'×';
   $('#tabs button:first-child').innerHTML=icon(edit()?'LayoutGrid':'MousePointer2')+(edit()?'Equipment':'Track');
   renderTools();
   $('#track').innerHTML=(tracked()?title(tracked()):'No object')+icon('ChevronDown');
-  $('#track').disabled=!bodies().length;
+  $('#track').disabled=!observables().length;
   $('#record').disabled=$('#csv').disabled=edit()||!tracked();
   $('#count').hidden=!records.length;$('#count').textContent=records.length;
   apparatus?.sync();editButtons();inspector();updateData();pip?.refresh()
@@ -829,7 +912,8 @@ function connect(obj,scope){
       recenter(val);input.value=val;output();
       if(obj.id&&['x','z','lift','scale','length','angle'].includes(key))view?.ensureVisible([obj.id]);
       if(obj.id&&obj.overlap)notify('Select Clear overlap, or lift one piece before running.');
-      if(obj.id&&!!$('#clearSpace')!==!!obj.overlap)inspector();
+      if(obj.id&&(!!$('#clearSpace')!==!!obj.overlap||
+        isVessel(obj)&&canAim(obj)!==!!$('#aimWater')))inspector();
       if(obj.id&&obj.mount)render();
     }
     input.oninput=changed;input.onchange=done;
@@ -847,7 +931,7 @@ function connect(obj,scope){
 function updateSubtitle(p){
   if(!$('#subtitle'))return;
   const s=get(p.support),m=get(p.mount);
-  $('#subtitle').textContent=p.overlap?'Overlaps '+(get(p.obstacle)?title(get(p.obstacle)):'another piece'):isTool(p)?toolByKind(p.kind).lab.title+' · Setup '+p.station:link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
+  $('#subtitle').textContent=p.overlap?'Overlaps '+(get(p.obstacle)?title(get(p.obstacle)):'another piece'):isTool(p)?(p.locked?'Fixed position':'Moves in trials'):link(p)?title(get(p.a))+' ↔ '+title(get(p.b)):
     m?'Loaded on '+title(m):p.locked?'Pinned':p.free?'Free placement':p.payload?'Loaded · '+fmt(p.mass+p.payload)+' kg':p.lift?(s?fmt(p.lift)+' m above '+title(s):'Raised '+fmt(p.lift)+' m'):s?'On '+title(s):p.kind==='Gate'?'Solid frame · 5 optical beams':moving(p)?'On table':'Fixed to table';
   $('#subtitle').classList.toggle('warn',!!p.overlap);
   const clearance=$('#gateClearance');
@@ -903,7 +987,8 @@ function inspector(){
   }else{
     const labels=p.mount?['Setup','Size']:moving(p)?['Setup','Pose','Size','Motion','Body']:['Setup','Pose','Size','Surface'];
     if(tab>=labels.length)tab=sub=0;
-    content+=tabs(labels,tab);
+    if(isTool(p))content+=beamControls(p)+'<div id="spatial" hidden></div>';
+    content+=tabs(isTool(p)?['Instrument',...labels.slice(1)]:labels,tab);
     if(p.kind==='Gate'&&['Setup','Size'].includes(labels[tab]))
       content+='<div class="gateClearance"><span>Clear opening</span><b id="gateClearance"></b></div>';
     switch(labels[tab]){
@@ -912,13 +997,12 @@ function inspector(){
         break;
       case 'Setup':{
         if(isTool(p)){
-          content+='<div class="bodyState"><span>'+(p.locked?'Pinned in trials':'Free in trials')+'</span>'+
+          content+='<div class="bodyState"><span>'+(p.locked?'Pinned · active':'Free in trials')+'</span>'+
             mini('releaseTool',p.locked?'Release':'Pin',p.locked,p.locked?'LockOpen':'Lock')+'</div>'+
             (['GraduatedBeaker','RippleTank'].includes(p.kind)?controls(p,[ctrl('waterFill','Water fill','%',0,100,.1)]):'')+
             (isVessel(p)?mini('waterDrop','Add ball above water',true,'ArrowDownToLine'):'')+
-            '<div id="spatial" hidden></div>'+
             (!p.locked?controls(p,[ctrl('mass','Body mass','kg',.01,10)])+
-              '<p class="info">Body mass affects motion and collisions. The setup readings use their own lab settings.</p>':'')+toolDetails(p);
+              '<p class="info">Body mass affects motion and collisions.</p>':'')+toolDetails(p);
           break
         }
         if(p.mount){
@@ -947,7 +1031,7 @@ function inspector(){
         content+=row(mini('free',p.free?'Free placement':'Snap to supports',!p.free,p.free?'Move3d':'Magnet'),mini('zeroPose','Level',false,'RotateCcw'));
         break;
       case 'Motion':
-        if(isTool(p)&&p.locked)content+='<div class="bodyState"><span>Pinned in trials</span>'+mini('releaseTool','Release',true,'LockOpen')+'</div>';
+        if(isTool(p)&&p.locked)content+='<div class="bodyState"><span>Pinned · active</span>'+mini('releaseTool','Release',true,'LockOpen')+'</div>';
         content+=tabs(['Velocity','Force','Spin'],sub,'sub');
         content+=controls(p,sub===0?uni(['speed','upSpeed','sideSpeed'],'Velocity','m/s',-4,4):sub===1?uni(['force','upForce','sideForce'],'Force','N',-10,10,.05):uni(['spinX','spinY','spinZ'],'Spin','°/s',-1080,1080,5));
         content+=row(mini('zeroMotion','Clear motion',false,'RotateCcw'));break;
@@ -968,7 +1052,20 @@ function inspector(){
   box.innerHTML=head('Properties','<button class="small" id="env" title="Edit environment">'+icon('Settings2')+'Environment</button>')+
     '<div class="product">'+pic(p.kind)+'<div><b>'+title(p)+'</b><span id="subtitle"></span></div><button class="small" id="pick" title="Select equipment">'+icon('ChevronDown')+'</button></div>'+separate+content+actions;
   connect(p,'#inspect');updateSubtitle(p);
-  if(isTool(p)&&$('#labInputs')){bindTool(p);updateSpatial()}
+  if(isTool(p)){
+    if($('#labInputs'))bindTool(p);
+    binding('aimWater',()=>prepareBeam(p));
+    const target=$('#beamTarget');
+    if(target)target.onchange=()=>{
+      const q=get(+target.value);target.value='';
+      if(!q)return;
+      try{
+        const patch=pointRayAt(p,q,view?.wet);
+        change(()=>Object.assign(p,patch));view?.focus([p.id,q.id])
+      }catch(e){notify(e.message)}
+    };
+    updateSpatial()
+  }
   if($('#shapeSize')){
     $('#keepProportions').onchange=e=>{view.keepProportions=e.target.checked};
     refreshDimensions=bindSize(box,p,{
@@ -1029,10 +1126,11 @@ const plots=createPlots({$,icon,dialog,close,download,notify});
 const clock=()=>frame/240;
 function measure(){
   let row={t:clock(),data:{}};
+  const rays=spatialLight(parts,activeTools);
   for(const p of parts){
-    if(!live(p))continue;
-    const v=p.velocity;
-    row.data[p.id]=sampleBody(p,row.t,samples.at(-1));
+    if(!trackable(p))continue;
+    const v=p.velocity||0;
+    row.data[p.id]=appendInstrument(sampleBody(p,row.t,samples.at(-1)),parts,p,rays);
     peaks[p.id]=Math.max(v,peaks[p.id]||0)
   }
   samples.push(row)
@@ -1064,9 +1162,11 @@ function readings(root,labels,...values){
   }
   for(let i=0;i<labels.length;i++)setReading(cache.nodes[i],values[i])
 }
-let plotBodies=[], instruments=[];
+let plotBodies=[], instruments=[], activeTools=[];
 function refreshPlotBodies(){
-  plotBodies=bodies().map(b=>({id:b.id,label:title(b),mass:b.mass+b.payload,
+  activeTools=toolGroups(parts).filter(g=>!g.parts.some(p=>p&&!p.locked));
+  plotBodies=observables().map(b=>({id:b.id,kind:b.kind,locked:b.locked,label:title(b),mass:b.mass+b.payload,
+    freeBeam:b.kind==='RayBox'&&!beamBoundary(b),
     gravity:settings.gravity*b.gravityScale,gravityX:settings.gravityX*b.gravityScale,gravityZ:settings.gravityZ*b.gravityScale}));
   instruments=parts.filter(t=>t.kind==='Gate')
 }
@@ -1084,6 +1184,8 @@ function updateSpatial(){
   const reading=sensorReading(parts,item,view?.wet);
   if(reading)add(reading.label,reading.value,reading.unit);
   else if(p.kind==='CoulombGauge')add('Nearest pair','Needs two charges');
+  else if(p.kind==='GasThermometer'&&readInstrument(item)[0]?.value!=null)
+    add('Gas temperature',readInstrument(item)[0].value,'K');
   else if(p.kind==='ThermalProbe'||p.kind==='GasThermometer')add('Probe tip','Outside water');
   if(p.water){
     add('Water depth',Math.max(0,p.water.level-p.water.bottom)*100,'cm');
@@ -1102,6 +1204,12 @@ function updateSpatial(){
     add('Immersed',p.immersed*100,'%');add('Buoyant force',p.buoyancy,'N');
     add('Water force Y',p.waterForce.y,'N')
   }
+  if(item.kind==='RayBox'||item.kind==='OpticalBlock'||(!edit()&&!rows.length&&isTool(item))){
+    for(const r of readInstrument(item)){
+      if(r.value!=null)add(r.label,r.value,r.unit);
+      else if(r.id==='refraction'&&rows.length)add(r.label,'Internal reflection')
+    }
+  }
   box.hidden=rows.length===0;
   while(box.children.length>rows.length)box.lastChild.remove();
   for(const [i,[label,value]] of rows.entries()){
@@ -1113,12 +1221,22 @@ function updateSpatial(){
     setReading(row.firstChild,label);setReading(row.lastChild,String(value))
   }
 }
+const readInstrument=p=>instrumentReadings(parts,p,view?.toolLines?.rays,view?.wet);
+const instrumentLabels=new Map();
 function updateData(){
   updateSpatial();
   setReading($('#clock'),fmt(clock()));
   const p=tracked(),v=p?(edit()?designSpeed(p):p.velocity):0;
   const mass=p?.mass?p.mass+p.payload:0;
-  readings($('#sensor .metrics'),metrics.live,fmt(v),fmt(p?.distance||0),fmt(.5*mass*v*v));
+  let observed=isTool(p)||p?.kind==='Gate'?readInstrument(p):[];
+  const freeBeam=p?.kind==='RayBox'&&observed[0]?.value==null;
+  if(freeBeam)observed=observed.slice(3).reverse();
+  else observed=observed.slice(0,3);
+  if(observed.length){
+    const key=freeBeam?'freeBeam':p.kind;
+    if(!instrumentLabels.has(key))instrumentLabels.set(key,observed.map(r=>[r.label,r.unit]));
+    readings($('#sensor .metrics'),instrumentLabels.get(key),...observed.map(r=>r.value==null?'—':String(+r.value.toPrecision(5))))
+  }else readings($('#sensor .metrics'),metrics.live,fmt(v),fmt(p?.distance||0),fmt(.5*mass*v*v));
   const q=get(selected), gates=$('#gates');
   let visible=0;
   if(!edit())for(const g of instruments){
@@ -1164,14 +1282,8 @@ function toggle(){
   if(running()){pause();return}
   if(frame>=7200||ended)reset();
   if(edit()){
-    if(!bodies().length&&!apparatus.current()&&parts.some(isTool)){
-      const g=groupOf(parts,get(selected))||toolGroups(parts)[0];
-      if(!g.parts.every(Boolean))return placeTool({id:g.id,station:g.uid});
-      if(!g.rig.animated)return graphTools(g);
-      animateTools=!animateTools;render();return
-    }
-    if(!bodies().length&&apparatus.items().length)return apparatus.toggle();
-    if(!bodies().length)return notify('Add an unpinned moving body first.');
+    if(!observables().length&&apparatus.items().length)return apparatus.toggle();
+    if(!observables().length)return notify('Add an instrument or a movable object to run.');
     const issue=runBlocker(parts,settings,title);
     if(issue){
       select(issue.ids[0]);view?.focus(issue.ids);
@@ -1233,7 +1345,7 @@ $('#experiments').onclick=()=>{
   chooseExperiment(false,lesson,loadMechanics)
 };
 function picker(track){
-  const list=track?bodies():[...parts,...(edit()?apparatus.items():[])];
+  const list=track?observables():[...parts,...(edit()?apparatus.items():[])];
   dialog(track?'Track an object':'Select equipment',list.length?'<div class="presets">'+list.map(p=>p.uid?option(preview(labById(p.id)),labTitle(p),"Lab equipment"):option(pic(p.kind),title(p),moving(p)?fmt(p.mass+p.payload)+' kg':link(p)?title(get(p.a))+' / '+title(get(p.b)):fmt(p.length*p.scale)+' m')).join('')+'</div>':'<p>Add equipment to the table first.</p>',list.length>5?'wide':'');
   $$('.option').forEach((b,i)=>b.onclick=e=>{close();if(list[i].uid){apparatus.select(list[i],e.shiftKey||additive);apparatus.focus();panel('inspect');return}select(list[i].id,e.shiftKey||additive);panel(track?'sensor':'inspect');view?.focus([list[i].id])})
 }
@@ -1242,7 +1354,9 @@ $('#setup').onclick=()=>openLibrary({icon,pic,dialog,close,notify,currentDesign,
   electric:special||electrical,title:!special&&!electrical&&edit()&&isTool(get(selected))?$('#experimentTitle').textContent:$('#experiments span').textContent});
 $('#record').onclick=()=>{
   const p=tracked();if(!p||edit())return;
-  records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0)]);
+  const note=readInstrument(p).filter(r=>r.value!=null)
+    .map(r=>r.label+' '+Number(r.value.toPrecision(5))+' '+r.unit).join(' · ');
+  records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0),note]);
   $('#count').hidden=false;$('#count').textContent=records.length;notify('Reading saved in the notebook.')
 };
 function download(rows,filename){
@@ -1250,19 +1364,19 @@ function download(rows,filename){
   const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 $('#csv').onclick=()=>{
-  const rows=[['trial','time_s','id','kind','mass_kg',...sampleColumns,...derivedColumns]];
-  const measured=bodies();
-  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,p.mass+p.payload,...sampleCsv(s.data[p.id],p.mass+p.payload)]);
+  const rows=[['trial','time_s','id','kind','mass_kg',...sampleColumns,...derivedColumns,...instrumentColumns]];
+  const measured=observables();
+  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,p.mass+p.payload,...sampleCsv(s.data[p.id].slice(0,sampleLength),p.mass+p.payload),...instrumentCsv(s.data[p.id],p)]);
   download(rows,'Fieldlab-trial-'+runId+'.csv')
 };
 $('#book').onclick=()=>{
   if(special)return bench.notebook();
   if(electrical)return dc.notebook();
-  dialog('Lab notebook',records.length?'<p>Readings from this session, newest first.</p><table><thead><tr><th>Trial</th><th>Object</th><th>kg</th><th>s</th><th>m</th><th>Peak m/s</th></tr></thead><tbody>'+records.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table><button class="primary" id="notes">'+icon('FileDown')+'Download readings</button>':'<p>Run an experiment and choose <b>Record</b> in Live data to compare readings across trials. The notebook lasts for this session.</p>');
-  if($('#notes'))$('#notes').onclick=()=>download([['trial','object','mass_kg','seconds','distance_m','peak_m_per_s'],...records],'Fieldlab-notebook.csv')
+  dialog('Lab notebook',records.length?'<p>Readings from this session, newest first.</p><table><thead><tr><th>Trial</th><th>Object</th><th>kg</th><th>s</th><th>m</th><th>Peak m/s</th><th>Instrument readings</th></tr></thead><tbody>'+records.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table><button class="primary" id="notes">'+icon('FileDown')+'Download readings</button>':'<p>Run an experiment and choose <b>Record</b> in Live data to compare readings across trials. The notebook lasts for this session.</p>');
+  if($('#notes'))$('#notes').onclick=()=>download([['trial','object','mass_kg','seconds','distance_m','peak_m_per_s','instrument_readings'],...records],'Fieldlab-notebook.csv')
 };
 $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
-  '<p><b>Build.</b> Try a starter experiment or choose Blank table. The main shelf includes all 98 tools. Ask Pip (Ctrl or Cmd + K) to find one or check what is blocking a trial. Click or drag individual instruments onto the table. Choose Setups to add all the pieces together. Select an instrument to add missing pieces or move it to a different setup. Drag corners to resize. Select Use a reading to link a value to another instrument or a moving body. Drop a mass on a block or cart to load it.</p>'+
+  '<p><b>Build.</b> Try a starter experiment or choose Blank table. The main shelf includes all 98 tools. Ask Pip (Ctrl or Cmd + K) to find one or check what is blocking a trial. Click or drag individual instruments onto the table. Choose Setups to add all the pieces together. Every instrument can run on its own. Use Related equipment for optional additions. Select a ray box and choose Aim at water to direct its beam into a filled beaker. Drag corners to resize. Select Use a reading to link a value to another instrument or a moving body. Drop a mass on a block or cart to load it.</p>'+
   '<p><b>Explore.</b> Use the compass to fly with WASD, E to rise and Q to descend. Hold Shift to speed up. Touch controls work on phones. Press Esc or Done to exit.</p>'+
   '<p><b>Build copies.</b> Turn on Place repeatedly, choose equipment, then click to stamp copies. R rotates and Esc finishes. Save a selection in Blueprints to reuse it in other builds.</p>'+
   '<p><b>Resize.</b> Drag a blue corner to stretch length and width independently. Press S or open Properties → Size to adjust height, enter exact dimensions or turn on Keep proportions. Round pieces use a diameter. On a ramp, rise controls the angle. Resizing leaves mass unchanged.</p>'+
@@ -1391,13 +1505,12 @@ $('#inquiry').onclick=$('#activities').onclick=()=>special?bench.help():!electri
   guide:()=>$('#help').click(),choose:()=>$('#experiments').click()
 });
 function toolActivity(g){
-  const missing=g.kit.filter((d,i)=>!g.parts[i]).map(t=>name(t.kind));
-  dialog(g.lab.title,'<p><b>'+g.lab.question+'</b></p>'+
-    (missing.length?'<p>To finish this setup, add '+missing.join(', ')+'.</p>':'<p>Change a setting or move one tool. Check the measurements, then choose <b>Graph</b> to see how one variable affects another.</p>')+
-    '<p>Hold Shift to select several tools. Drag a blue corner to resize. Use <b>Pose</b> to fine-tune height or rotation. Open the setup number in Properties to align the pieces again.</p>'+
-    '<p>Instruments start pinned. Choose Release in Setup to let gravity and collisions move one. The setup readings describe the ideal experiment. Some readings follow position within the ranges shown. Use <b>Use a reading</b> to connect a completed experiment to another setup or a moving body.</p>'+
-    '<button id="rigAction" class="primary">'+(missing.length?'Finish setup':'Graph')+'</button>');
-  $('#rigAction').onclick=()=>{close();if(missing.length)placeTool({id:g.id,station:g.uid});else graphTools(g)}
+  const p=get(selected)||g.parts.find(Boolean);
+  const tip=instrumentTip({selected:p,canAimWater:canAim(p)});
+  dialog(tip.title,'<p>'+tip.detail+'</p>'+
+    '<p>Run records data even when an instrument is pinned. Release it to let gravity and collisions move it.</p>'+
+    '<button id="rigAction" class="primary">Open live data</button>');
+  $('#rigAction').onclick=()=>{close();$('#expandPlot').click()}
 }
 const existingHelp=$('#help').onclick;
 $('#help').onclick=()=>special?bench.help():existingHelp();
@@ -1413,13 +1526,10 @@ function guideState(){
   const problem=main&&edit()?runBlocker(parts,settings,title):
     dcMode&&dc.design().fault?{message:dc.design().status,hint:'Check for a path from one battery terminal to the other through a load. Look for wires that bypass the load.',action:'diagram'}:null;
   let blocked=problem;
-  if(!problem&&main&&edit()&&!bodies().length){
-    blocked=parts.some(isTool)?'The instruments are pinned. Select one and choose Release in Setup to run a motion trial. Complete a setup to use its own graph or animation.':
-      'Add a moving body such as a cart, or unpin one under Body → Locks.'
-  }
+  if(!problem&&main&&edit()&&!observables().length)blocked='Add an instrument or a movable object.';
   const placed=(dcMode?dc.design().parts:main?parts:[]).map(p=>({id:p.id,title:title(p),detail:'Find on canvas'}));
   return {workspace,mode:main?mode:'design',problem,blocked,selected:current,rigTitle:rig?.lab.title,
-    missing,question,placed,builds:blueprints.list,placing:placement.ready()}
+    canAimWater:main&&edit()&&canAim(current),missing,question,placed,builds:blueprints.list,placing:placement.ready()}
 }
 function requireBoard(fn){
   if(electrical||special)workspace(false);
@@ -1441,6 +1551,8 @@ function pipAction({id,type}){
   }
   const rig=!special&&!electrical&&edit()?groupOf(parts,get(selected)):null;
   switch(id){
+    case 'aimWater':return requireBoard(()=>prepareBeam(get(selected)));
+    case 'refraction':return requireBoard(()=>prepareBeam(get(selected),true));
     case 'diagnose':{
       const issue=guideState().problem;
       if(issue?.ids){
@@ -1479,9 +1591,8 @@ function pipAction({id,type}){
     case 'graph':
       if(special)bench.graph();
       else if(electrical)$('#timeGraph')?.click();
-      else if(rig)graphTools(rig);
-      else if(bodies().length)$('#expandPlot').click();
-      else notify('Add a moving body or select a completed setup to graph.');
+      else if(observables().length)$('#expandPlot').click();
+      else notify('Add a tool to graph its readings.');
       break;
     case 'setup':case 'shortcuts':case 'mechanics':case 'circuits':case 'magnetism':
       $('#'+id).click();break;

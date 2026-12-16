@@ -1,3 +1,5 @@
+import {instrumentIds,instrumentMetrics} from './instrument-data.js';
+
 // Samples store center position, velocity, spin, interval acceleration and
 // instantaneous applied force, in world axes. Mass includes mounted loads.
 const scalar=(id,label,unit,read)=>({id,label,unit,read});
@@ -54,13 +56,30 @@ const groups=[
   ]],
   ['Rotation',vector('spin','w','Spin','rad/s',9)]
 ];
-const fields=new Map(groups.flatMap(([,items])=>items.map(q=>[q.id,q])));
-const caption=q=>q.label+' ('+q.unit+')';
+const common=new Map(groups.flatMap(([,items])=>items.map(q=>[q.id,q])));
+const fields=new Map([...common,...instrumentMetrics.map(q=>[q.id,q])]);
+const caption=q=>q.unit?q.label+' ('+q.unit+')':q.label;
 const xLabel=metric=>metric==='time'?'Time (s)':caption(fields.get(metric));
 const number = n=>n==null || !Number.isFinite(n) ? '—' :
   (Math.abs(n)<1e-10?'0':String(+n.toFixed(4)||+n.toPrecision(3)));
 const tickLabel = n=>Math.abs(n)<1e-12?'0':String(+n.toPrecision(10));
 const seconds = t=>Number(t).toFixed(3)+' s';
+
+// Each family of compatible instruments remembers its own chosen axes. A
+// temperature probe never inherits an incidence graph from a ray box.
+function channels(body){
+  return body?.kind?instrumentIds(body):[]
+}
+export function plotDefaults(body){
+  if(body?.kind==='RayBox'&&body.freeBeam)return {metric:'beamElevation',xMetric:'time',compare:'none'};
+  const ids=channels(body),metric=ids[0]||'speed';
+  const showPair=metric==='incidence'&&ids.includes('refraction');
+  return {metric,xMetric:'time',compare:showPair?'metric:refraction':'none'}
+}
+export function compatibleAxes(body,y,x='time'){
+  const supported=id=>common.has(id)||channels(body).includes(id);
+  return !!body&&supported(y)&&(x==='time'||supported(x))
+}
 
 export function pinTrial(state, body) {
   // Copy a single object's complete readings so a later reset, change of
@@ -107,7 +126,8 @@ export function plotRows(traces,horizontal=[]) {
   const columns=[...new Set([...horizontal,...traces])];
   const header=columns.map(({runId,body,metric})=>{
     const key=['trial',runId,body.label,metric,fields.get(metric).unit].join('_');
-    return key.toLowerCase().replaceAll('²','2').replace(/[^a-z0-9]+/g,'_');
+    return key.toLowerCase().replaceAll('²','2').replaceAll('°','deg')
+      .replaceAll('%','percent').replaceAll('µ','u').replaceAll('ω','ohm').replace(/[^a-z0-9]+/g,'_').replace(/_$/,'');
   });
   const data=alignTraces(columns).map(row=>row.map(v=>v==null?'':+v.toPrecision(10)));
   return [['time_s',...header],...data];
@@ -155,6 +175,12 @@ export function plotBounds(traces, steps,includeZero=false) {
 
 const colors=['#235be6','#008274'];
 const units=trace=>fields.get(trace.metric).unit;
+function reading(trace,value){
+  if(value==null)return '—';
+  const unit=units(trace);
+  if(!unit||unit==='count'||unit==='0/1')return number(value);
+  return number(value)+(unit==='°'?'':' ')+unit;
+}
 
 // Horizontal coordinates follow the *same* sample order as their matching
 // vertical series. A pendulum can pass the same X position in both directions.
@@ -197,7 +223,7 @@ function draw(canvas,{traces,horizontal,xMetric,zero,scatter},expanded=false,sel
   c.font=(expanded?'12':'10')+'px Inter, Arial, sans-serif';
   const time=xMetric==='time';
   const split=traces.length===2&&units(traces[0])!==units(traces[1]);
-  const steps=expanded?Math.min(5,Math.floor(h/48)):h>90?3:2;
+  const steps=expanded?Math.max(2,Math.min(5,Math.floor(h/48))):h>90?3:2;
   const axes=(split?traces.map(t=>[t]):[traces]).map(list=>plotBounds(list,steps,zero));
   const labelWidth=axis=>Math.min(w*(expanded?.22:.18),
     Math.ceil(Math.max(...axis.ticks.map(v=>c.measureText(tickLabel(v)).width))));
@@ -249,10 +275,12 @@ function draw(canvas,{traces,horizontal,xMetric,zero,scatter},expanded=false,sel
     c.textAlign='center';
     c.fillText(xLabel(xMetric),(left+right)/2,h-8,right-left);
   }
-  if(!traces.length){
+  const waiting=traces.length&&!traces.some((trace,i)=>Number.isFinite(trace.min)&&
+    (time||Number.isFinite(horizontal[i].min)));
+  if(!traces.length||waiting){
     c.font='500 '+(expanded?14:11)+'px Inter, Arial, sans-serif';
     c.textAlign='center';
-    const message=expanded?'Run a trial to see your measurements':'Run a trial to plot data';
+    const message=waiting?missingReading(traces,xMetric):expanded?'Press Run to start recording':'Run to plot data';
     const cx=(left+right)/2,cy=(top+bottom)/2;
     const tw=Math.min(w-6,c.measureText(message).width+16);
     c.fillStyle='#fff';c.fillRect(cx-tw/2,cy-10,tw,20);
@@ -262,15 +290,20 @@ function draw(canvas,{traces,horizontal,xMetric,zero,scatter},expanded=false,sel
   traces.forEach(({points},i)=>{
     const y=ys[i],dots=expanded?2.3:1.35;
     c.beginPath();
-    let drawing=false,lastX,lastY;
+    let drawing=false,lastX,lastY,onePoint=false;
+    const isolated=[];
     for(let k=0;k<points.length;k++){
       const {t,value}=points[k],hValue=time?t:horizontal[i].points[k].value;
-      if(value==null||hValue==null){drawing=false;continue}
+      if(value==null||hValue==null){
+        if(drawing&&onePoint&&!scatter)isolated.push([lastX,lastY]);
+        drawing=false;continue
+      }
       const px=x(hValue),py=y(value);
       if(scatter){
         if(drawing&&Math.abs(px-lastX)+Math.abs(py-lastY)<1)continue;
         c.moveTo(px+dots,py);c.arc(px,py,dots,0,2*Math.PI);
       }else if(drawing)c.lineTo(px,py);else c.moveTo(px,py);
+      onePoint=!drawing||onePoint&&px===lastX&&py===lastY;
       lastX=px;lastY=py;drawing=true;
     }
     c.fillStyle=c.strokeStyle=colors[i];
@@ -279,9 +312,10 @@ function draw(canvas,{traces,horizontal,xMetric,zero,scatter},expanded=false,sel
       c.lineWidth=expanded?2.6:2;
       c.setLineDash(i?[6,5]:[]);c.stroke();c.setLineDash([]);
     }
-    // Show the last recorded point even for a constant X and Y pair.
-    if(drawing){
-      c.beginPath();c.arc(lastX,lastY,3,0,2*Math.PI);c.fill();
+    // Brief contact can produce just one reading between two gaps.
+    if(drawing)isolated.push([lastX,lastY]);
+    for(const [px,py] of isolated){
+      c.beginPath();c.arc(px,py,3,0,2*Math.PI);c.fill();
     }
   });
   if(selected){
@@ -304,16 +338,62 @@ function optionGroup(select,label,options){
   const group=document.createElement('optgroup');
   group.label=label;group.append(...options);select.append(group);
 }
-function populate(select,except=null){
-  for(const [group,items] of groups){
+function populate(select,body,except=null){
+  const ids=channels(body);
+  const add=(group,items)=>{
     const options=items.filter(q=>q.id!==except).map(q=>new Option(caption(q),except?'metric:'+q.id:q.id));
     optionGroup(select,except?'Second quantity · '+group:group,options);
+  };
+  if(ids.length)add('Instrument',ids.map(id=>fields.get(id)));
+  for(const [group,items] of groups){
+    add(group,items.filter(q=>!ids.includes(q.id)));
   }
 }
 const key=id=>'body:'+id;
 const label=trace=>'Trial '+trace.runId+' · '+trace.body.label;
+const bodyInfo=body=>body.locked||body.kind==='Gate'?'Fixed':number(body.mass)+' kg';
+const isProbe=body=>body?.kind==='ThermalProbe'||body?.kind==='GasThermometer';
+const signalHints={
+  pressure:'Gas pressure depends on the gas syringe, gas plunger and gas sensor.',
+  addedPressure:'The oil gauge reads pressure from the pump cylinder and input piston.',
+  rmsOutput:'The AC voltmeter measures output from the AC source, iron core and both coils.',
+  ratio:'The turns ratio compares the secondary and primary coils on the iron core.',
+  rippleAmplitude:'Immerse both dippers and the probe in the same ripple tank to measure interference.',
+  dipperGap:'The graph measures spacing between the two dipper tips in the same ripple tank.',
+  pathA:'Path A is the distance from dipper A to the probe in the same ripple tank.',
+  pathB:'Path B is the distance from dipper B to the probe in the same ripple tank.',
+  peakCurrent:'Peak current depends on the rotating coil, both magnets and the rheostat.',
+  photoCurrent:'The nanoammeter reads current from the light source, photocell and bias supply.'
+};
 
-function graphTip(measures){
+function missingReading(traces,xMetric){
+  const ids=new Set([xMetric,...traces.map(t=>t.metric)]);
+  if(ids.has('refraction')&&!ids.has('incidence'))return 'No transmitted ray';
+  if(ids.has('incidence')||ids.has('reflectance'))return 'Aim the beam at an interface';
+  if(ids.has('beamDistance'))return 'Aim at an optical surface';
+  if(ids.has('probeTemperature')||ids.has('probeKelvin'))
+    return traces.some(t=>isProbe(t.body))?'Lower the probe into water':'Add water to the vessel';
+  if(ids.has('pairForce'))return 'Bring two charges nearby';
+  if(ids.has('rippleAmplitude')||ids.has('dipperGap'))return 'Immerse both dippers';
+  if(ids.has('springLoad'))return 'Attach a spring';
+  if(ids.has('gateSpeed')||ids.has('gateTime'))return 'Waiting for a crossing';
+  return 'Waiting for a reading'
+}
+
+function graphTip(measures,body){
+  if(measures.includes('incidence')||measures.includes('refraction')||measures.includes('reflectance'))
+    return 'Aim at water or an optical interface. Both angles are measured from the normal. Total reflection leaves the transmitted angle blank.'+
+      (body?.kind==='RayBox'?' Choose Beam elevation to measure the source alone.':'');
+  if(isProbe(body)&&(measures.includes('probeTemperature')||measures.includes('probeKelvin')))
+    return 'Immerse the probe tip to measure water temperature. Gaps show when the tip is out of the water.';
+  if(measures.includes('springLoad'))
+    return 'Attach a spring to measure the force at its end. A dash means there is no spring attached.';
+  if(measures.includes('crossings')||measures.includes('gateTime')||measures.includes('gateSpeed'))
+    return 'The gate counts crossings. Speed and time appear when an object passes through the beam.';
+  if(measures.includes('pairForce'))
+    return 'The gauge measures the nearest pair of charges. A negative force means attraction.';
+  const hint=measures.find(id=>signalHints[id]);
+  if(hint)return signalHints[hint];
   const labels=measures.map(id=>fields.get(id)?.label||'');
   const has=word=>labels.some(label=>label.startsWith(word));
   if(has('Net force')||has('Acceleration')){
@@ -327,8 +407,10 @@ function graphTip(measures){
   return '';
 }
 
-export function createPlots({$,icon,dialog,download}){
+export function createPlots({$,icon,dialog,close,download}){
   let state,metric='speed',pinned=null,compare='none';
+  let profile,customized=false;
+  const preferences=new Map();
   const graph={traces:[],horizontal:[],xMetric:'time',scatter:false,zero:false};
   const canvas=$('#chart');
   const header=$('#sensor .chart .row');
@@ -336,7 +418,6 @@ export function createPlots({$,icon,dialog,download}){
   header.innerHTML='<select id="quantity" aria-label="Graph quantity"></select>'+
     '<button id="expandPlot" type="button" class="small" title="Customize axes and compare trials">'+icon('Maximize2')+'Customize</button>';
   const compact=$('#quantity');
-  populate(compact);
   const legend=document.createElement('div');
   legend.className='plotKey';
   legend.hidden=true;
@@ -348,6 +429,12 @@ export function createPlots({$,icon,dialog,download}){
   const reference=()=>state.bodies.find(body=>body.id!==state.sensor&&key(body.id)===compare);
   const second=()=>compare.startsWith('metric:')?compare.slice(7):null;
   const traceName=trace=>second()?caption(fields.get(trace.metric)):label(trace);
+  const canCompare=body=>compatibleAxes(body,metric,graph.xMetric);
+  function chooseAxes(y,x){
+    // Drop the automatic refraction overlay once a different plot is chosen.
+    if(!customized&&second())compare='none';
+    customized=true;metric=y;graph.xMetric=x;
+  }
 
   // Only append new samples during playback. Each body keeps at most three
   // cached quantities (X, Y, optional comparison) for its current trial.
@@ -367,10 +454,29 @@ export function createPlots({$,icon,dialog,download}){
   }
 
   function update(next){
-    if(state?.samples!==next.samples && pinned&&!second())compare=pinned.lesson===next.lesson?'pinned':'none';
+    const changedTrial=state?.samples!==next.samples;
     state=next;
-    if(compare==='pinned'&&(!pinned||samePin()))compare='none';
-    if(compare.startsWith('body:')&&!reference())compare='none';
+    const body=current(),nextProfile=channels(body).join('|');
+    if(profile!==nextProfile){
+      const previous={metric,xMetric:graph.xMetric,compare:second()?compare:'none',customized};
+      if(profile!=null&&customized)preferences.set(profile,previous);
+      profile=nextProfile;
+      const reuse=customized&&canCompare(body)&&(!second()||compatibleAxes(body,second()));
+      const choice=preferences.get(profile)??(reuse?previous:plotDefaults(body));
+      customized=!!choice.customized;
+      metric=choice.metric;graph.xMetric=choice.xMetric;compare=choice.compare;
+      compact.replaceChildren();
+      populate(compact,body);
+    }
+    // Follow the beam until the user chooses an axis. A source facing
+    // empty space has a measurable elevation but no incidence angle.
+    if(!customized&&body?.kind==='RayBox'&&state.edit){
+      const suggested=plotDefaults(body);
+      metric=suggested.metric;compare=suggested.compare
+    }
+    if(changedTrial&&pinned&&!second())compare=pinned.lesson===state.lesson?'pinned':'none';
+    if(compare==='pinned'&&(!pinned||samePin()||!canCompare(pinned.body)))compare='none';
+    if(compare.startsWith('body:')&&!canCompare(reference()))compare='none';
     if(second()===metric)compare='none';
     const {xMetric}=graph;
     const traces=graph.traces=[], horizontal=graph.horizontal=[];
@@ -409,7 +515,7 @@ export function createPlots({$,icon,dialog,download}){
   }
 
   function resize(){draw(canvas,graph)}
-  compact.onchange=()=>{metric=compact.value;update(state)};
+  compact.onchange=()=>{chooseAxes(compact.value,graph.xMetric);update(state)};
   $('#expandPlot').onclick=expand;
   canvas.onclick=expand;
 
@@ -428,6 +534,7 @@ export function createPlots({$,icon,dialog,download}){
         '<label><input type="checkbox" id="plotZero">Include zero</label>'+
         '<label><input type="checkbox" id="plotPoints">Points</label></div>'+
       '<div class="plotActions">'+
+        '<button class="primary" id="plotRun">'+icon('Play')+'Run</button>'+
         '<button class="alt" id="pinPlot">'+icon('History')+'<span></span></button>'+
         '<button class="soft" id="unpinPlot" aria-label="Clear pinned trial" title="Clear pinned trial">'+icon('Trash2')+'</button>'+
         '<button class="primary" id="plotCsv">'+icon('FileDown')+'Export CSV</button>'+
@@ -437,9 +544,11 @@ export function createPlots({$,icon,dialog,download}){
     const select=$('#plotCompare'), quantity=$('#plotQuantity'), pin=$('#pinPlot');
     const csv=$('#plotCsv'), remove=$('#unpinPlot'), tip=$('#plotTip');
     const xSelect=$('#plotX'),zero=$('#plotZero'),points=$('#plotPoints');
-    populate(quantity);
+    const run=$('#plotRun');
+    run.onclick=()=>{close();$('#run').click()};
+    populate(quantity,current());
     xSelect.add(new Option('Time (s)','time'));
-    populate(xSelect);
+    populate(xSelect,current());
     let rows=[],outputs=[],area;
     function inspect(){
       const index=Number(slider.value);
@@ -450,10 +559,10 @@ export function createPlots({$,icon,dialog,download}){
       const spoken=[stamp.textContent];
       outputs.forEach(({y,x},i)=>{
         const value=row?.[i+1],hv=row?.[i+count+1];
-        y.textContent=value==null?'—':number(value)+' '+units(graph.traces[i]);
+        y.textContent=reading(graph.traces[i],value);
         spoken.push(y.textContent);
         if(x){
-          x.textContent='X · '+(hv==null?'—':number(hv)+' '+units(graph.horizontal[i]));
+          x.textContent='X · '+reading(graph.horizontal[i],hv);
           spoken.push(x.textContent);
         }
       });
@@ -467,12 +576,14 @@ export function createPlots({$,icon,dialog,download}){
       quantity.value=metric;xSelect.value=xMetric;
       points.checked=graph.scatter;zero.checked=graph.zero;
       select.replaceChildren(new Option('None','none'));
-      if(pinned&&!samePin())select.add(new Option('Pinned · '+label(pinned),'pinned'));
-      optionGroup(select,'Another object',state.bodies.filter(b=>b.id!==state.sensor)
-        .map(b=>new Option(b.label+' · '+number(b.mass)+' kg',key(b.id))));
-      populate(select,metric);
+      if(pinned&&!samePin()&&canCompare(pinned.body))select.add(new Option('Pinned · '+label(pinned),'pinned'));
+      optionGroup(select,'Another object',state.bodies.filter(b=>b.id!==state.sensor&&canCompare(b))
+        .map(b=>new Option(b.label+' · '+bodyInfo(b),key(b.id))));
+      populate(select,current(),metric);
       select.value=compare;
       const unchanged=samePin()&&state.samples.length===pinned.samples.length;
+      run.hidden=!(state.edit&&current());
+      pin.hidden=!run.hidden;
       pin.disabled=!active()||!!unchanged;
       pin.querySelector('span').textContent=unchanged?'Trial pinned':pinned?'Replace pin':'Pin trial';
       remove.hidden=!pinned;
@@ -492,16 +603,18 @@ export function createPlots({$,icon,dialog,download}){
         const meta=document.createElement('small'), value=document.createElement('strong');
         const y=document.createElement('span'),x=xMetric==='time'?null:document.createElement('small');
         name.textContent=traceName(trace);
-        meta.textContent=(second()?label(trace):trace.lesson)+' · '+number(trace.body.mass)+' kg';
+        meta.textContent=(second()?label(trace):trace.lesson)+' · '+bodyInfo(trace.body);
         value.append(y);if(x)value.append(x);
         cell.append(name,meta,value);readings.append(cell);
         return {y,x};
       });
       chart.setAttribute('aria-label',canvas.getAttribute('aria-label'));
-      const help=graphTip([metric,xMetric,second()]);
-      if(!active())tip.textContent=current()?'Run the experiment to record your measurements.':'Add an unpinned moving object and run an experiment.';
+      const help=graphTip([metric,xMetric,second()],current());
+      if(!active())tip.textContent=!current()?'Choose an instrument or object to record.':
+        'Press Run, then open Live data to inspect the graph.'+(current().locked?' A pinned instrument can record in place.':'');
       else if(samePin())tip.textContent='Pinned '+label(pinned)+'. Reset and run again to compare.';
       else if(help)tip.textContent=help;
+      else if(current()?.locked)tip.textContent='Pinned instruments record in place. Zero is a valid reading. A dash means no reading was available.';
       else if(compare==='pinned')tip.textContent='A dash means that trial has no reading at the selected time.';
       else if(xMetric!=='time')tip.textContent='Select a point or drag the time slider. The curve follows the order of the samples.';
       else tip.textContent='Compare with another quantity or object, or pin a trial before resetting. Move the time slider to inspect a sample.';
@@ -514,9 +627,9 @@ export function createPlots({$,icon,dialog,download}){
       refresh();
     };
     remove.onclick=()=>{pinned=null;refresh()};
-    quantity.onchange=()=>{metric=quantity.value;refresh()};
-    xSelect.onchange=()=>{graph.xMetric=xSelect.value;refresh()};
-    select.onchange=()=>{compare=select.value;refresh()};
+    quantity.onchange=()=>{chooseAxes(quantity.value,graph.xMetric);refresh()};
+    xSelect.onchange=()=>{chooseAxes(metric,xSelect.value);refresh()};
+    select.onchange=()=>{customized=true;compare=select.value;refresh()};
     points.onchange=()=>{graph.scatter=points.checked;resize();inspect()};
     zero.onchange=()=>{graph.zero=zero.checked;resize();inspect()};
     slider.oninput=inspect;

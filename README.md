@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.13.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.14.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -20,7 +20,7 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.13.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.14.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
 1. Switch to **Circuits**, open **Ohm’s law** and select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
@@ -32,19 +32,28 @@
 
 ## Explore the labs
 
-- **[Mechanics](docs/Manual.md#read-applied-forces)** · Open **Newton’s second law**. The amber arrows show equal pushes on two carts. Run the experiment and compare their accelerations under **Live data → Customize**. Choose from 47 measurements for your graph.
+- **[Mechanics](docs/Manual.md#read-applied-forces)** · Open **Newton’s second law**. The amber arrows show equal pushes on two carts. Run the experiment and compare their accelerations under **Live data → Customize**.
 - **[Circuits](docs/Manual.md#graph-a-circuit-over-time)** · Choose **RC charging**. In the right sidebar, drag across **Time graph** to read the capacitor voltage at one second, then choose **Discharge**. On a phone, tap **Data**. What happens to the curves if you double the capacitance?
 - **[Magnetism](docs/Manual.md#map-magnetic-fields)** · Choose **Straight wire** and move the compass around it. Reverse the current and watch the needle. In the browser, **Use ammeter** copies a reading from your circuit.
 - **[More labs](docs/Manual.md#more-labs-in-the-browser)** · Choose **Add tool** to bring one instrument into Mechanics or **Add setup** to bring the whole experiment with its current settings.
 
 ## Build on the main canvas
 
-The web app opens **Energy on a ramp**. Choose **Experiments → Blank table** to start from scratch. Mix any of the **98 tools** on one canvas or add a complete experiment from **Setups**. On a phone, tap **Equipment**.
+The web app opens **Energy on a ramp**. Choose **Experiments → Blank table** to start from scratch. Mix any of the **98 tools** on one canvas. You can press **Run** with a single instrument, even while it’s pinned. Guided experiments are available under **Setups**. On a phone, tap **Equipment**.
 
 - **Ask Pip** with Ctrl+K or ⌘K. Try “pulley setup”, “how do I lift a piece?” or “why can’t I run?” The guide searches built-in help and the current design offline.
 - **Explore** with the compass. Move with WASD, rise with E, descend with Q or use the on-screen controls.
 - **Place repeatedly** to lay out a row of pieces. Save a selection in **Blueprints** to use it in another build.
-- **Release** an instrument in **Properties → Setup**. Try lifting a beaker, running the trial and tracking its speed as it falls.
+- **Live data → Customize** shows measurements for the selected instrument. Try water depth, pan load or the angle of a light ray.
+- **Properties → Instrument → Release** lets gravity and collisions move an instrument. Leave it pinned to record from a fixed position.
+
+## Bend light in water
+
+1. Place a **Water beaker** on a blank table. Select it, then click **Ray box** in **Tools**. With auto-adjust on, Fieldlab tries to aim the new beam into the water.
+2. Already have both pieces? Select either one and choose **Aim at water**. On the ray box, use **Aim from normal** to change the angle or **Point at…** to aim at another object.
+3. Select the ray box and press **Run**. In **Live data → Customize**, compare **Angle of incidence** with **Angle of refraction**. Which angle is smaller as the ray enters the water?
+
+For a quick start, ask Pip for “water refraction”. [Learn how the beam follows the equipment](docs/Manual.md#aim-a-ray-box).
 
 ## Try a water drop
 
@@ -54,13 +63,11 @@ The same interactions work in your own builds. Drag an object over an open beake
 
 **Auto-adjust placement** lines up centers and edges and finds room for overlapping pieces. Hold **X** to bypass it or turn it off under **Grid and snapping**.
 
-## Build an optical bench in the browser
+## Compare two lenses
 
-1. In **Mechanics**, open **Tools** and search for **Lens**. Drag it onto the canvas.
-2. Select the lens and choose **Finish setup** to add the object arrow and optical ruler. You can also find **Thin lenses** under **Setups** to place all three at once.
-3. Drag the object arrow toward the lens. Watch the image distance change, then choose **Graph** to plot it against object distance.
-
-Each instrument moves independently. To compare two benches, choose **Select setup → Copy** and change one lens’s optical power. You can also [link readings between setups](docs/Manual.md#combine-equipment-on-the-mechanics-canvas).
+1. In **Mechanics → Tools**, add a **Lens**, then an **Object arrow**. Drag the arrow toward the lens and watch the predicted image distance change.
+2. Choose **Properties → Instrument → Model graph** to plot **Image distance** against **Object distance**.
+3. Under **Related equipment**, choose **Select setup**, then **Copy**. Move the copy aside, change one lens’s optical power and compare the images. You can also [link readings between setups](docs/Manual.md#link-a-measurement-to-another-experiment).
 
 ## Resize equipment
 
@@ -96,6 +103,6 @@ Use **JSON** to transfer mechanics and circuit designs between Unity and the bro
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.13)** · The browser build passed 375 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.14)** · The browser build passed 410 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

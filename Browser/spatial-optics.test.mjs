@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {make,layout} from './model.js';
+import {make,layout,tick} from './model.js';
+import {aimRayAtWater,rayEmission} from './ray-aim.js';
+import {waterPreview} from './water-drop.js';
+import {waterSpec} from './water.js';
+import {environment} from './lessons.js';
+import {Vector3} from 'three';
 import {toolPlan,allTools} from './tools.js';
 import {toolPoints} from './tool-points.js';
 import {spatialLight} from './spatial-optics.js';
@@ -86,4 +91,132 @@ test('Two crossed filters extinguish independent light while aligned filters pas
   const aligned=spatialLight([lamp,a,b]);
   assert.equal(aligned.length,9);near(aligned[2].b[0],3.07);
   assert.ok(aligned[1].radius<aligned[0].radius)
+});
+
+const rad=Math.PI/180;
+const direction=r=>new Vector3(...r.b).sub(new Vector3(...r.a)).normalize();
+const primary=lines=>lines.filter(r=>!r.branch);
+test('A ray box emits from its cap with no preset, including after a turn in flight',()=>{
+  const box=make('RayBox',1);
+  Object.assign(box,{x:1.14,z:.73,lift:.47,tilt:145,roll:15,yaw:38,scale:1.25,height:.105});
+  const parts=layout([box]);
+  for(const rotation of [null,[0,0,-Math.SQRT1_2,Math.SQRT1_2]]){
+    box.quat=rotation;
+    const before=structuredClone(parts),beams=spatialLight(parts);
+    const {origin,dir}=rayEmission(box);
+    assert.equal(beams.length,1);
+    assert.deepEqual(beams[0].a,origin.toArray());
+    near(direction(beams[0]).dot(dir),1);
+    assert.equal(beams[0].sourceId,box.id);assert.equal(beams[0].hitId,null);
+    assert.deepEqual(parts,before)
+  }
+});
+
+test('Standalone ray box refracts into all four open vessels and reflects off the actual water surface',()=>{
+  for(const kind of ['GraduatedBeaker','HotBeaker','CoolBeaker','RippleTank']){
+    const v=make(kind,1,.6,.45),box=make('RayBox',2);
+    Object.assign(v,{yaw:89,width:v.width*1.8,length:v.length*1.4,height:v.height*.83,scale:.8});
+    const parts=layout([v,box]),water=waterSpec(v);
+    Object.assign(box,aimRayAtWater(box,v,null,27,118));layout(parts);
+    const beams=spatialLight(parts,[],waterPreview(parts));
+    const [entry,inWater]=beams,r=entry.refraction;
+    assert.equal(entry.hitId,v.id);assert.equal(r.id,v.id);assert.equal(r.surface,'water');
+    near(entry.b[0],v.x);near(entry.b[1],v.y+water.level);near(entry.b[2],v.z);
+    assert.deepEqual(inWater.a,entry.b);
+    near(r.incident,27);near(r.to,1.333);near(r.from,1);
+    near(Math.sin(rad*r.incident),1.333*Math.sin(rad*r.transmitted));
+    near(-direction(inWater).y,Math.cos(rad*r.transmitted));
+    assert.ok(r.power>.02&&r.power<.026);
+    const reflected=beams.find(r=>r.branch);
+    near(direction(reflected).y,-direction(entry).y);
+    assert.ok(reflected.radius<entry.radius);
+    if(kind==='RippleTank'){
+      near(inWater.b[1],water.bottom);assert.equal(inWater.hitId,v.id);
+      assert.equal(inWater.refraction,undefined)
+    }else{
+      assert.equal(inWater.refraction.surface,'bottom');
+      near(inWater.refraction.transmitted,27)
+    }
+  }
+});
+
+test('Refraction follows displaced liquid while editing and running, and a submerged body intercepts the ray',()=>{
+  const v=make('GraduatedBeaker',1),box=make('RayBox',2),marble=make('Marble',3);
+  const parts=layout([v,box,at(marble,0,.022,0)]);
+  Object.assign(box,aimRayAtWater(box,v,null,0));layout(parts);
+  const preview=waterPreview(parts),design=spatialLight(parts,[],preview);
+  assert.equal(design.length,2);
+  assert.ok(design[0].b[1]>waterSpec(v).level);
+  near(design[0].b[1],preview.get(v.id).water.level);
+  assert.equal(design[1].hitId,marble.id);
+  near(design[1].b[1],marble.y+marble.height*marble.scale);
+  tick(parts,0,environment(4));
+  const live=spatialLight(parts,[],preview);
+  near(live[0].b[1],v.water.level);
+  assert.equal(live[1].hitId,marble.id);
+  v.water.volume=0;
+  const empty=spatialLight(parts,[],preview);
+  assert.equal(empty.length,1);
+  assert.equal(empty[0].hitId,marble.id)
+});
+
+test('Total internal reflection turns an underwater ray back down at a supercritical angle',()=>{
+  const v=make('GraduatedBeaker',1),box=make('RayBox',2),a=60*rad;
+  v.length*=2;
+  Object.assign(box,{tilt:60,lift:.07,x:box.height*Math.sin(a)});
+  const [incoming,bounce]=spatialLight(layout([box,v]));
+  const r=incoming.refraction;
+  assert.equal(r.surface,'water');near(r.incident,60);
+  assert.equal(r.transmitted,null);assert.equal(r.reflected,true);near(r.power,1);
+  near(direction(bounce).x,direction(incoming).x);
+  near(direction(bounce).y,-direction(incoming).y)
+});
+
+test('The interface normal follows the water plane as a beaker tilts, including under horizontal gravity',()=>{
+  const v=make('GraduatedBeaker',1),box=make('RayBox',2);
+  v.tilt=12;v.lift=.1;
+  Object.assign(box,{tilt:180,lift:.49,x:-.025});
+  const parts=layout([v,box]);
+  for(const gravityX of [0,2.8]){
+    const preview=waterPreview(parts,{gravity:9.81,gravityX});
+    const [entry,exit]=spatialLight(parts,[],preview);
+    assert.equal(entry.refraction.surface,'water');
+    near(entry.refraction.incident,Math.atan2(gravityX,9.81)/rad);
+    if(!gravityX){
+      assert.equal(exit.refraction.surface,'bottom');
+      near(exit.refraction.incident,v.tilt)
+    }
+  }
+});
+
+test('Light travels both ways through clear beaker walls and bends at the cylindrical water boundary',()=>{
+  const lamp=make('GratingSource',1,-.4,.038),v=make('GraduatedBeaker',2);
+  lamp.height*=.5;
+  const parts=layout([lamp,v]);
+  const [entry,exit,after]=primary(spatialLight(parts));
+  assert.equal(entry.refraction.surface,'side');near(entry.refraction.to,1.333);
+  assert.equal(exit.refraction.surface,'side');near(exit.refraction.from,1.333);
+  near(entry.refraction.incident,Math.asin(.038/.083)/rad);
+  near(exit.refraction.transmitted,entry.refraction.incident);
+  assert.ok(direction(after).z<0);
+  v.waterFill=0;
+  const beams=spatialLight(parts);
+  assert.equal(beams.length,3);
+  near(direction(beams[0]).x,1)
+});
+
+test('The optical block and the original aligned refraction experiment use the same physical interfaces',()=>{
+  const lamp=make('RayBox',1),glass=make('OpticalBlock',2);
+  Object.assign(lamp,{tilt:-90,yaw:315,lift:.024,x:-.3,z:-.3});
+  const solo=spatialLight(layout([lamp,glass]))[0];
+  assert.equal(solo.refraction.surface,'media');
+  near(solo.refraction.incident,45);
+  for(const values of [{angle:45,n1:1,n2:1.5},{angle:55,n1:1.5,n2:1}]){
+    const parts=layout(toolPlan([],{id:'refraction',values,center:{x:0,z:0}},make));
+    const path=primary(spatialLight(parts)),seam=path.find(l=>l.refraction?.surface==='media');
+    near(seam.refraction.incident,values.angle);
+    const ratio=values.n1*Math.sin(values.angle*rad)/values.n2;
+    if(ratio>1)assert.equal(seam.refraction.transmitted,null);
+    else near(seam.refraction.transmitted,Math.asin(ratio)/rad)
+  }
 });

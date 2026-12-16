@@ -178,9 +178,9 @@ With 5 A flowing out of the page, place the probe 16 cm to the right of the wire
 
 ## More labs · Browser investigations
 
-You can run each investigation below in **More labs** or [build it on the Mechanics canvas](docs/Manual.md#combine-equipment-on-the-mechanics-canvas). Choose **Add tool** for one instrument or **Add setup** for the complete experiment. In Mechanics, search the **Tools** and **Setups** tabs in the equipment shelf. Drag any result into place. Select one piece and choose **Finish setup** to add the missing instruments.
+You can run each investigation below in **More labs** or [build it on the Mechanics canvas](docs/Manual.md#combine-equipment-on-the-mechanics-canvas). In **More labs**, choose **Add tool** for one instrument or **Add setup** for the guided experiment. In **Mechanics**, drag a tool from the shelf and press **Run**. A single pinned instrument can record data. Choose **Properties → Instrument → Release** if you want it to move during the trial.
 
-Change one setting at a time. Choose **Graph** to plot a reading against an input. Write down the units and describe the pattern before checking the model. Some animations run in slow motion. Use the measured values for calculations.
+To plot a trial, select a piece and open **Live data → Customize**. To vary one input in a guided calculation, choose **Graph** in **More labs** or **Model graph** in **Mechanics** when the model has the inputs it needs. Write down the units and describe the pattern before checking the model. Some animations run in slow motion. Use the measured values for calculations.
 
 ### Mechanics & fluids
 
@@ -225,23 +225,32 @@ Change one setting at a time. Choose **Graph** to plot a reading against an inpu
 | 43 · AC transformer | Change the secondary turns while keeping the primary supply fixed. | Compare the voltage ratio with the turns ratio. |
 | 44 · Photoelectric effect | Keep the work function fixed. Vary the light wavelength. | Where does emission stop? How does stopping potential change above threshold frequency? |
 
+## How much does water bend light?
+
+1. In **Mechanics**, place a **Water beaker** and click **Ray box** on the shelf. If you already have both, select either one and choose **Aim at water**. Leave both pieces pinned.
+2. Predict which angle will be smaller as the ray enters the water. Select the ray box and read the angles of incidence and refraction. Both are measured from the normal, the line perpendicular to the water surface.
+3. Press **Run** and choose **Record** in **Live data** to save both angles in the notebook. Open **Customize**, plot **Angle of incidence** and compare it with **Angle of refraction**. Why do you get two horizontal lines?
+4. Reset and use **Instrument → Aim from normal** to repeat at 10°, 20° and 30°. Use degree mode to calculate sin(incidence) / sin(refraction) from each pair of readings. How close is each ratio to 1.333?
+
+Try moving a block into the beam before it reaches the water. What happens to the two readings? See [Aim a ray box](docs/Manual.md#aim-a-ray-box) for the controls and optical assumptions.
+
 ## Will it float?
 
 In the web app, ask Pip for **splash** and choose **Prepare a water drop**. This adds a water beaker and an editable 8 cm ball. Predict what happens at 0.14 kg and at 0.45 kg. Run each trial from the same height. In **Live data → Customize**, compare **Buoyant force** with **Weight**. Record the displaced volume once the ball settles. If it rests on the bottom, which additional force supports it?
 
 ## Build a buoyancy experiment piece by piece
 
-1. In **Mechanics → Tools**, search for **Water beaker** and drag it onto a clear area. With the beaker selected, add **Test block**. Select either piece and choose **Finish setup** to add the spring balance and stand.
-2. Lift the test block clear of the water. On a computer, hold **Alt** and drag vertically. Use **Pose** for precise adjustments. Record the spring balance reading in newtons.
+1. In **Mechanics → Tools**, place a **Water beaker**. With the beaker selected, add a **Test block**. Open **Properties → Instrument → Related equipment** and add a **Spring balance** for the guided calculation.
+2. Lift the test block clear of the water. On a computer, hold **Alt** and drag vertically. Use **Pose** for precise adjustments. Record **Spring reading** in newtons.
 3. Lower the block in steps, keeping it over the beaker. Record the balance reading when half the block is submerged and again at full immersion. What happens to the water level?
 4. Subtract each submerged reading from the reading in air. Compare the difference with the weight of the displaced water. Which variables did you hold fixed?
 
-Use the **Test block** from the buoyancy experiment for these readings. Other moving bodies can strike the beaker’s rim, walls or bottom during a mechanics trial. The buoyancy calculation only follows the Test block.
+The guided calculation follows the calibrated **Test block**. To investigate a different shape, drop a free object into a beaker and use **Live data**. Select the object for **Buoyant force**, then select the beaker for **Displaced in vessel**.
 
 ## Compare two setups on one table
 
 1. Open **More labs → Ideal gas law**. Start with 4 mmol of argon at 300 K and 100 mL. Choose **Add setup**.
-2. Select the gas syringe and choose **Select setup**, then **Copy**. Move the copy beside the original. Press **0** to frame both.
+2. Select the gas syringe. Open **Properties → Instrument → Related equipment**, choose **Select setup**, then **Copy**. Move the copy beside the original. Press **0** to frame both.
 3. Select the original gas sensor and choose **Use a reading**. Link its **Temperature** to **Temperature** on the second setup. Keep the amount of gas fixed in both.
 4. Drag one plunger to 50 mL while the other stays at 100 mL. Predict the pressure ratio, then compare the two **Absolute pressure** readings. Increase the first sensor’s temperature to 350 K. Which readings change, and which ratio stays the same?
 

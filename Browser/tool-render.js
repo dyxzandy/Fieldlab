@@ -13,12 +13,13 @@ export class ToolLines extends Group {
     this.time=0;this.last=null;this.enabled=false;
     this.setGroups([])
   }
-  setGroups(groups,parts){
-    this.rigs=groups.filter(g=>g.rig?.lines);
+  setGroups(groups,parts,wet){
+    this.rays=[];
+    this.rigs=groups.filter(g=>g.rig?.lines&&(!parts||g.id!=='refraction'));
     // Reuse the same segment pool for freely placed light sources. Rays
     // change on motion or adjustment, not on the diagram animation clock.
     if(parts){
-      const rays=spatialLight(parts,groups);
+      const rays=this.rays=spatialLight(parts,groups,wet);
       if(rays.length)this.rigs.push({rig:{lines:()=>rays}})
     }
     this.redraw();

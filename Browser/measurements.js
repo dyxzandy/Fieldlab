@@ -12,6 +12,7 @@ const interactionColumns=[
   'water_Fx_N','water_Fy_N','water_Fz_N','field_Fx_N','field_Fy_N','field_Fz_N'
 ];
 
+export const sampleLength=sampleColumns.length+interactionColumns.length;
 export function sampleBody(p,t,previous){
   const force=appliedVector(p);
   const prev=previous?.data[p.id], dt=t-previous?.t;

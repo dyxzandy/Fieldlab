@@ -157,9 +157,13 @@ The browser can save named setups and exchange JSON for Magnetism and More labs.
 
 In **Mechanics**, open the equipment shelf. On a phone, tap **Equipment**. Choose **Tools** for individual pieces or **Setups** for a complete experiment. Browse all **98 tools** and **18 setups** by topic, or press **/** and search by name. Click a result to add it near the current view, or drag it onto the canvas where you want it.
 
+**Press Run with the pieces you have.** A single instrument can record data while pinned. For example, add a **Water beaker**, press **Run** and select **Water depth** in **Live data**. Reset, choose **Add ball above water**, then select the beaker again and repeat. How does the trace change when the ball hits?
+
+Use **Properties → Instrument** to change an instrument’s settings. All 71 instruments start pinned. Other objects can still hit them. Choose **Release** to let an instrument fall, rotate or swing on a connector. Its initial **Body mass** of 0.25 kg is an editable estimate for motion and collisions. Choose **Pin** to fix it in place again.
+
 If you already have an experiment open in **More labs**, use **Add tool** to choose one instrument or **Add setup** to place the whole experiment with its current settings. Each piece is a separate 3D object on the Mechanics canvas.
 
-| Try building | Start with | Add to complete the setup |
+| Guided experiment | Start with | Other tools in the example |
 | --- | --- | --- |
 | Thin lenses | Lens | Object arrow, Optical ruler |
 | Atwood machine | Pulley | Mass A, Mass B, Travel ruler |
@@ -168,18 +172,31 @@ If you already have an experiment open in **More labs**, use **Add tool** to cho
 | Ideal gas law | Gas syringe | Gas plunger, Pressure gauge, Gas sensor |
 | AC transformer | Iron core | Primary coil, Secondary coil, AC source, AC voltmeter, Load resistor |
 
-**Build one piece at a time**
+**Combine instruments and compare readings**
 
-1. Add a **Lens**. Select it and add **Object arrow** from the shelf. Compatible pieces join the selected setup when they can. With no compatible selection, Fieldlab looks for an incomplete setup of the same experiment. Select a piece of the intended setup first if you have several on the table.
-2. The lens and arrow already give image measurements. Choose **Finish setup** to add the missing optical ruler. You can also pick each missing piece yourself. Select the lens to change **Optical power**, or the arrow to change **Object height** and **Object distance**.
-3. Drag the arrow along the optical axis. Its distance from the lens changes the predicted image position. Some instruments use relative placement to adjust settings within the experiment’s range. Check the displayed values for calculations. Use **Pose** and **Size** to arrange or resize a piece.
-4. With the setup complete, choose **Graph** to plot **Image distance** against **Object distance**. To compare two benches, use **Select setup**, then **Copy**. Drag the entire copy aside before adjusting its lens. Press **0** to fit both benches.
+1. Add a **Lens**. Its **Live data** includes **Focal length** and **Ray detected**. Aim a ray box through it, press **Run** and check whether the beam reaches it.
+2. Reset and select the lens. Add **Object arrow** from the shelf. Fieldlab groups compatible pieces when possible. If you have several benches, select a piece of the intended bench first.
+3. Drag the arrow along the optical axis. The lens and arrow together give a prediction for image distance. Change **Optical power** on the lens or **Object height** on the arrow. Use **Pose** and **Size** to arrange each piece.
+4. With just the lens and arrow, choose **Properties → Instrument → Model graph** to plot **Image distance** against **Object distance**. The model varies one input while holding the others fixed. [Live data](#record-and-compare) records what happens during a trial.
 
-Open the setup number at the bottom of **Properties → Setup** to separate one tool or join a compatible incomplete setup. Choose **Align setup** to restore the arrangement using your current settings. For diagrams saved in preview 8, select a diagram and choose **Separate into tools**. Use **Undo** to return to the diagram.
+Under **Related equipment**, select another piece by name, add a single accessory or choose **Add remaining tools**. To compare two benches, choose **Select setup**, then **Copy**. Drag the copy aside and press **0** to frame both. Open the setup number to separate a piece or join a compatible group. **Align setup** restores the guided arrangement using the current settings. To edit a diagram saved in preview 8, select it and choose **Separate into tools**. Undo restores the diagram.
 
-The browser canvas holds **256 pieces** in total, including instruments, mechanical bodies, connectors and sensors. All 71 instruments start pinned. Select one and choose **Properties → Setup → Release** to let it move under gravity, collide or swing on a connector. Use **Pin** to fix it in place again. Its starting body mass of 0.25 kg is an editable estimate, independent of measurements in the experiment. Look for **On the canvas** in Properties to read local conditions. **Setup model** shows values from the guided experiment’s settings.
+The browser canvas holds **256 pieces** in total, including instruments, mechanical bodies, connectors and sensors. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
 
-Moving bodies can strike the solid parts of instruments. Beakers and tubes have hollow interiors, so an object small enough to clear the rim can enter. A platform has a deck, four legs and feet, leaving space beneath the deck.
+### Aim a ray box
+
+1. Place a **Water beaker** on a clear part of the canvas and select it. Click **Ray box** on the shelf. With **Auto-adjust placement** on, Fieldlab tries to aim the new box at the selected or nearby water. Dragging a box onto the canvas lets you choose its location yourself.
+2. If the pieces are already on the table, select either one and choose **Aim at water**. Fieldlab moves and turns the box above the water. Leave room over the opening and keep the vessel level. With several possible targets, select the vessel you want to use.
+3. Select the box. When light enters the top of the water from the air, **Instrument → Aim from normal** moves the box to change the angle. Try 10°, then 30°. The rim can limit the angle on a partly filled vessel. Raise **Water fill** to try a larger angle.
+4. Read the angles in Properties. Press **Run**, then open **Live data → Customize**. Set **Y axis** to **Angle of refraction** and **Compare with** to **Angle of incidence**. Try **Reflected power** to see the percentage reflected at the first boundary. With both pieces fixed, the measurements stay constant.
+
+For a different target, select the ray box and choose **Point at…**. This turns the box and can raise it for clearance. Use **Pose** to aim the red aperture by hand. Aiming sets the pose once. Moving the target later changes where the light hits.
+
+Ask Pip for “water refraction” to try this quickly. **Try water refraction** reuses available equipment and adds a ray box or water beaker if needed. When a box and filled vessel are already available, **Aim at water** uses the existing pair.
+
+The angles are measured from the surface normal. The model uses Snell’s law with refractive indices of 1 for air and 1.333 for water. It treats the surface as smooth and ignores the thin clear walls of a beaker. A beam can reflect internally, pass through the liquid or hit another object. If there is no transmitted ray, there is no angle of refraction to plot.
+
+For two adjustable materials, choose **Setups → Refraction**. The aligned ray box uses its side port and the **Incidence** control. Lifting or turning the box away from the bench returns control to its red aperture. Under **Related equipment**, open the setup number and choose **Align setup** to restore the guided arrangement.
 
 ### Physical interactions in the browser
 
@@ -191,9 +208,13 @@ Moving bodies can strike the solid parts of instruments. Beakers and tubes have 
 
 **Thermometers and balances.** Lower the tip of a **Thermometer** or **Gas sensor** into the water. Hot and cool beakers use their set temperatures. Other open water defaults to 20 °C. The gas sensor reads in kelvin. Move a free mass onto the **Balance**. Its display estimates the mass supported on the pan in grams, including mounted loads. Pinned items and brief impacts are excluded.
 
+**Springs.** Place a **Spring balance** above a movable mass. Join them with a **Spring** and select the balance. Press **Run** and plot **Spring force**. With several springs attached, the balance reports the magnitude of their combined force.
+
+**Ripples.** Put the tips of **Dipper A**, **Dipper B** and a **Wave probe** in the same **Ripple tank**. Run a trial and compare **Path A** with **Path B** on the probe. Reset and move the probe. How does **Relative amplitude** change?
+
 **Magnets and charges.** Put a **Left magnet** and **Right magnet** about 20 cm apart along X. Choose **Release** on one magnet, run, reset and turn the other through 180°. Compare attraction and repulsion. The simulation approximates each magnet with two poles and limits very large forces at close range. Charges from separate experiments also interact. Their forces can be tiny compared with friction. An electric probe samples the total field and potential at its tip. The force gauge reads the nearest pair of charges in µN, with negative values for attraction. For a pair in different dielectric settings, the calculation uses the geometric mean of their relative permittivities.
 
-**Light.** Place a **Slit light**, **Grating light** or **Polarizer lamp** on its own. Position a lens or mirror in the beam. Lift a block into its path and watch it intercept the rays. Free rays use simple thin-lens and curved-mirror approximations, up to 3 m of travel and eight changes of direction. Adding the matching diffraction or polarization equipment switches the source to its guided diagram. Detector readings still use those experiments’ models.
+**Light.** Place a **Slit light**, **Grating light** or **Polarizer lamp** on its own. Position a lens or mirror in the beam. Lift a block into its path and watch it intercept the rays. Free rays use simple thin-lens and curved-mirror approximations, up to 3 m of travel and eight changes of direction. Adding the matching diffraction or polarization equipment switches those sources to their guided diagrams. A separate [ray box](#aim-a-ray-box) continues to shine across the canvas.
 
 Light, field arrows and diagram leads have no rigid mass. Circuit wiring and the magnetic field map use their respective workspaces. Use a reading to pass a compatible value between experiments.
 
@@ -296,7 +317,7 @@ For a spring, rope or rod, **Match distance** sets the length to the current cen
 
 ### Inspect a trial
 
-Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. In the browser, a red selection marks a blocked starting position. Move or resize the piece until it clears the obstacle. A mechanics trial needs at least one unpinned moving body.
+Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch among orbit, front, side and top views to line up pieces. In AR, move your device. Separate overlapping solids before starting. In the browser, a red selection marks a blocked starting position. Move or resize the piece until it clears the obstacle. In the browser, you can run a trial with a movable body, a photogate or any instrument, including one that stays pinned.
 
 Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets an active trial, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
 
@@ -312,9 +333,9 @@ If no crossing appears, watch the motion at quarter speed. The body may have str
 
 ![Speed graphs for two carts with different masses under the same driving force](images/comparison.png)
 
-Run a mechanics experiment and choose **Live data → Customize** in the browser. On a phone, tap **Data** first. Opening the graph pauses the run.
+Select a body, instrument or photogate on the browser canvas. Press **Run** and open **Live data → Customize**. On a phone, tap **Data** first. Opening the graph pauses the run. You can also choose your axes before the trial and press **Run** from the graph.
 
-1. Choose a **Y axis** from 47 measurements. For example, select net force X to study a collision or acceleration Y to study a fall. Keep **Time** in seconds on the **X axis** or choose a measurement such as position X.
+1. Choose a **Y axis**. Look under **Instrument** for readings specific to the selected tool, such as **Water depth** on a beaker or **Gate speed** on a photogate. For motion, try net force X during a collision or acceleration Y during a fall. Keep **Time** on the **X axis** or choose another measurement.
 2. Use **Compare with** to overlay another quantity for the same body or the same quantity for a second body. Check both scales when the units differ. Try **Include zero** and **Points**. Move the time slider to inspect both readings at the same instant.
 3. For two runs, choose **Pin trial** before resetting. Change one setting and run again. A dash marks a missing sample. **Replace pin** stores a new reference for this tab.
 4. **Export CSV** in the graph saves the displayed traces. **CSV** in **Live data** saves the full current trial. Save a copy before closing the tab.
@@ -323,11 +344,11 @@ In Unity, use the **Vertical axis** and **Horizontal axis** selectors in **Live 
 
 The graph uses the loaded mass for momentum and force. Acceleration is the change in velocity over the preceding 1/60 s. Net force is mass times this acceleration, so impact readings are averages over a sample interval. Both are undefined at the initial sample. Applied force is the sustained force set in **Motion**. Compare it with net force to detect effects such as friction. Net impulse is the change in momentum since the start. Applied power is the dot product of applied force and velocity. Gravitational potential energy uses the world origin as its reference.
 
-For continuous data, select a moving body or use the tracking list. Select a connector during a trial to check the separation of the endpoints.
+In the browser, a zero is a measured value. A dash or a gap means the chosen reading was unavailable. For example, a thermometer needs its tip in water and a photogate reports speed after a crossing. A fixed instrument can give a horizontal trace. Select a connector during a trial to check the separation of the endpoints.
 
-**Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. Pause to compare several bodies at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
+**Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. The browser also saves available instrument readings with their units. Pause to record several objects at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
 
-At 60 samples per simulated second, the CSV records each independent body's time in seconds and measurements including mass in kg, position in m, velocity in m/s, acceleration in m/s², force in N and angular velocity in rad/s. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
+At 60 samples per simulated second, the CSV records each independent body's time in seconds and measurements including mass in kg, position in m, velocity in m/s, acceleration in m/s², force in N and angular velocity in rad/s. The browser’s full trial CSV also includes instruments and photogates. Filter by object ID and use the unit in each column heading. Unavailable readings have empty cells. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
 
 Unity writes CSV files to `Application.persistentDataPath` and logs the exact path.
 
@@ -387,6 +408,8 @@ Try walking a short distance sideways while keeping the lab in view. Check that 
 | Browser/colliders.js, gate.js, fixtures.js and fixture-parts.js | Photogate optics, frame dimensions and instrument collision shapes |
 | Browser/link-contact.js | Contacts between mechanical connectors and third-party solids |
 | Browser/tools.js and tools-{optics,waves,matter,induction}.js | Individual instruments, setup assembly, 3D placement and measurements |
+| Browser/ray-aim.js, beam-placement.js, spatial-optics.js and refractive-volume.js | Ray direction, aiming, intersections, reflection and refraction |
+| Browser/instrument-data.js and plots.js | Instrument readings, live graphs and CSV columns |
 | Browser/lab-canvas.js, lab-pins.js, lab-objects.js and lab-transfer.js | Earlier grouped diagrams, projected geometry, drag controls and reading links |
 | Browser/time-graph.js | Shared sidebar and expanded circuit traces |
 | Browser | Browser source, PWA manifest, offline worker, tests and build instructions |
