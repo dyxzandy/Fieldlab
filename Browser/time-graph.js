@@ -14,6 +14,7 @@ const available=p=>Object.keys(fields).filter(k=>k==='charge'?p.kind==='Capacito
 function starts(c){
   if(!c.parts.some(reactive))return [['zero','Steady DC']];
   const options=[['zero','Energize from zero']];
+  if(c.parts.some(p=>p.holding&&p.charge))options.push(['held','Hold charge']);
   const switches=c.parts.filter(p=>p.kind==='Switch');
   const matched=[5,6].includes(c.lesson)&&switches.some(p=>p.id===5&&p.closed)&&switches.some(p=>p.id===7&&!p.closed);
   if(matched)options.push(['switch:5,7','Discharge through resistor']);
@@ -32,10 +33,13 @@ export function timeSettings(c,id,previous){
   const r=c.parts.find(p=>p.kind==='Resistor'||p.kind==='Rheostat')?.value||100;
   const tau=!storage?1:storage.kind==='Capacitor'?storage.value*r/1e6:storage.value/(1000*r);
   const choices=starts(c);
+  const held=choices.some(([key])=>key==='held');
+  const mode=held&&(!state||state.mode==='zero'&&!state.held)?'held':
+    choices.some(([key])=>key===state?.mode)?state.mode:'zero';
   return {lesson:c.lesson,selection:id,dynamic:!!storage,device:target.id,kind:target.kind,
     metric:target===old?state.metric:defaultMetric(target),
     duration:state?.duration??+(5*tau).toPrecision(5),cursor:state?.cursor??(storage?steps/5:0),
-    mode:choices.some(([key])=>key===state?.mode)?state.mode:'zero',choices}
+    mode,choices,held}
 }
 
 // A circuit without reactive elements has no time dependence in this
@@ -44,7 +48,7 @@ export function timeSamples(c,state){
   const {duration,mode,dynamic}=state;
   if(!Number.isFinite(duration)||duration<1e-7||duration>10000)
     return {error:'Enter a duration between 0.0000001 and 10,000 seconds.'};
-  if(dynamic)return transient(c,duration,steps+1,mode);
+  if(dynamic&&mode!=='held')return transient(c,duration,steps+1,mode);
   if(c.fault)return {error:c.status};
   const parts=c.parts.map(p=>({...p}));
   return {samples:Array.from({length:steps+1},(_,i)=>({t:duration*(i/steps),parts}))}
@@ -56,6 +60,7 @@ export function timeSeries(data,state){
   const [label,unit]=fields[state.metric];
   const points=data.samples.map(s=>({value:s.t,reading:value(s.parts[index],state.metric)}));
   const note=!state.dynamic?'Steady DC stays constant over time. Add a capacitor or inductor to study a transient.':
+    state.mode==='held'?'The isolated plates retain their charge. Choose a switch event to change the current path.':
     state.mode==='zero'?'Starts with no stored energy. The switches stay as drawn.':
     'Starts from steady DC, then switches at zero seconds. The circuit on the canvas stays unchanged.';
   const missing=points.every(p=>p.reading==null);
@@ -164,7 +169,7 @@ export function createTimeGraph(api){
   // Use the very same solved samples for the small graph, dialog and CSV.
   function draw(ui){
     const key=JSON.stringify([state.mode,state.duration,
-      circuit.parts.map(p=>[p.id,p.kind,p.value,p.closed]),circuit.wires]);
+      circuit.parts.map(p=>[p.id,p.kind,p.value,p.closed,p.charge,p.tripped]),circuit.wires]);
     if(signature!==key){
       samples=timeSamples(circuit,state);
       signature=key

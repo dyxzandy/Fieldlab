@@ -40,8 +40,11 @@ export function collider(b,p,m,values){
       add(box(l,deck*s,w),0,bottom*s/2);
       for(const side of [-1,1]){
         const x=side*axleX*s,y=radius*s-h/2;
-        for(const z of [-1,1])
-          add(new Cylinder(radius*s,radius*s,tread*s,32),x,y,z*axleZ*s,axle);
+        for(const z of [-1,1]){
+          const tyre=new Cylinder(radius*s,radius*s,tread*s,32);
+          tyre._tread=true;
+          add(tyre,x,y,z*axleZ*s,axle);
+        }
         add(new Cylinder(axleRadius*s,axleRadius*s,w-2*tread*s,12),x,y,0,axle);
         add(new Cylinder(braceRadius*s,braceRadius*s,2*axleX*s,16),
           0,(bottom-.8*braceRadius)*s-h/2,side*braceZ*s,rotZ(Math.PI/2));

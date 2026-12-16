@@ -92,3 +92,30 @@ test('Ray endpoints follow a lifted, stretched, tilted source',()=>{
   const {a}=rigs.lens.lines(parts,v)[0];
   near(a[0],obj.x-3*(.16+v.height/100));near(a[1],.1);near(a[2],obj.z)
 });
+
+test('Moving shadows extinguish the projected marks and the live photometer LEDs',()=>{
+  for(const id of ['interference','grating','polarizers']){
+    const tool=kits[id].at(-1),root=new THREE.Group();
+    tool.build(root,start(id),api);
+    const part={id:4,kind:tool.kind,params:{order:1}};
+    const surface=root.children.at(-1);
+    const sample={hitId:4,activeHit:true,screen:{x:-.0095,y:.18,z:.03},color:'#19ed67',order:1,spacing:.003,irradiance:41};
+    const count=()=>surface.children.filter(p=>p.visible&&
+      (id!=='polarizers'||p.material.color.getHexString()==='00999d')).length;
+    root.userData.optical([],part);
+    assert.equal(count(),0);
+    root.userData.optical([sample],part);
+    assert.equal(count(),id==='polarizers'?3:2);
+    const size=surface.children.length;
+    if(id!=='polarizers'){
+      for(const spot of surface.children){
+        near(spot.position.z,.03);near(spot.position.y,.18);
+        near(spot.scale.z,.003*.38)
+      }
+    }
+    root.userData.optical([{...sample,hitId:99}],part);
+    assert.equal(count(),0);
+    root.userData.optical([sample],part);
+    assert.equal(surface.children.length,size)
+  }
+});

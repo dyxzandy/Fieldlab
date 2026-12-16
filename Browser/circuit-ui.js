@@ -9,11 +9,11 @@ import {DEG, WORLD_LIMIT} from './catalog.js';
 
 const shelf=['Battery','Switch','Resistor','Rheostat','Ammeter','Voltmeter','Lamp','Wire','Capacitor','Inductor','Diode','LED','Fuse','Thermistor','LDR'];
 const tips={
-  Capacitor:'An ideal capacitor blocks steady DC. Inspect charging and discharging in the time graph.',
+  Capacitor:'An isolated capacitor holds its charge. Give it a path through a resistor to discharge.',
   Inductor:'An ideal coil has zero steady voltage. Check the changing current on the time graph.',
   Diode:'Current flows from red to black above 0.7 V.',LED:'Connect a resistor in series. Forward conduction starts at 2 V.',
   Thermistor:'This NTC sensor has 1 kΩ resistance at 25 °C.',LDR:'Brighter light reduces the resistance.',
-  Fuse:'The fuse opens above its rating. Change the circuit or rating to recalculate.',
+  Fuse:'Overcurrent opens the fuse. Reduce the load current, then replace the fuse. A new rating installs a fresh fuse.',
   Battery:'Set the DC supply voltage. Red is the positive terminal.',
   Resistor:'Change resistance and compare the current and voltage.',
   Rheostat:'A variable resistor. Slide to adjust its resistance.',
@@ -223,6 +223,8 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
       const map=new Map();
       for(const p of next){
         const key=dc.nextId(c);
+        if(p.kind==='Capacitor')p.charge=0;
+        if(p.kind==='Fuse')p.tripped=false;
         map.set(p.id,key);c.parts.push({...p,id:key})
       }
       const terminal=t=>2*map.get(t>>1)+(t&1);
@@ -394,6 +396,7 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
         '<div id="circuitSetup" '+(section==='Setup'?'':'hidden')+'>';
       if(range)body+=controls(p,[['value',range[0],range[1],range[4]??1,range[2],range[3]]]);
       if(p.kind==='Switch')body+='<button class="alt" id="flip">'+icon(p.closed?'ToggleRight':'ToggleLeft')+(p.closed?'Closed · tap to open':'Open · tap to close')+'</button>';
+      if(p.kind==='Fuse'||p.kind==='Capacitor')body+='<button class="alt" id="dcRestore" hidden>'+icon('RotateCcw')+(p.kind==='Fuse'?'Replace fuse':'Reset charge')+'</button>';
       body+='<div class="branch" id="branch"></div><div id="dcDetail" hidden></div><p class="info">'+tips[p.kind]+'</p>';
       body+='<div class="row terminals">'+[0,1].map(a=>'<button class="jack '+(pending===p.id*2+a?'pending':'')+'" data-terminal="'+(p.id*2+a)+'"><i>'+keyName(a)+'</i>'+(a?'Black':'Red')+'</button>').join('')+
         '<button id="connectDC" class="small" title="Manage '+c.wires.length+' wires">'+icon('Cable')+'Wires</button></div></div>'+poseFields(p)+(section==='Size'?sizeControls(p):'')+
@@ -412,6 +415,15 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     $('#rotate').onclick=()=>rotate();$('#copyDC').onclick=duplicate;$('#connectDC').onclick=wires;$('#del').onclick=remove;
     $$('[data-terminal]').forEach(b=>b.onclick=()=>terminal(+b.dataset.terminal));
     if($('#flip'))$('#flip').onclick=()=>flip(p);
+    if($('#dcRestore'))$('#dcRestore').onclick=()=>{
+      if(p.kind==='Fuse'){
+        commit(()=>{p.tripped=false});
+        notify(p.tripped?'The replacement fuse opened. The current still exceeds its rating.':'New fuse installed.')
+      }else{
+        commit(()=>{p.charge=0});
+        notify(p.charge?'Charge redistributed through the connected circuit.':'Stored charge reset.')
+      }
+    };
     const range=$('#s-value'), exact=$('[data-number="value"]');
     if(range){
       let begun=false;
@@ -459,9 +471,10 @@ export function circuitLab({$, $$, afterRender, icon, pic, chooseExperiment, not
     if(p)$('#branch').innerHTML=[['voltage','V'],['current','A'],['power','W']].map(([k,u])=>'<span><em>'+k+'</em><b>'+reading(p,k)+' <small>'+u+'</small></b></span>').join('');
     if(p&&$('#dcDetail')){
       const display=n=>Number.isFinite(n)?+n.toPrecision(4):'—';
+      if($('#dcRestore'))$('#dcRestore').hidden=c.fault||!(p.tripped||p.holding&&p.charge);
       const detail=c.fault?'':p.kind==='Fuse'?(p.tripped?'Tripped · circuit open':'Conducting'):
         ['Thermistor','LDR'].includes(p.kind)?display(p.resistance)+' Ω':
-        p.kind==='Capacitor'&&!p.floating?display(p.charge*1000)+' mC · '+display(p.energy*1000)+' mJ':
+        p.kind==='Capacitor'&&!p.floating?(p.holding&&p.charge?'Held · ':'')+display(p.charge*1000)+' mC · '+display(p.energy*1000)+' mJ':
         p.kind==='Inductor'?display(p.energy*1000)+' mJ':
         p.kind==='LED'||p.kind==='Diode'?display(p.current*1000)+' mA':'';
       $('#dcDetail').textContent=detail;$('#dcDetail').hidden=!detail

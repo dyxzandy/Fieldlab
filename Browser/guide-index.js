@@ -140,8 +140,10 @@ const topics={
     'Choose Record to keep readings in the notebook for this session. Download a CSV before resetting a trial or closing Fieldlab.'],
   limits:['What can’t I do?','limits limitations constraints restrictions unsupported impossible maximum many pieces cannot cant 禁止 限制 不能',
     'A canvas holds up to '+MAX_PARTS+' pieces. Mix instruments in Mechanics and use Live data for graphs. Some guided formulas have their own inputs. Wire components in Circuits.'],
+  pouring:['Pour between vessels','pouring transfer liquid tip hot cool mix water 倒水',
+    'Place two open vessels. Select the pinned one you want to pour from. In Instrument, choose Pour into… and pick the receiver. Press Run at 0.25×. You can also tilt it by hand in Pose. Only liquid that reaches the opening enters the second vessel.'],
   fluids:['Drop an object into water','water splash fluid liquid spill pour flow sink float 液体 水花 浮力',
-    'Drag a small object over an open beaker or ripple tank, then press Run. Try 0.25× speed. Change Water fill on the tank or water beaker. Graph buoyancy and displaced water in Live data. Spilled water leaves the vessel and is not collected.','splash'],
+    'Drag a small object over an open beaker or ripple tank, then press Run. Try 0.25× speed. Change Water fill in Instrument. Graph buoyancy and displaced water in Live data. Spills can fall into other open vessels.','splash'],
   freeLight:['Build a light path','rays lamp free optics mirror lens screen block beam reflect 光线',
     'Point the ray box at a lens, a mirror or a beaker of water. Drag an object across the beam to see where the light stops.'],
   waterLight:['Bend light in water','ray box beam aim water beaker refraction snell angle bend 折射 光线 水',
@@ -213,7 +215,8 @@ function intent(q,state){
       /\b(refraction|snell|snells)\b|折射/.test(q)||
       water&&beam||state.canAimWater&&/\b(aim|shine|point)\b/.test(q)||
       rayTerm.test(q)&&/\b(how|what|work|works|working|shine|aim|turn on|beam|light)\b/.test(q)))return 'waterLight';
-  if(/\b(?:splash|splashes|float|sink|drop.*water|water.*drop|spill|pour)\b|水花|落水/.test(q))return 'fluids';
+  if(/\b(?:pour|pours|pouring|poured|mix water|transfer water|spill|spilling)\b|倒水/.test(q))return 'pouring';
+  if(/\b(?:splash|splashes|float|sink|drop.*water|water.*drop)\b|水花|落水/.test(q))return 'fluids';
   if(/\b(?:light path|light rays?|trace rays?|reflect light|block light|beam of light|laser beam)\b/.test(q))return 'freeLight';
   if(/\b(?:attract|repel|attraction|repulsion|polarity|magnet.*move|move.*magnet)\b|磁力/.test(q))return 'fieldMotion';
   if(/\b(?:weigh|weighing|measure temperature|read temperature|how.*(?:thermometer|balance))\b/.test(q))return 'instruments';

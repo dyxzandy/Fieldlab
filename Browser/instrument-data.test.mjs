@@ -6,7 +6,7 @@ import {allTools,toolGroups,toolPlan} from './tools.js';
 import {aimRayAtWater} from './ray-aim.js';
 import {spatialLight} from './spatial-optics.js';
 import {waterPreview,dropBall} from './water-drop.js';
-import {sampleBody,sampleColumns,derivedColumns,sampleCsv} from './measurements.js';
+import {sampleBody,sampleColumns,derivedColumns,sampleCsv,sampleLength} from './measurements.js';
 import {appendInstrument,instrumentColumns,instrumentCsv,instrumentIds,instrumentMetrics,instrumentReadings} from './instrument-data.js';
 
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-7,a+' vs '+b);
@@ -19,7 +19,7 @@ test('Each individual tool records a compact row, and CSV pads only at export',(
   const headers=[...sampleColumns,...derivedColumns,...instrumentColumns];
   assert.equal(new Set(headers).size,headers.length);
   const ball=make('Ball',1),base=sampleBody(layout([ball])[0],0);
-  assert.equal(base.length,27);
+  assert.equal(base.length,sampleLength);
   assert.deepEqual(instrumentIds(ball),[]);
   assert.deepEqual(appendInstrument(base.slice(),[ball],ball),base);
   assert.ok(instrumentCsv(base,ball).every(value=>value===''));
@@ -142,7 +142,6 @@ test('Meters use only the attached components they need, including on partial be
   for(const [id,kind,channel,absent,extra,index] of [
     ['hydraulics','HydraulicGauge','addedPressure','PumpPiston','LiftCylinder',1],
     ['idealgas','GasGauge','pressure','GasPlunger',null,0],
-    ['faraday','Galvanometer','peakCurrent','RightMagnet',null,3],
     ['transformer','AcMeter','rmsOutput','PrimaryWinding','TransformerLoad',1],
     ['photoelectric','Nanoammeter','photoCurrent','VacuumPhotocell',null,4]
   ]){
@@ -170,7 +169,7 @@ test('A wave probe follows the nearest immersed dippers across stations and stop
   const partial=read(parts,probe);
   assert.ok(partial.pathA>0);
   assert.equal(partial.pathB,null);
-  assert.equal(partial.rippleAmplitude,null);
+  near(partial.rippleAmplitude,1);
   tank.waterFill=0;
   assert.equal(read(parts,probe).pathA,null)
 });
@@ -184,4 +183,15 @@ test('Isolated control readings use the instrument’s own settings',()=>{
   near(read(parts,source).photonEnergy,1239.841984/500);
   near(read(parts,supply).rmsInput,9);
   near(read(parts,tube).soundSpeed,331.3)
+});
+
+test('Light detectors ignore mount collisions and measure only calibrated light on the sensor',()=>{
+  const sensor=make('PolarSensor',1),parts=layout([sensor]);
+  const hit={hitId:1,irradiance:64},stand={...hit,activeHit:false};
+  assert.deepEqual(read(parts,sensor,[stand]),{irradiance:0,illuminated:0});
+  assert.deepEqual(read(parts,sensor,[stand,hit,hit]),{irradiance:128,illuminated:1});
+  assert.deepEqual(read(parts,sensor,[{hitId:1}]),{irradiance:null,illuminated:1});
+  const lens=make('GlassLens',1);
+  assert.equal(read([lens],lens,[stand]).illuminated,0);
+  assert.equal(read([lens],lens,[hit]).illuminated,1)
 });

@@ -1,3 +1,4 @@
+import {clearBalances} from './balance-load.js';
 import {clearWater} from './water.js';
 import {previewFields} from './spatial-fields.js';
 import {make,arrange,attach} from './catalog.js';
@@ -9,6 +10,7 @@ const worlds=new WeakMap();
 export function layout(parts,edited=0){
   worlds.delete(parts);
   clearWater(parts);
+  clearBalances(parts);
   arrange(parts,edited);
   previewFields(parts);
   return parts;

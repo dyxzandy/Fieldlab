@@ -185,7 +185,7 @@ function mixingBeaker(warm){
     at:[warm ? .27 : -.27,.01],keys:[mass,temp],
     build(g,v,a){
       beaker(g,a,.072,.162,.006+v[mass]*.00046,warm?hot:cool,12);
-      readout(g,a,0,.113,.073,.074,.029,v[temp]+' °C')
+      readout(g,a,0,.113,.073,.074,.029,v[temp]+' °C',r=>r?+r.value.toFixed(1)+' °C':'—')
     }}
 }
 const calorimetry=[mixingBeaker(false),mixingBeaker(true),

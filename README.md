@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.14.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.15.zip">Download&nbsp;ZIP</a></strong> &nbsp; · &nbsp;
   <a href="#run-your-first-experiment">Quick&nbsp;start</a> &nbsp; · &nbsp;
   <a href="Classroom-guide.md">Classroom&nbsp;guide</a> &nbsp; · &nbsp;
   <a href="docs/Manual.md">Manual</a>
@@ -20,7 +20,7 @@
 
 ## Run your first experiment
 
-[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.14.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
+[Download the project ZIP](https://github.com/dyxzandy/Fieldlab/archive/refs/tags/v1.0.0-preview.15.zip), extract it and open **Fieldlab.html** in a modern browser. The lab works offline without a camera or an account. For an installable copy, see [Install the web app](docs/Manual.md#install-the-web-app).
 
 1. Switch to **Circuits**, open **Ohm’s law** and select the **100 Ω** resistor. The ammeter reads **0.060 A**.
 2. Set the resistance to **200 Ω**. Check that the current falls to **0.030 A**.
@@ -46,6 +46,12 @@ The web app opens **Energy on a ramp**. Choose **Experiments → Blank table** t
 - **Place repeatedly** to lay out a row of pieces. Save a selection in **Blueprints** to use it in another build.
 - **Live data → Customize** shows measurements for the selected instrument. Try water depth, pan load or the angle of a light ray.
 - **Properties → Instrument → Release** lets gravity and collisions move an instrument. Leave it pinned to record from a fixed position.
+
+## Pour and weigh water
+
+Place a **Hot beaker** and a **Cool beaker** on a blank table. Select the hot one and open **Instrument → Pour into…**. Pick the cool beaker and press **Run** at 0.25×. Compare **Received** and **Water temperature** in Live data. Reset, move the receiver aside and try again.
+
+To weigh a beaker, set it on a **Balance** and choose **Release**. The pan supports the glass and its contents. Try the same experiment with less gravity.
 
 ## Bend light in water
 
@@ -103,6 +109,6 @@ Use **JSON** to transfer mechanics and circuit designs between Unity and the bro
 - [Source map](docs/Manual.md#source-map) · Find the Unity scripts, circuit solver, browser renderer, and file format.
 - [Contributing](CONTRIBUTING.md) · Run the browser tests, [report a problem](https://github.com/dyxzandy/Fieldlab/issues/new/choose), or propose an experiment.
 
-**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.14)** · The browser build passed 410 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
+**[Preview release](https://github.com/dyxzandy/Fieldlab/releases/tag/v1.0.0-preview.15)** · The browser build passed 462 tests. The Unity scripts passed compilation checks. Unity Editor import and on-device AR remain unverified.
 
 [Unity](https://github.com/topics/unity) · [C#](https://github.com/topics/csharp) · [AR Foundation](https://github.com/topics/ar-foundation) · [Three.js](https://github.com/topics/threejs) · [WebGL](https://github.com/topics/webgl) · [Physics simulation](https://github.com/topics/physics-simulation) · [Circuit simulation](https://github.com/topics/circuit-simulator)

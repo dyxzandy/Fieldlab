@@ -96,11 +96,11 @@ Open **Experiments** or select the experiment name. The ten setups cover Ohm’s
 
 | Additional component | Setting and behavior |
 | --- | --- |
-| Capacitor | 1–10,000 µF. At steady DC it acts as an open circuit. Charge is CV and stored energy is ½CV². |
+| Capacitor | 1–10,000 µF. At steady DC it acts as an open circuit. Charge is CV and stored energy is ½CV². In the browser, disconnected plates retain charge until a discharge path is available or you choose **Reset charge**. |
 | Inductor | 1–10,000 mH. At steady DC it acts as an ideal wire. Stored energy is ½LI². |
 | Diode | Conducts forward from the red terminal above 0.7 V with a 1 Ω slope resistance. |
 | LED | Forward threshold of 2 V with a 10 Ω slope resistance. Add a series resistor to control current. |
-| Fuse | 10–2,000 mA. Opens immediately above its rating. The model tests it again on the next solve. |
+| Fuse | 10–2,000 mA. Opens immediately above its rating. In the browser, reduce the current and choose **Replace fuse**. Changing its rating also installs a fresh fuse. |
 | Thermistor | Set 0–100 °C. Resistance falls as temperature rises, with 1 kΩ at 25 °C and a beta value of 3,950 K. |
 | Photoresistor (LDR) | Set 1–10,000 lx. Resistance falls as illumination rises, with 1 kΩ at 100 lx. |
 
@@ -121,6 +121,8 @@ Try **RC charging**. The time constant τ is RC for a series RC circuit or L/R f
 3. Choose a component, reading and duration in seconds. Drag across the graph or focus it and use the arrow keys to inspect samples. The expand button opens a larger graph at the same time and keeps the sidebar in sync. Compare voltage, current or power. A capacitor also has charge in coulombs, and both storage devices have energy in joules. Export the trace as CSV.
 
 The graph uses a copy of the circuit and numerical integration. It shows 501 samples including time zero. Shorten the duration to resolve rapid changes. If the circuit cannot be solved, check for a series resistance and a path for inductor current after switching.
+
+In the browser, open the supply switch in **RC charging** while the second switch stays open. The capacitor holds 6 V. The graph’s **Hold charge** option shows the steady voltage. Choose **Close Switch 07** to see it decay through the resistor. **Energize from zero** runs a separate trial with empty capacitors. Browser designs save stored charge and tripped fuses. The model assumes ideal insulation and instantaneous fuse operation.
 
 In Unity, select a connected component and use **Time graph** in the right panel. Cycle the measurement with the button above the plot. Expand it for a larger view and CSV export. The analytical response covers a linear circuit with a single capacitor or inductor and a resistive return path. Other configurations show steady DC. The original RC and RL layouts also support **Discharge** over five time constants.
 
@@ -200,21 +202,25 @@ For two adjustable materials, choose **Setups → Refraction**. The aligned ray 
 
 ### Physical interactions in the browser
 
-**Water.** Try **Experiments → Blank table**. Add a **Water beaker** or **Ripple tank**, adjust **Water fill** in Properties and choose **Add ball above water**. You can also drag a suitable object directly from the shelf over the opening. Hold Alt and drag upward to change the release height. Press **Run** at 0.25× speed to see the impact. A **Hot beaker** or **Cool beaker** uses its own water mass and temperature controls.
+**Water.** Open **Experiments → Blank table**. Add a **Water beaker**, **Hot beaker**, **Cool beaker** or **Ripple tank**. Set **Water fill** in Properties. Choose **Add ball above water** or drag a suitable object over the opening. Hold Alt and drag up to change release height. Run at 0.25× to see the splash.
 
-- The liquid rises with displacement. Buoyancy, water resistance and object mass determine the motion. A tilted vessel can spill over its lowest rim. Reset restores the original amount.
-- Select the object during a trial for its immersed fraction and buoyant force. Select the vessel to read water depth, displaced volume and any spill. **Live data → Customize → Water and fields** offers force components and displacement. The free-body diagram includes the combined water force during trials.
-- The simulation estimates water motion from submerged geometry and a gravity-level surface. Spray and ripples are visual effects. Spilled liquid leaves the simulation. There is no puddle or pouring from one container into another. The guided buoyancy diagram has its own scale and calibrated test block. Its formula readings can differ from a trial using the displayed 3D dimensions.
+- Select an object during a trial to read its immersed fraction and buoyant force. The free-body diagram includes the combined water force. **Live data → Customize → Water and fields** offers displacement and force components.
+- To pour between vessels, select the pinned source and choose **Instrument → Pour into…**. Choose a level receiver. This sets an editable position and tilt above the opening. Press **Run**. Try moving the receiver, covering the opening or changing the tilt. For custom gravity use **Pose** to aim by hand.
+- Select the receiver to check **Received**, **Liquid mass** and **Water temperature**. A hot and a cool stream mix by mass assuming equal specific heat. Water from an ordinary beaker or tank starts at 20 °C. Overflow can fall into another vessel. Liquid that lands on the floor or a solid leaves the simulation. Reset restores the design.
+- The canvas uses the 3D vessel dimensions, fill level and density. **Empty mass** refers to the shell. The guided calorimetry and buoyancy calculations have their own calibrated inputs. The model masses describe the guided example. For a physical pour use measured liquid mass in each vessel.
+- The solver uses a gravity-level surface, displaced volume, and parcels in free flight. Spray is visual. During motion the retained liquid travels with the vessel. Its rotational inertia uses the average depth about a fixed shell reference point. The model omits detailed sloshing, evaporation and heat transfer to the room.
 
-**Thermometers and balances.** Lower the tip of a **Thermometer** or **Gas sensor** into the water. Hot and cool beakers use their set temperatures. Other open water defaults to 20 °C. The gas sensor reads in kelvin. Move a free mass onto the **Balance**. Its display estimates the mass supported on the pan in grams, including mounted loads. Pinned items and brief impacts are excluded.
+**Thermometers and balances.** Lower a thermometer or gas sensor tip into the liquid to follow its temperature. The gas sensor reads in kelvin. Set a movable object on the **Balance**. During a trial, **Pan force** measures the force pressing on the pan. **Pan load** converts it to grams using a calibration of 9.81 m/s². It changes with local gravity, impacts and extra forces. A pin can carry a load. Choose **Release** to let it rest fully on the pan.
 
 **Springs.** Place a **Spring balance** above a movable mass. Join them with a **Spring** and select the balance. Press **Run** and plot **Spring force**. With several springs attached, the balance reports the magnitude of their combined force.
 
-**Ripples.** Put the tips of **Dipper A**, **Dipper B** and a **Wave probe** in the same **Ripple tank**. Run a trial and compare **Path A** with **Path B** on the probe. Reset and move the probe. How does **Relative amplitude** change?
+**Ripples.** Immerse one **Dipper A** and a **Wave probe** in the same tank. Add **Dipper B** at equal distance and try phase offsets of 0° and 180°. Lift one dipper out and compare **Relative amplitude**. The free canvas uses an ideal periodic wave with a 7 cm wavelength in beakers. The ripple tank has an adjustable wavelength.
+
+**Induction.** Put the rotor, load and galvanometer together. Move a magnet near the coil or rotate its poles. Compare **Transverse field**, **Induced EMF** and **Induced current**. Reversing the field reverses the needle. A magnetic field that stays constant through a stationary coil produces no current. The trial estimates flux using the field at the center of a small loop and an ideal resistive circuit. It omits magnetic braking and self-inductance. The guided graph assumes a uniform field.
 
 **Magnets and charges.** Put a **Left magnet** and **Right magnet** about 20 cm apart along X. Choose **Release** on one magnet, run, reset and turn the other through 180°. Compare attraction and repulsion. The simulation approximates each magnet with two poles and limits very large forces at close range. Charges from separate experiments also interact. Their forces can be tiny compared with friction. An electric probe samples the total field and potential at its tip. The force gauge reads the nearest pair of charges in µN, with negative values for attraction. For a pair in different dielectric settings, the calculation uses the geometric mean of their relative permittivities.
 
-**Light.** Place a **Slit light**, **Grating light** or **Polarizer lamp** on its own. Position a lens or mirror in the beam. Lift a block into its path and watch it intercept the rays. Free rays use simple thin-lens and curved-mirror approximations, up to 3 m of travel and eight changes of direction. Adding the matching diffraction or polarization equipment switches those sources to their guided diagrams. A separate [ray box](#aim-a-ray-box) continues to shine across the canvas.
+**Light.** Place a **Slit light**, **Grating light** or **Polarizer lamp** on its own. Position a lens or mirror in the beam. Lift a block into its path and watch it intercept the rays. Free rays use simple thin-lens and curved-mirror approximations, up to 3 m of travel and eight changes of direction. Light passes through a slit, grating or polarizer only if the beam reaches it. A covered screen goes dark. Turn the front face of a **Light sensor** toward a polarizer lamp to measure irradiance. Screen patterns use representative diffraction orders with geometric rays. The model omits a full diffraction envelope. A separate [ray box](#aim-a-ray-box) continues to shine across the canvas.
 
 Light, field arrows and diagram leads have no rigid mass. Circuit wiring and the magnetic field map use their respective workspaces. Use a reading to pass a compatible value between experiments.
 
@@ -281,7 +287,7 @@ Select one piece in edit mode. Drag its body to move it or a blue corner to resi
 
 On a phone, tap **Properties** at the bottom of the web app. The axis handles follow the orientation of the piece. If an axis points toward the camera, rotate the view or use the slider.
 
-- Mechanics dimensions are in centimetres and include any uniform scale. Length runs along local X, width along Z and height along Y. A diameter controls linked axes on round equipment. Mass stays fixed when dimensions change.
+- Mechanics dimensions are in centimetres and include any uniform scale. Length runs along local X, width along Z and height along Y. A diameter controls linked axes on round equipment. The mass of the solid stays fixed when dimensions change. Changing the size of a filled vessel changes its liquid volume.
 - A ramp keeps its angle as you change length. Set **Rise Y** to adjust the angle for a given horizontal run. Set width to change the lane. A cart resting on the incline follows the deck as it changes.
 - Circuit components resize independently from 50% to 250% per axis. Connected leads follow the terminals. The component may shift to make room. Voltage and resistance settings stay fixed.
 - **Reset size** restores the equipment dimensions and uniform scale. A ramp retains its angle. With multiple pieces selected, Size edits the active piece. Select just one for canvas handles. Springs, ropes and rods have separate length settings. A hinge connects two points.
@@ -321,11 +327,17 @@ Drag empty space to pan, right-drag to orbit and pinch or scroll to zoom. Switch
 
 Use the rate button to cycle through normal, half and quarter speed. Pause before impact and step forward 1/60 s at a time. A trial lasts up to 30 simulated seconds. Reset restores the starting design. On desktop, Space runs or pauses, R resets an active trial, Delete removes a selected piece and Ctrl/Cmd + Z undoes an edit.
 
+### Rolling and sliding
+
+Launch a cart along its wheelbase, then sideways on the same surface. Lateral grip opposes skidding. An upside-down cart slides on its deck. The cart wheels animate relative to the supporting surface, including a moving conveyor. The cart model neglects separate axle inertia.
+
+On a ramp, compare a wheel with a hoop. Smooth circular contact models the rolling surface while edges and side impacts use the solid geometry. With air resistance set to zero a freely spinning wheel has no imposed angular decay.
+
 ### Measure a photogate crossing
 
 1. Place the **Photogate** across the track. Align its opening with the path of the body. The feet, uprights and crossbar are solid. Leave room for the wheels, any attached mass and the full height of a bouncing or airborne body.
 2. Select the gate and use **Size → Width Z** for side clearance or **Height Y** for overhead clearance. These measurements include the frame. In the browser, **Clear opening** gives the usable width between the feet and the height below the bar. Use the top and side views to check alignment. Choose **Surface** to adjust friction and restitution on the solid frame or an instrument.
-3. Run the trial and select the gate to read the crossing count, latest time and speed. A crossing counts once when the body’s center crosses the sensing plane while the body interrupts at least one of five horizontal beams. Blocking several beams at once still gives a single reading.
+3. Run the trial and select the gate to read the crossing count, latest time and speed. A crossing counts once when the body’s center crosses the sensing plane while the body interrupts at least one of five horizontal beams. Blocking several beams at once still gives a single reading. The object must clear the beams before it can count again.
 
 If no crossing appears, watch the motion at quarter speed. The body may have struck the frame, passed outside the opening or slipped between beams. A tighter opening can change the motion you intend to measure.
 
@@ -348,7 +360,7 @@ In the browser, a zero is a measured value. A dash or a gap means the chosen rea
 
 **Record** adds the tracked object, total mass, elapsed time, path length and peak speed to the session notebook. The browser also saves available instrument readings with their units. Pause to record several objects at the same instant. Unity keeps up to 30 readings. Use **Notebook → Export current trial CSV** in Unity or the **CSV** button in the browser before resetting. In the browser, **Notebook → Download readings** exports the recorded summaries for the active workspace.
 
-At 60 samples per simulated second, the CSV records each independent body's time in seconds and measurements including mass in kg, position in m, velocity in m/s, acceleration in m/s², force in N and angular velocity in rad/s. The browser’s full trial CSV also includes instruments and photogates. Filter by object ID and use the unit in each column heading. Unavailable readings have empty cells. Use the signed components for momentum. The energy readout uses ½mv² and excludes rotation. Speed is the magnitude of the velocity.
+At 60 samples per simulated second, the CSV records each independent body's time in seconds and measurements including mass in kg, position in m, velocity in m/s, acceleration in m/s², force in N and angular velocity in rad/s. The browser’s full trial CSV also includes instruments and photogates. Filter by object ID and use the unit in each column heading. Unavailable readings have empty cells. Use the signed components for momentum. In the browser, **Kinetic energy** includes translation (½mv²) and rotation (½ω·Iω). Graph both separately or choose **Kinetic + gravitational**. The sum excludes springs, other bodies and fields. **Total mass** includes loads and changes as a vessel fills or drains. The CSV uses the mass at each sample. Speed is the magnitude of the velocity.
 
 Unity writes CSV files to `Application.persistentDataPath` and logs the exact path.
 

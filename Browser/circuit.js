@@ -239,13 +239,63 @@ function resistance(p){
   return p.value;
 }
 
-function clear(c){
+function clear(c,fromZero=false){
   c.fault=false;c.status='';
   for(const p of c.parts){
     p.voltage=p.current=p.power=0;p.floating=false;
-    if(p.kind==='Fuse')p.tripped=false;
-    if(reactive(p))p.charge=p.energy=0;
+    // A different rating installs a new fuse. Moving equipment, toggling a
+    // switch or changing the load cannot mend a melted link.
+    if(p.kind==='Fuse'){
+      p.tripped=p.tripped===true&&p.tripRating===p.value;
+      if(!p.tripped)delete p.tripRating
+    }
+    if(reactive(p)){
+      p.energy=0;
+      if(fromZero||!Number.isFinite(p.charge))p.charge=0;
+      if(p.kind==='Capacitor')p.holding=false
+    }
     if(load(p))p.resistance=resistance(p);
+  }
+}
+
+// At DC a capacitor carries no current, but it may determine the potential
+// of an otherwise isolated conductor. The ordinary nodal solve above gives
+// each conducting island its own zero. Solve for offsets to those zeros
+// using the total charge on the capacitor plates belonging to each island.
+// This retains charge on opening a circuit and shares it on reconnection.
+function balancePlates(c,branches,islands){
+  const caps=branches.filter(d=>d.p.kind==='Capacitor'&&d.p.floating);
+  if(!caps.length)return;
+  const wired=new Set();
+  for(const {a,b} of c.wires){wired.add(a>>1);wired.add(b>>1)}
+  const linked=new Sets(2*branches.length);
+  const left=d=>islands.root(d.a),right=d=>islands.root(d.b);
+  const edges=caps.filter(d=>d.p.charge!==0||wired.has(d.p.id));
+  for(const d of edges)linked.join(left(d),right(d));
+  const index=new Map();
+  for(const d of edges)for(const key of [left(d),right(d)]){
+    if(key!==linked.root(key)&&!index.has(key))index.set(key,index.size)
+  }
+  const matrix=Array.from({length:index.size},()=>new Float64Array(index.size));
+  const rhs=new Float64Array(index.size);
+  const net=new Float64Array(2*branches.length);
+  for(const d of edges){
+    const cap=C(d.p),delta=d.p.charge-cap*d.local;
+    const i=index.get(left(d)),j=index.get(right(d));
+    net[left(d)]+=d.p.charge;net[right(d)]-=d.p.charge;
+    if(i!=null){matrix[i][i]+=cap;rhs[i]+=delta}
+    if(j!=null){matrix[j][j]+=cap;rhs[j]-=delta}
+    if(i!=null&&j!=null){matrix[i][j]-=cap;matrix[j][i]-=cap}
+  }
+  const offsets=factor(matrix)(rhs);
+  const shift=key=>offsets[index.get(key)]??0;
+  for(const d of branches){
+    if(!d.p.floating||linked.root(left(d))!==linked.root(right(d)))continue;
+    d.p.voltage=clean(d.local+shift(left(d))-shift(right(d)));
+    d.p.floating=false;
+    // A series divider with neutral internal nodes has a DC voltage but
+    // no trapped charge. Its default graph should still show charging.
+    if(d.p.kind==='Capacitor')d.p.holding=Math.max(Math.abs(net[left(d)]),Math.abs(net[right(d)]))>1e-14
   }
 }
 
@@ -356,15 +406,17 @@ function network(c,h){
         const ratio=row<0?(Math.abs(volts(d))>1e-9?Infinity:0):Math.abs(solution[row])*1000/p.value;
         if(ratio>overload){trip=p;overload=ratio}
       }
-      if(trip){trip.tripped=true;return false}
+      if(trip){trip.tripped=true;trip.tripRating=trip.value;return false}
       for(const d of branches){
         const {p,row,g,on}=d;
-        const v=p.floating?0:volts(d);
+        d.local=volts(d);
+        const v=p.floating?0:d.local;
         let amps=row>=0?solution[row]:g*(v-(on?knee(p):0));
         if(h&&p.kind==='Inductor')amps+=p.current;
         p.voltage=clean(v);p.current=clean(p.kind==='Battery'?-amps:amps);
         p.power=clean(p.voltage*p.current);
       }
+      if(!h)balancePlates(c,branches,islands);
       return true;
     }
     throw Error('Check diode connections or add a series resistor');
@@ -390,6 +442,7 @@ export function solve(c){
   const {parts}=c;
   parts.forEach(stored);
   c.status=!parts.length?'Add a component':parts.some(p=>p.tripped)?'Fuse tripped':
+    parts.some(p=>p.holding&&p.energy>0)&&!parts.some(p=>p.current!==0)?'Charge held':
     !parts.some(p=>p.kind==='Battery')?'Add a battery':
     parts.some(p=>p.kind==='Voltmeter'&&p.floating)?'Meter disconnected':
     parts.some(p=>p.current!==0)?'Current flowing':
@@ -405,7 +458,7 @@ export function transient(c,duration,count,initial='zero'){
     if(!Number.isFinite(duration)||duration<1e-7||duration>1e4||!Number.isInteger(count)||count<2||count>5001)
       throw Error('Choose a positive time span and 2–5001 samples');
     const model={parts:c.parts.map(p=>({...p})),wires:c.wires},parts=model.parts;
-    clear(model);
+    clear(model,initial==='zero');
     if(initial!=='zero'){
       if(!/^switch:\d+(,\d+)*$/.test(initial))throw Error('Choose a switch in this circuit');
       const ids=new Set(initial.slice(7).split(',').map(Number));

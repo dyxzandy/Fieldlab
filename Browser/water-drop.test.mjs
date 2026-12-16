@@ -44,14 +44,15 @@ test('The convenient drop produces an editable, unlinked, resizable ball, even o
   }
 });
 test('Water fill is independent across vessels, editable up to the rim, and validated on import',()=>{
-  const parts=layout([make('GraduatedBeaker',1),make('RippleTank',2,1),make('HotBeaker',3,2)]);
+  const parts=layout([make('GraduatedBeaker',1),make('RippleTank',2,1),make('HotBeaker',3,2),make('CoolBeaker',4,3),make('GlassLens',5,4)]);
   near(initialFill(parts[0]),65.2);near(initialFill(parts[1]),39);
-  parts[0].waterFill=0;parts[1].waterFill=100;
+  parts[0].waterFill=0;parts[1].waterFill=100;parts[2].waterFill=50;parts[3].waterFill=0;
   const doc=JSON.parse(save(parts)),restored=decodeDesign(JSON.stringify(doc)).data.parts;
   tick(restored,0,g);
   near(restored[0].water.volume,0);
   near(restored[1].water.level,restored[1].water.rim);
-  for(const [i,n] of [[0,-1],[1,101],[0,'45'],[2,50]]){
+  near(initialFill(restored[2]),50);near(restored[3].water.volume,0);
+  for(const [i,n] of [[0,-1],[1,101],[0,'45'],[2,102],[3,-1],[4,50]]){
     const bad=structuredClone(doc);bad.mechanics.tools[i].waterFill=n;
     assert.throws(()=>decodeDesign(JSON.stringify(bad)))
   }

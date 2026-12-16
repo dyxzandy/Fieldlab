@@ -2,7 +2,7 @@
 // A deployment either installs this entire set or leaves the active worker alone.
 const scope = self.registration.scope;
 const prefix = 'fieldlab-shell:' + encodeURIComponent(scope) + ':';
-const cacheName = prefix + 'cc18e200079bf594ef7c';
+const cacheName = prefix + '375ef7c8ad6c858f53aa';
 const local = path => new URL(path, scope).href;
 const index = local('./index.html');
 const root = local('./');

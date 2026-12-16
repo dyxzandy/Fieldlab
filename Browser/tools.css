@@ -94,3 +94,4 @@
 #side #spatial + .sections button:first-child{flex:1.45}
 #side .beamControls button{font-size:12px;padding:5px;gap:5px}
 #side [data-param=aimAngle]{margin:5px 0 12px}
+#side .pourControls{margin:10px 0 0}

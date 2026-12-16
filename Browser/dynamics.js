@@ -1,9 +1,14 @@
+import {syncLiquidLoads} from './liquid-load.js';
+import {rememberInertia} from './kinetic.js';
 import {resolveLinkContacts} from './link-contact.js';
 import {fixtureValues,isFixture} from './fixture-parts.js';
-import {collider} from './colliders.js';
+import {collider,cartGeometry} from './colliders.js';
+import {spinTyres} from './cart-traction.js';
+import {enableRolling} from './rolling-contact.js';
 import {gateReading} from './gate.js';
 import {startFields,applyFields,sampleFields} from './spatial-fields.js';
 import {startWater,applyWater,sampleWater} from './water.js';
+import {startBalances,sampleBalances} from './balance-load.js';
 // Six-degree-of-freedom model. Serialized equipment stays independent of
 // the solver world so a trial can be reset to its exact original design.
 import {
@@ -29,12 +34,13 @@ function createBody(world,p,payload,settings,values){
   const offset=payload ? payload.mass/(p.mass+p.payload)*(p.height*p.scale+payload.height*payload.scale)/2 : 0;
   const b=new Body({mass,position:center(p).vadd(q.vmult(vector(0,offset))),quaternion:q,
     allowSleep:!(p.force||p.upForce||p.sideForce),sleepSpeedLimit:.004,sleepTimeLimit:.4,
-    linearDamping:1-Math.exp(-p.drag),angularDamping:1-Math.exp(-p.drag-.012)});
+    linearDamping:1-Math.exp(-p.drag),angularDamping:1-Math.exp(-p.drag)});
   b._offset=offset;b._p=p;b._payload=payload;
-  b._mu=isFixture(p)||!moving(p)?p.mu:(p.kind==='Cart'?.12:p.kind==='Puck'?.25:1);
+  b._mu=isFixture(p)||!moving(p)?p.mu:(p.kind==='Puck'?.25:1);
   b._bounce=p.bounce>=0?p.bounce:settings.bounce;
   if(p.kind==='Conveyor')b._belt=q.vmult(vector(p.speed));
   collider(b,p,payload,values);
+  rememberInertia(b);
   if(dynamic){
     // Shorter steps keep a shrunken item from crossing a thin surface in
     // a single update. Preserve the normal step limit on full-size pieces.
@@ -101,7 +107,7 @@ export function start(parts,settings){
     world.addBody(floor);
   }
   const values=fixtureValues(parts);
-  const all=new Map(),mobile=[],springs=[],gates=[],belts=[];
+  const all=new Map(),mobile=[],springs=[],gates=[],belts=[],carts=[];
   for(const p of parts){
     if(link(p)||p.mount)continue;
     if(p.kind==='Gate'){
@@ -110,12 +116,24 @@ export function start(parts,settings){
     const b=createBody(world,p,parts.find(m=>m.mount===p.id),settings,values);
     all.set(p.id,b);
     if(b.mass)mobile.push(b);
+    if(b.mass&&p.kind==='Cart'){
+      b._tyreRadius=cartGeometry(p).radius*p.scale;
+      b._wheelRate=b._treadSpeed=b._treadLoad=0;
+      // A cart launched along a track starts rolling. On a frictionless
+      // track its wheels retain that spin even if the chassis accelerates.
+      if(p.speed&&!p.lift&&!p.roll&&!p.tilt&&(p.support||Math.abs(p.y)<1e-7))
+        b._wheelRate=b.velocity.dot(b.quaternion.vmult(vector(1)))/b._tyreRadius;
+      Object.defineProperty(p,'wheelTurn',{value:0,writable:true,configurable:true});
+      carts.push(b)
+    }
     if(p.kind==='Conveyor')belts.push(p);
   }
+  enableRolling(world,mobile);
   const links=parts.filter(link);
   for(const p of links)connect(world,p,all.get(p.a),all.get(p.b),springs);
   const fields=startFields(all,values),water=startWater(all,values,gravity);
-  return {world,mobile,gates,belts,springs,all,links,fields,water,time:0,ended:false};
+  syncLiquidLoads(water);
+  return {world,mobile,gates,belts,carts,springs,all,links,fields,water,balances:startBalances(all,gravity),time:0,ended:false};
 }
 function read(p,b,offset){
   const q=b.quaternion;
@@ -160,8 +178,11 @@ export function advance(sim,dt){
     applyWater(sim.water,h);
     if(sim.links.length)resolveLinkContacts(sim.links,sim.all,h);
     world.step(h);
+    if(sim.carts.length)spinTyres(sim.carts,world.contacts,h);
+    sampleBalances(sim.balances,world.contacts,h);
     sampleFields(sim.fields);
     sampleWater(sim.water,sim.time+h,h);
+    syncLiquidLoads(sim.water);
     for(const b of mobile){
       const p=b._p;
       b.angularVelocity.vmul(b.angularFactor,b.angularVelocity);

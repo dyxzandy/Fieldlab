@@ -58,7 +58,7 @@ test('Pip answers common controls and limitations without triggering a change',(
     ['reuse my blueprint','blueprints'],['how to stretch the cart','size'],['graph force vs time','graph'],
     ['Why is the graph flat?','flat'],['why isn’t the photogate working','gate'],['why can’t I edit','edit'],
     ['delete a wire','wire'],['Can I use wires in mechanics?','models'],['how to select multiple items','select'],
-    ['show me the limits','limits'],['can I pour water?','fluids'],['how to enable AR','ar'],
+    ['show me the limits','limits'],['can I pour water?','pouring'],['how to enable AR','ar'],
     ['splash','fluids'],['how to line up','guides'],['trace rays','freeLight'],
     ['how to weigh things','instruments'],['how do magnets repel','fieldMotion'],
     ['what can you do?','pip'],['what can’t I do?','limits']

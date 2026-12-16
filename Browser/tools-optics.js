@@ -1,3 +1,4 @@
+import {sensorIrradiance} from './optical-signal.js';
 import {Euler,Vector3} from 'three';
 import {guidedRay,rayEmission,SIDE_PORT} from './ray-aim.js';
 // Optical apparatus is built around an axis 16 cm above the work surface.
@@ -136,20 +137,34 @@ function screen(g,v,a){
   box(g,v.density?white:dark,-.008,axis,0,.003,.18,.32);
   box(g,v.density?white:dark,.008,axis,0,.003,.18,.32);
   for(let i=-7;i<=7;i++)box(g,v.density?navy:steel,.01,axis-.072,i*.02,.002,i%2?.009:.016,.002);
-  if(v.separation){
-    const step=fringeStep(v);
-    for(let i=-16;i<=16;i++)if(abs(i*step)<.157)
-      for(const s of [-1,1])box(g,tone(v.wavelength),s*.011,axis,i*step,.002,.12,min(step*.46,.009))
-  }else{
-    // Mark every forward order whose intersection lies within the screen.
-    const ratio=v.wavelength*v.density*1e-6;
-    for(let i=-10;i<=10;i++){
-      const a=i*ratio;
-      if(abs(a)>=1)continue;
-      const y=.01*v.distance*a/sqrt(1-a*a);
-      if(abs(y)<.156)for(const s of [-1,1])
-        box(g,tone(v.wavelength),s*.011,axis,y,.002,.087,i===v.order ? .011 : .006)
+  // Screen marks are made by actual intersections. Keep a small reusable
+  // pool outside the rigid bake pass so moving a blocker erases them.
+  const spots=a.group(g,0,0,0);
+  g.userData.optical=(rays,p)=>{
+    let count=0;
+    for(const ray of rays){
+      if(ray.hitId!==p.id||!ray.screen)continue;
+      const {y,z}=ray.screen,isOrder=ray.order!=null;
+      const selected=isOrder&&ray.order===p.params.order;
+      const w=isOrder?min(.003,max(.00015,ray.spacing*.38)):.006;
+      const h=isOrder?min(selected?.104:.073,2*(.09-abs(y-axis))):.006;
+      const width=min(w,2*(.172-abs(z)));
+      if(h<=0||width<=0)continue;
+      // Both faces of a translucent projection screen show the mark.
+      for(const side of [-1,1]){
+        let spot=spots.children[count++];
+        if(!spot){
+          const material=new a.THREE.MeshBasicMaterial();
+          material.userData.local=true;
+          spot=box(spots,material,0,0,0,1,1,1);
+          spot.castShadow=false;spot.receiveShadow=false
+        }
+        spot.visible=true;
+        spot.position.set(side*.0106,y,z);
+        spot.scale.set(.0007,h,width);spot.material.color.set(ray.color)
+      }
     }
+    for(let k=count;k<spots.children.length;k++)spots.children[k].visible=false
   }
 }
 function filter(key){
@@ -171,8 +186,16 @@ function detector(g,v,a){
   disk(g,dark,-.036,axis,0,.037,.012,32).rotation.z=half;
   disk(g,teal,-.043,axis,0,.028,.003,32).rotation.z=half;
   box(g,dark,0,axis+.05,0,.05,.005,.09);
-  const intensity=.5*cos((v.middle-v.first)*rad)**2*cos((v.last-v.middle)*rad)**2;
-  for(let i=0;i<5;i++)box(g,10*intensity>i+1e-10?teal:'#526474',0,axis+.053,i*.015-.03,.039,.002,.01)
+  const indicators=a.group(g,0,0,0);
+  for(let i=0;i<5;i++)box(indicators,'#526474',0,axis+.053,i*.015-.03,.039,.002,.01);
+  const on=a.material(teal),off=a.material('#526474');
+  g.userData.optical=(rays,p)=>{
+    const value=sensorIrradiance(rays,p);
+    // One bar for an uncalibrated hit. The calibrated scale reaches
+    // five bars at 100 W/m². Live data retains the full reading.
+    const bars=value==null?1:Math.ceil(value/20-1e-10);
+    indicators.children.forEach((bar,i)=>{bar.material=i<bars?on:off})
+  }
 }
 const lampSize=[.142,.105,.201];
 const slitKit=grating=>[

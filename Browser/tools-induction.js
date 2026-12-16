@@ -81,7 +81,7 @@ function galvanometer(g,v,api){
     const a=i*.2;
     box(g,navy,.078*sin(a),.061+.078*cos(a),.030,.002,i%5?.009:.014,.001,0,-a)
   }
-  badge(g,api,'mA',0,.09,.0305,.036,.016,sea);
+  badge(g,api,'±1 mA',0,.09,.0305,.049,.016,sea);
   disk(g,navy,0,.061,.032,.007,.003,12,half);
   posts(g,api,.055,.04,.048)
 }
@@ -236,7 +236,10 @@ function facesCoil(L,R,rotor){
 }
 function inductionLines(parts,v,t=0){
   const [rotor,L,R,meter,resistor]=frames('faraday',parts),out=[];
-  const angle=tau*v.rate*t/4;
+  const signal=parts[0]?.coilSignal;
+  // Slow demonstration while editing, physical time in a trial (including
+  // slow motion, single steps and pauses). The meter uses the same phase.
+  const angle=signal?.angle??tau*v.rate*t/4;
   if(rotor){
     // The wire loop is square with area given in square centimetres.
     const h=sqrt(v.area)/200;
@@ -244,15 +247,19 @@ function inductionLines(parts,v,t=0){
       rotor(u*h*sin(angle),.158+w*h,u*h*cos(angle)));
     for(let i=0;i<4;i++)out.push(segment(loop[i],loop[(i+1)%4],i<2?copper:'#bb5926',.002+.000021*v.turns));
   }
-  if(L&&R&&v.field>0&&facesCoil(L,R,rotor)){
+  if(L&&R&&v.field>0&&(facesCoil(L,R,rotor)||facesCoil(R,L,rotor))){
+    const [north,south]=facesCoil(L,R,rotor)?[L,R]:[R,L];
     for(const y of [.116,.158,.2]){
-      const a=L(.052,y,0),b=R(-.052,y,0),tip=lerp(a,b,.8);
+      const a=north(.052,y,0),b=south(-.052,y,0),tip=lerp(a,b,.8);
       out.push(segment(a,b,'#008e94',.0008+.000003*v.field));
-      for(const sign of [-1,1])out.push(segment(tip,lerp(L(.052,y+.009*sign,0),R(-.052,y+.009*sign,0),.73),sea,.0018))
+      for(const sign of [-1,1])out.push(segment(tip,lerp(north(.052,y+.009*sign,0),south(-.052,y+.009*sign,0),.73),sea,.0018))
     }
   }
   if(meter){
-    const angleNeedle=rotor&&L&&R&&resistor&&v.field?sin(angle):0;
+    // The analog needle meets the stops at ±1 mA. Live data retains the
+    // unsaturated reading even when the current goes beyond the dial.
+    const current=resistor&&signal?1000*signal.emf(angle)/v.resistance:0;
+    const angleNeedle=Math.max(-1,Math.min(1,current));
     out.push(segment(meter(0,.061,.034),meter(.072*sin(angleNeedle),.061+.072*cos(angleNeedle),.034),red,.002))
   }
   lead(out,rotor?.(-.033,.036,.08),meter?.(-.055,.04,.048),red);

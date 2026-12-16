@@ -3,6 +3,7 @@
 // whose radius is mu times the ACTUAL normal impulse. This prevents a box
 // resting on four points receiving four times the intended friction.
 import {Solver,ContactEquation,FrictionEquation} from 'cannon-es';
+import {setupTyre,rollingFactor} from './cart-traction.js';
 
 function prepare(eq,dt,extra=0){
   eq._rhs=eq.computeB(dt)+extra;
@@ -37,10 +38,12 @@ function setupContact(e,h){
   e.a=speed>.12 ? 0 : .14/h;
   e.b=1;
   prepare(e,h,rebound);
+  e._tyre=null;
   e._mu=a._mu*b._mu;
   if(!e._mu)return;
   const pair=e._pair??=[new FrictionEquation(a,b,0),new FrictionEquation(a,b,0)];
-  e.ni.tangents(pair[0].t,pair[1].t);
+  e._tyre=setupTyre(e,pair[0].t,pair[1].t);
+  if(!e._tyre)e.ni.tangents(pair[0].t,pair[1].t);
   for(const f of pair){
     f.bi=a; f.bj=b;f.ri.copy(e.ri);f.rj.copy(e.rj);f.t.normalize();
     f.setSpookParams(1e8,3,h);f.b=1;
@@ -76,7 +79,17 @@ export class ContactSolver extends Solver {
         largest=Math.max(largest,apply(e,n));
         if(!e._mu)continue;
         const [f,g]=e._pair, x=trial(f),y=trial(g);
-        const magnitude=Math.sqrt(x*x+y*y),cap=e._mu*n;
+        const cap=e._mu*n;
+        if(e._tyre){
+          // Rolling resistance along the tread is small, while the axle
+          // resists skidding. Both impulses share one Coulomb limit.
+          const roll=rollingFactor*cap;
+          const longitudinal=Math.max(-roll,Math.min(roll,x));
+          const side=Math.sqrt(Math.max(0,cap*cap-longitudinal*longitudinal));
+          largest=Math.max(largest,apply(f,longitudinal),apply(g,Math.max(-side,Math.min(side,y))));
+          continue
+        }
+        const magnitude=Math.sqrt(x*x+y*y);
         const s=magnitude>cap?cap/magnitude:1;
         largest=Math.max(largest,apply(f,s*x),apply(g,s*y));
       }

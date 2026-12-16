@@ -1,3 +1,5 @@
+import {measuredMass} from './measurements.js';
+import {rotational,translational} from './kinetic.js';
 import {instrumentIds,instrumentMetrics} from './instrument-data.js';
 
 // Samples store center position, velocity, spin, interval acceleration and
@@ -7,7 +9,8 @@ function vector(id,prefix,label,unit,offset,scaleByMass=false){
   function component(i,row,body,start){
     const v=row[offset+i], baseline=id==='impulse'?start?.[offset+i]:0;
     if(!Number.isFinite(v)||!Number.isFinite(baseline))return null;
-    return (v-baseline)*(scaleByMass?body.mass:1);
+    if(!scaleByMass)return v-baseline;
+    return v*measuredMass(row,body.mass)-baseline*measuredMass(start,body.mass);
   }
   const axes=['X','Y','Z'].map((axis,i)=>scalar(prefix+axis.toLowerCase(),
     label+' '+axis,unit,(row,body,start)=>component(i,row,body,start)));
@@ -18,6 +21,7 @@ function vector(id,prefix,label,unit,offset,scaleByMass=false){
   }),...axes];
 }
 function potential(row,{mass,gravity,gravityX=0,gravityZ=0}){
+  mass=measuredMass(row,mass);
   return [row[3],row[4],row[5]].every(Number.isFinite)?
     mass*(gravity*row[4]-gravityX*row[3]-gravityZ*row[5]):null;
 }
@@ -29,6 +33,7 @@ const groups=[
   ['Motion',[
     scalar('speed','Speed','m/s',row=>row[0]),
     scalar('distance','Distance','m',row=>row[1]),
+    scalar('totalMass','Total mass','kg',(row,b)=>measuredMass(row,b.mass)),
     ...vector(null,'','Position','m',3),
     ...vector(null,'v','Velocity','m/s',6),
     ...vector('acceleration','a','Acceleration','m/s²',12)
@@ -36,7 +41,7 @@ const groups=[
   ['Forces',[
     ...vector('netForce','f','Net force','N',12,true),
     ...vector('appliedForce','appliedF','Applied force','N',15),
-    scalar('weight','Weight','N',(_,b)=>b.mass*Math.hypot(b.gravityX??0,b.gravity,b.gravityZ??0))
+    scalar('weight','Weight','N',(row,b)=>measuredMass(row,b.mass)*Math.hypot(b.gravityX??0,b.gravity,b.gravityZ??0))
   ]],
   ['Water and fields',[
     scalar('buoyancy','Buoyant force','N',row=>row[18]),
@@ -47,7 +52,13 @@ const groups=[
   ]],
   ['Energy and power',[
     scalar('energy','Kinetic energy','J',row=>row[2]),
-    scalar('potential','Potential energy','J',potential),
+    scalar('translational','Translational energy','J',(row,b)=>translational(row,measuredMass(row,b.mass))),
+    scalar('rotational','Rotational energy','J',(row,b)=>rotational(row,measuredMass(row,b.mass))),
+    scalar('potential','Gravitational energy','J',potential),
+    scalar('kineticGravity','Kinetic + gravitational','J',(row,b)=>{
+      const u=potential(row,b);
+      return u==null?null:row[2]+u
+    }),
     scalar('power','Applied power','W',appliedPower)
   ]],
   ['Momentum and impulse',[
@@ -358,11 +369,12 @@ const signalHints={
   addedPressure:'The oil gauge reads pressure from the pump cylinder and input piston.',
   rmsOutput:'The AC voltmeter measures output from the AC source, iron core and both coils.',
   ratio:'The turns ratio compares the secondary and primary coils on the iron core.',
-  rippleAmplitude:'Immerse both dippers and the probe in the same ripple tank to measure interference.',
-  dipperGap:'The graph measures spacing between the two dipper tips in the same ripple tank.',
-  pathA:'Path A is the distance from dipper A to the probe in the same ripple tank.',
-  pathB:'Path B is the distance from dipper B to the probe in the same ripple tank.',
-  peakCurrent:'Peak current depends on the rotating coil, both magnets and the rheostat.',
+  rippleAmplitude:'Immerse a dipper and the probe in the same water. One source has unit amplitude. Add a second to measure interference.',
+  dipperGap:'The graph measures spacing between the two dipper tips in the same water.',
+  pathA:'Path A is the distance from dipper A to the probe in the same water.',
+  pathB:'Path B is the distance from dipper B to the probe in the same water.',
+  peakCurrent:'Connect the coil, galvanometer and rheostat. Rotate the coil or move a magnet nearby to change magnetic flux.',
+  inducedCurrent:'Use a coil with the galvanometer and rheostat. Move a magnet past the coil or spin it in a magnetic field.',
   photoCurrent:'The nanoammeter reads current from the light source, photocell and bias supply.'
 };
 
@@ -374,7 +386,8 @@ function missingReading(traces,xMetric){
   if(ids.has('probeTemperature')||ids.has('probeKelvin'))
     return traces.some(t=>isProbe(t.body))?'Lower the probe into water':'Add water to the vessel';
   if(ids.has('pairForce'))return 'Bring two charges nearby';
-  if(ids.has('rippleAmplitude')||ids.has('dipperGap'))return 'Immerse both dippers';
+  if(ids.has('rippleAmplitude'))return 'Immerse the probe and a dipper';
+  if(ids.has('dipperGap'))return 'Immerse both dippers';
   if(ids.has('springLoad'))return 'Attach a spring';
   if(ids.has('gateSpeed')||ids.has('gateTime'))return 'Waiting for a crossing';
   return 'Waiting for a reading'
@@ -401,8 +414,11 @@ function graphTip(measures,body){
   }
   if(has('Applied force'))return 'Applied force is the input set in Motion, resolved along the world axes. Net force includes gravity and contact with other objects.';
   if(has('Potential energy'))return 'Potential energy is zero at the world origin and accounts for gravity along all three axes.';
+  if(measures.includes('kineticGravity'))return 'Kinetic energy includes rotation. Gravitational energy is relative to the world origin. Springs, fields and other bodies can exchange energy with this object.';
+  if(measures.some(id=>['energy','translational','rotational'].includes(id)))return 'Kinetic energy adds motion of the center of mass and spin about that center. A spinning body stores energy even at zero speed.';
   if(has('Applied power'))return 'Applied power is the dot product of the applied force and the center velocity. A negative value means the force removes energy.';
   if(has('Net impulse'))return 'Net impulse is the change in momentum since the start of the trial.';
+  if(measures.includes('totalMass'))return 'Total mass includes a mounted load and any liquid currently in the vessel.';
   if(has('Weight'))return 'Weight is the magnitude of the gravitational force, including any mounted mass and the body’s gravity scale.';
   return '';
 }

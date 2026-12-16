@@ -1133,6 +1133,7 @@ export class View {
           model.userData.water=art.userData.water;
           model.userData.display=art.userData.display;
           model.userData.light=art.userData.light;
+          model.userData.optical=art.userData.optical;
         }
         model.traverse(m=>{if(m.userData.contact)model.userData.shades.push(m);});
         model.userData.marker=links.has(p.kind)?linkMarker(model):selection(model,p);
@@ -1210,14 +1211,17 @@ export class View {
       data.width=p.width*scale;
       const q=p.quat ? this.orientation.fromArray(p.quat) :
         this.orientation.setFromEuler(this.euler.set((p.roll||0)*RAD,(p.yaw||0)*RAD,(p.pitch||0)*RAD,'YZX'));
+      // The solver tracks tyre motion relative to its support. A stationary
+      // chassis over a moving belt can still have spinning wheels.
+      if(data.wheels.length){
+        const turn=this.h.editable?.()?0:(p.wheelTurn||0);
+        if(data.turn!==turn){
+          for(const wheel of data.wheels)wheel.rotation.z=-turn;
+          data.turn=turn;changed=true
+        }
+      }
       if(data.placed && m.position.x===x && m.position.y===y && m.position.z===z &&
          m.scale.x===scale && m.quaternion.equals(q))continue;
-      if(m.userData.wheels.length && this.h.editable && !this.h.editable()) {
-        const dir=this.forward.set(1,0,0).applyQuaternion(q);
-        const dx=(x-m.position.x)*dir.x+(y-m.position.y)*dir.y+(z-m.position.z)*dir.z;
-        const turn=dx/(cartGeometry(p).radius*scale);
-        for(const wheel of m.userData.wheels)wheel.rotation.z-=turn;
-      }
       // Grounding shadows are valid only when the bottom face rests on a surface.
       for(const s of m.userData.shades)s.visible=y<.006 && Math.abs(q.x)+Math.abs(q.z)<.04;
       m.position.set(x,y,z);m.quaternion.copy(q);m.scale.setScalar(scale);
@@ -1255,8 +1259,13 @@ export class View {
       // A released apparatus moves under rigid-body physics. Its idealised
       // ray or wave diagram applies to the static setup only.
       this.toolLines.setGroups(this.h?.editable?.()===false?
-        setups.filter(g=>!g.parts.some(p=>p&&!p.locked)):setups,parts,this.wet)
+        setups.filter(g=>g.id==='faraday'||!g.parts.some(p=>p&&!p.locked)):setups,parts,this.wet);
+      for(const model of this.models.values()){
+        const {optical,part}=model.userData;
+        if(optical&&part)optical(this.toolLines.rays,part)
+      }
     }
+    if(this.toolLines.sample(this.h?.trialTime?.()))visualChange=true;
     this.velocityArrow();
     if(changed){this.renderer.shadowMap.needsUpdate=true;this.draw();}
     else if(visualChange)this.draw()

@@ -38,7 +38,9 @@ export function encodeDesign(data,electric){
   const file={format:'Fieldlab',version:1,workspace:electric?'circuits':'mechanics'};
   const lesson=data.lesson;
   if(electric)file.circuit={lesson,
-    parts:data.parts.map(p=>({...copy(p,dFields),kind:devices.indexOf(p.kind)})),
+    parts:data.parts.map(p=>({...copy(p,dFields),kind:devices.indexOf(p.kind),
+      ...(p.kind==='Capacitor'&&p.charge?{chargeC:p.charge}:{}),
+      ...(p.kind==='Fuse'&&p.tripped?{tripped:true}:{})})),
     wires:data.wires.map(w=>({a:w.a,b:w.b}))};
   else{
     // Keep Unity's numeric parts self-contained. Connections to browser
@@ -97,7 +99,7 @@ function restoreTools(tools,parts,ids){
     valid(!q.a&&!q.b&&!q.mount);
     q.station=p.station;q.params=copy(p.params,tool.keys);
     if('waterFill' in p){
-      valid((p.kind==='RippleTank'||p.kind==='GraduatedBeaker')&&Number.isFinite(p.waterFill)&&p.waterFill>=0&&p.waterFill<=100);
+      valid(['RippleTank','GraduatedBeaker','HotBeaker','CoolBeaker'].includes(p.kind)&&Number.isFinite(p.waterFill)&&p.waterFill>=0&&p.waterFill<=100);
       q.waterFill=p.waterFill
     }
     parts.splice(p.index,0,q)
@@ -144,6 +146,14 @@ export function decodeDesign(text){
       if(['Battery','Resistor','Lamp','Rheostat'].includes(kind))
         valid(p.value>=1&&p.value<=(kind==='Battery'?12:kind==='Rheostat'?500:1000));
       const part={...copy(p,dFields),kind};
+      if('chargeC' in p){
+        valid(kind==='Capacitor'&&Number.isFinite(p.chargeC)&&Math.abs(p.chargeC)<=10000);
+        part.charge=p.chargeC
+      }
+      if('tripped' in p){
+        valid(kind==='Fuse'&&bool(p.tripped));
+        if(p.tripped){part.tripped=true;part.tripRating=part.value}
+      }
       for(const k of ['scaleX','scaleY','scaleZ']){
         if(!(k in p))part[k]=1;
         valid(Number.isFinite(part[k])&&part[k]>=.5&&part[k]<=2.5)

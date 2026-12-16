@@ -111,3 +111,17 @@ test('An ordinary marble dropped into a standalone beaker triggers the live surf
   }
   assert.ok(moved&&sprayed)
 });
+
+test('Airborne spray accelerates along a custom gravity vector',()=>{
+  const {setup,hit,update,visible}=pool();
+  const gravityVector=[.8,-5.6,.65],dt=.01;
+  const live={...setup,gravityVector,gravity:Math.hypot(...gravityVector),time:.14,
+    events:[{...hit,type:'spill',x:setup.halfX,y:setup.rim}]};
+  function at(){
+    update(live);live.time+=dt;
+    return visible('Water droplet')[0].getWorldPosition(new Vector3())
+  }
+  const a=at(),b=at(),c=at();
+  const acceleration=c.add(a).addScaledVector(b,-2).multiplyScalar(1/(dt*dt));
+  near(acceleration.distanceTo(new Vector3(...gravityVector)),0)
+});

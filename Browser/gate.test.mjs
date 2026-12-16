@@ -67,3 +67,37 @@ test('A ball rebounds from each solid section of a photogate and crosses an open
   assert.equal(p.gateCount,1);
   near(p.gateTime,.075);near(p.gateSpeed,2)
 });
+
+test('A continuously blocked gate counts one crossing until the object clears its beams',()=>{
+  const p=make('Gate',1),g={p,q:new Quaternion(),origin:new Vec3()};
+  const b=new Body({mass:.2,shape:new Sphere(.05)});
+  b.position.set(-.01,.05,0);
+  let t=0;
+  function move(x,y=.05){
+    b.previousPosition.copy(b.position);
+    b.position.set(x,y,0);
+    b.velocity.x=(x-b.previousPosition.x)*60;
+    gateReading(g,b,t,1/60);t+=1/60
+  }
+  for(let i=0;i<10;i++)move(i%2?-.01:.01);
+  assert.equal(p.gateCount,1);
+  near(p.gateTime,1/120);
+  move(-.075);move(.015);
+  assert.equal(p.gateCount,2);
+  // Leaving the beam array vertically also clears the optical path.
+  move(.015,.4);move(.015);move(-.015);
+  assert.equal(p.gateCount,3)
+});
+
+test('The photogate arms independently for two bodies in the opening',()=>{
+  const p=make('Gate',1),g={p,q:new Quaternion(),origin:new Vec3()};
+  for(const z of [-.05,.05]){
+    const b=new Body({mass:.05,shape:new Sphere(.012)});
+    b.previousPosition.set(z<0?-.01:-.0025,.05,z);b.position.set(.005,.05,z);
+    b.velocity.x=(b.position.x-b.previousPosition.x)*240;
+    gateReading(g,b,0,1/240)
+  }
+  assert.equal(p.gateCount,2);
+  near(p.gateTime,2/3/240);
+  near(p.gateSpeed,3.6)
+});

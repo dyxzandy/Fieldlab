@@ -54,6 +54,15 @@ export function sampleCircuit(c,{input,output,metric,from,to,steps}){
     return {error:'Choose 2 to '+limit+' points for this range.'};
   const points=[];
   for(let i=0;i<steps;i++){
+    // Each point starts with the same disconnected plates and links.
+    // Testing a fuse rating always installs a fresh fuse for that point.
+    for(const [j,p] of model.parts.entries()){
+      if(p.kind==='Capacitor')p.charge=c.parts[j].charge;
+      if(p.kind==='Fuse'){
+        p.tripped=p!==source&&c.parts[j].tripped;
+        p.tripRating=c.parts[j].tripRating
+      }
+    }
     const x=(from*scale+Math.round(span*i/(steps-1)))/scale;
     source.value=x;
     solve(model);

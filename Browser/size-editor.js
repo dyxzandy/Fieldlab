@@ -54,6 +54,7 @@ export function bindSize(root,p,{begin,apply,end}){
       range.style.setProperty('--value',Math.max(0,Math.min(100,100*(value-min)/(max-min)))+'%')
     }
     root.querySelector('.sizeHint').textContent=p.kind==='Ramp'?'Angle '+Number(p.angle.toFixed(2))+'°':
+      ['HotBeaker','CoolBeaker','GraduatedBeaker','RippleTank'].includes(p.kind)?'Empty mass stays fixed. Liquid volume scales with size.':
       p.mass?'Mass stays fixed.':'Dimensions in cm'
   }
   refresh();

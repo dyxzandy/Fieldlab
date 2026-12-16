@@ -1,7 +1,9 @@
+import {loadedMass} from './liquid-load.js';
 // Standalone SVGs. Keep all labels inside their drawing, including when the
 // SVG is downloaded and opened in a viewer without the Fieldlab stylesheet.
 import {Vec3} from 'cannon-es';
 import {center,rotation,launch,DEG,moving} from './catalog.js';
+import {rollingFactor} from './cart-traction.js';
 import {names,solve,overlap} from './circuit.js';
 
 const ink='#142942',muted='#536984',blue='#205ee5',red='#d53643',teal='#05836d',wire='#244773';
@@ -275,11 +277,12 @@ function contactPlane(parts,p,settings){
     const gap=o.x*Math.sin(angle)+(o.y-size(s,'height')*(angle?1:2))*Math.cos(angle)-r;
     if(Math.abs(gap)>.003)continue;
     const belt=s.kind==='Conveyor'?face.vmult(vec(s.speed)):vec();
-    return {s,n,r,belt,mu:s.mu*(p.kind==='Cart'?.12:p.kind==='Puck'?.25:1)};
+    const tyres=p.kind==='Cart'&&local.y>.99;
+    return {s,n,r,belt,tyres,mu:s.mu*(p.kind==='Puck'?.25:1)};
   }
 }
 function forces(parts,p,g,editing){
-  const mass=p.mass+(p.payload||0),q=rotation(p),v=velocity(p,editing),items=[];
+  const mass=loadedMass(p),q=rotation(p),v=velocity(p,editing),items=[];
   let total=vec();
   function add(code,label,c,d,estimate=false,always=false){
     if(!always&&d.length()<1e-6)return;
@@ -328,12 +331,24 @@ function forces(parts,p,g,editing){
       add('N','Normal',teal,n.scale(N),true);
       const spin=editing?q.vmult(vec(p.spinX,p.spinY,p.spinZ).scale(DEG)):vec(p.wx,p.wy,p.wz);
       const slip=tangent(v.vsub(belt).vadd(spin.cross(n.scale(-r))));
-      const atRest=slip.length()<.006;
-      const oppose=atRest?tangent(total):slip;
-      const ratio=({Ball:2/7,Marble:2/7,Wheel:1/3,Hoop:9/19})[p.kind]??1;
-      const mag=atRest?Math.min(oppose.length()*ratio,mu*N):mu*N;
-      add('f','Friction','#be3674',oppose.unit().scale(-mag),true,true);
-      note='Single-plane estimate with no normal acceleration. Friction is capped at μN. Impacts and other contacts are excluded.';
+      if(contact.tyres){
+        const forward=n.cross(q.vmult(vec(0,0,1))).unit(),side=forward.cross(n);
+        function oppose(axis,cap){
+          const speed=slip.dot(axis);
+          return Math.abs(speed)<.006?-Math.max(-cap,Math.min(cap,total.dot(axis))):-Math.sign(speed)*cap
+        }
+        const roll=oppose(forward,rollingFactor*mu*N);
+        const scrub=oppose(side,Math.sqrt(Math.max(0,(mu*N)**2-roll**2)));
+        add('f','Friction','#be3674',forward.scale(roll).vadd(side.scale(scrub)),true,true);
+        note='Estimated tyre forces. Rolling resistance is limited to '+rounded(100*rollingFactor)+'% of μN. Sideways grip uses the remaining friction budget.';
+      }else{
+        const atRest=slip.length()<.006;
+        const oppose=atRest?tangent(total):slip;
+        const ratio=({Ball:2/7,Marble:2/7,Wheel:1/3,Hoop:9/19})[p.kind]??1;
+        const mag=atRest?Math.min(oppose.length()*ratio,mu*N):mu*N;
+        add('f','Friction','#be3674',oppose.unit().scale(-mag),true,true);
+        note='Single-plane estimate with no normal acceleration. Friction is capped at μN. Impacts and other contacts are excluded.';
+      }
     }else note='The body is separating or moving into a surface. Collision forces are excluded.';
   }
   return {items,base,note,normal,mass};

@@ -3,8 +3,10 @@ import {sampleLength as baseLength} from './measurements.js';
 // preset is needed. A sensor without a signal reads null, not a measured zero.
 import {center,rotation} from './catalog.js';
 import {isTool,toolByKind} from './tools.js';
-import {sensorReading} from './spatial-sensors.js';
-import {waterSpec,inWater} from './water.js';
+import {sensorReading,waterTemperature} from './spatial-sensors.js';
+import {sensorIrradiance} from './optical-signal.js';
+import {waterSpec} from './water.js';
+import {rippleReading} from './ripple-contact.js';
 
 const columns=[
   ['incidence','Angle of incidence','°','incidence_deg'],
@@ -13,15 +15,19 @@ const columns=[
   ['beamDistance','First optical hit','cm','first_hit_cm'],
   ['beamElevation','Beam elevation','°','beam_elevation_deg'],
   ['illuminated','Ray detected','0/1','ray_detected'],
+  ['irradiance','Irradiance','W/m²','irradiance_W_m2'],
   ['focalLength','Focal length','cm','focal_length_cm'],
   ['wavelength','Wavelength','nm','wavelength_nm'],
   ['waterDepth','Water depth','cm','water_depth_cm'],
   ['waterVolume','Liquid volume','mL','water_volume_mL'],
   ['vesselDisplaced','Displaced in vessel','mL','vessel_displaced_mL'],
   ['spilled','Spilled','mL','spilled_mL'],
+  ['received','Received','mL','received_mL'],
+  ['liquidMass','Liquid mass','g','liquid_mass_g'],
   ['probeTemperature','Water temperature','°C','water_temperature_C'],
   ['probeKelvin','Temperature','K','temperature_K'],
   ['panLoad','Pan load','g','pan_load_g'],
+  ['panForce','Pan force','N','pan_force_N'],
   ['springLoad','Spring force','N','spring_load_N'],
   ['electricForce','Electric force','µN','electric_force_uN'],
   ['pairForce','Nearest pair','µN','charge_pair_uN'],
@@ -61,12 +67,16 @@ const columns=[
   ['inclination','Inclination','°','inclination_deg'],
   ['crossings','Crossings','count','gate_crossings'],
   ['gateSpeed','Gate speed','m/s','gate_speed_m_s'],
-  ['gateTime','Last crossing','s','gate_time_s']
+  ['gateTime','Last crossing','s','gate_time_s'],
+  ['rotorEmf','Induced EMF','V','induced_emf_V'],
+  ['transverseField','Transverse field','mT','coil_transverse_field_mT'],
+  ['peakEmf','Peak EMF','V','peak_emf_V'],
+  ['inducedCurrent','Induced current','mA','induced_current_mA']
 ];
 
 // Only append channels the instrument can measure. Recording 256 bodies for
 // 30 s at 60 Hz would otherwise allocate millions of unused data slots.
-const vessel=['waterDepth','vesselDisplaced','waterVolume','spilled'];
+const vessel=['waterDepth','vesselDisplaced','waterVolume','spilled','received','liquidMass'];
 const emitter=['wavelength','photonEnergy','beamDistance'];
 const detector=['illuminated'];
 const optic=['focalLength','illuminated'];
@@ -77,11 +87,11 @@ const profiles=new Map(Object.entries({
   GlassLens:optic,CurvedMirror:optic,SlitSource:emitter,GratingSource:emitter,
   PolarLamp:['inputLight','beamDistance'],PhotonSource:['photonEnergy','wavelength'],
   SlitPlate:detector,SlitScreen:detector,GratingPlate:detector,AngleScreen:detector,
-  PolarizerA:detector,PolarizerB:detector,PolarizerC:detector,PolarSensor:detector,
-  GraduatedBeaker:vessel,RippleTank:vessel,
+  PolarizerA:detector,PolarizerB:detector,PolarizerC:detector,PolarSensor:['irradiance','illuminated'],
+  GraduatedBeaker:[...vessel,'probeTemperature'],RippleTank:[...vessel,'probeTemperature'],
   HotBeaker:[...vessel,'probeTemperature'],CoolBeaker:[...vessel,'probeTemperature'],
   ThermalProbe:['probeTemperature'],GasThermometer:['probeKelvin'],
-  LabBalance:['panLoad'],SpringScale:['springLoad'],MixingCup:['capacity'],
+  LabBalance:['panLoad','panForce'],SpringScale:['springLoad'],MixingCup:['capacity'],
   PumpCylinder:['area','addedPressure'],PumpPiston:['stroke','addedPressure'],
   LiftCylinder:['area','addedPressure'],HydraulicGauge:['addedPressure'],
   GasSyringe:['amount','pressure'],GasPlunger:['volume','pressure'],GasGauge:['pressure'],
@@ -89,7 +99,8 @@ const profiles=new Map(Object.entries({
   WaveDriver:['harmonic'],WaveString:['stringMass'],WaveTension:['tension','springLoad'],
   DipperA:['dipperGap'],DipperB:['phase','dipperGap'],RippleProbe:['rippleAmplitude','pathA','pathB'],
   RayProtractor:['inclination'],OpticalRule:['inclination'],MirrorRule:['inclination'],
-  InductionRotor:['rotationRate','turns'],Galvanometer:['peakCurrent'],InductionLoad:['resistance'],
+  InductionRotor:['rotorEmf','peakEmf','transverseField','rotationRate','turns'],
+  Galvanometer:['inducedCurrent','peakCurrent'],InductionLoad:['resistance'],
   PrimaryWinding:['turns','ratio'],SecondaryWinding:['turns','ratio'],TransformerCore:['ratio'],
   AcSupply:['rmsInput'],AcMeter:['rmsOutput'],TransformerLoad:['resistance'],
   VacuumPhotocell:['threshold'],RetardingSupply:['bias'],Nanoammeter:['photoCurrent'],
@@ -186,42 +197,14 @@ const pump=['PumpCylinder','PumpPiston'];
 const syringe=['GasSyringe','GasPlunger','GasThermometer'];
 const transformer=['TransformerCore','PrimaryWinding','SecondaryWinding'];
 
-// A probe can receive waves from either dipper, regardless of station. Each
-// tip must intersect the same body of water. Distances are in the water plane.
-function ripple(parts,p,wet){
-  for(const tank of parts){
-    if(tank.kind!=='RippleTank')continue;
-    const w=tank.water??wet?.get(tank.id)?.water??waterSpec(tank);
-    const q=rotation(tank).conjugate();
-    const tip=d=>q.vmult({x:d.x-tank.x,y:d.y-tank.y,z:d.z-tank.z});
-    const source=tip(p);
-    if(!inWater(w,source.x,source.y,source.z))continue;
-    let a,b,phase;
-    for(const d of parts){
-      if(d===p||d.kind!=='DipperA'&&d.kind!=='DipperB')continue;
-      const u=tip(d);
-      if(!inWater(w,u.x,u.y,u.z))continue;
-      const length=Math.hypot(source.x-u.x,source.z-u.z)*100;
-      if(d.kind==='DipperA'){
-        if(a==null||length<a)a=length
-      }else if(b==null||length<b){
-        b=length;phase=d.params.phase
-      }
-    }
-    if(p.kind==='DipperA')return [b];
-    if(p.kind==='DipperB')return [p.params.phase,a];
-    const delta=(b-a)/tank.params.lambda+phase/360;
-    return [2*Math.abs(Math.cos(Math.PI*delta)),a,b]
-  }
-  return p.kind==='DipperB'?[p.params.phase]:[]
-}
-
+const illuminated=(rays,p)=>Number(rays.some(r=>r.hitId===p.id&&r.activeHit!==false));
 function values(parts,p,rays,wet){
   switch(p.kind){
     case 'RayBox':case 'SlitSource':case 'GratingSource':case 'PolarLamp':
       return opticalReadings(p,rays);
     case 'OpticalBlock':
       return angles(rays.find(r=>!r.branch&&r.refraction?.id===p.id&&r.refraction.surface==='media')?.refraction);
+    case 'PolarSensor':return [sensorIrradiance(rays,p),illuminated(rays,p)];
     case 'PhotonSource':return [photonEnergy(p),p.params.wavelength];
     case 'VacuumPhotocell':return [1239.841984/p.params.work];
     case 'RayProtractor':case 'OpticalRule':case 'MirrorRule':{
@@ -230,12 +213,12 @@ function values(parts,p,rays,wet){
     }
     case 'GlassLens':case 'CurvedMirror':{
       const power=p.kind==='GlassLens'?p.params.power:2*p.params.curvature;
-      return [power?100/power:null,Number(rays.some(r=>r.hitId===p.id))]
+      return [power?100/power:null,illuminated(rays,p)]
     }
     case 'GraduatedBeaker':case 'HotBeaker':case 'CoolBeaker':case 'RippleTank':{
       const w=p.water??wet?.get(p.id)?.water??waterSpec(p);
       return [Math.max(0,w.level-w.bottom)*100,w.displaced*1e6,w.volume*1e6,w.spilled*1e6,
-        w.volume>0?p.params.hotTemp??p.params.coldTemp:null]
+        w.received*1e6,w.volume*w.density*1000,waterTemperature(p,w)]
     }
     case 'GasThermometer':{
       const water=sensorReading(parts,p,wet);
@@ -243,7 +226,11 @@ function values(parts,p,rays,wet){
       const attached=parts.some(q=>q.station===p.station&&q.kind==='GasSyringe');
       return [attached?p.params.temperature:null]
     }
-    case 'LabBalance':case 'ThermalProbe':case 'CoulombGauge':
+    case 'LabBalance':{
+      const reading=sensorReading(parts,p,wet);
+      return [reading.value,reading.force]
+    }
+    case 'ThermalProbe':case 'CoulombGauge':
       return [sensorReading(parts,p,wet)?.value];
     case 'SpringScale':return [springLoad(parts,p)];
     case 'MixingCup':return [p.params.capacity];
@@ -254,15 +241,26 @@ function values(parts,p,rays,wet){
     case 'GasSyringe':return [p.params.amount,connected(parts,p,syringe,0)];
     case 'GasPlunger':return [p.params.volume,connected(parts,p,syringe,0)];
     case 'GasGauge':return [connected(parts,p,syringe,0)];
-    case 'DipperA':case 'DipperB':case 'RippleProbe':return ripple(parts,p,wet);
+    case 'DipperA':case 'DipperB':case 'RippleProbe':return rippleReading(parts,p,wet);
     case 'AirColumn':return [331.3*Math.sqrt((273.15+p.params.temp)/273.15)];
     case 'TubePiston':return [p.params.length];
     case 'TuningFork':return [2*p.params.mode-1];
     case 'WaveDriver':return [p.params.mode];
     case 'WaveString':return [p.params.length*p.params.density];
     case 'WaveTension':return [p.params.tension,springLoad(parts,p)];
-    case 'InductionRotor':return [p.params.rate,p.params.turns];
-    case 'Galvanometer':return [connected(parts,p,['InductionRotor','LeftMagnet','RightMagnet','InductionLoad'],3)];
+    case 'InductionRotor':{
+      const signal=p.coilSignal;
+      return [signal?.emf(),signal?.peak,signal?.transverse,p.params.rate,p.params.turns]
+    }
+    case 'Galvanometer':{
+      // Only wires require a common bench. Each nearby magnet contributes
+      // to the field even if it belongs to a different experiment.
+      const signal=parts.find(q=>q.station===p.station&&q.kind==='InductionRotor')?.coilSignal;
+      const load=parts.find(q=>q.station===p.station&&q.kind==='InductionLoad');
+      if(!signal||!load)return [];
+      const gain=1000/load.params.resistance,volts=signal.emf();
+      return [volts==null?null:volts*gain,signal.peak*gain]
+    }
     case 'InductionLoad':return [p.params.resistance];
     case 'PrimaryWinding':return [p.params.primary,connected(parts,p,transformer,0)];
     case 'SecondaryWinding':return [p.params.secondary,connected(parts,p,transformer,0)];
@@ -277,7 +275,7 @@ function values(parts,p,rays,wet){
     case 'ChargeA':case 'ChargeB':return [p.fieldForce?.length()*1e6];
     case 'ElectricProbe':return [p.electricField?.length(),p.electricPotential];
     case 'Gate':return [p.gateCount,p.gateCount?p.gateSpeed:null,p.gateCount?p.gateTime:null];
-    default:return [Number(rays.some(r=>r.hitId===p.id))]
+    default:return [illuminated(rays,p)]
   }
 }
 

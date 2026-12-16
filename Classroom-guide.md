@@ -152,6 +152,8 @@ Keep the supply at 6 V. Try 10, 100 and 1,000 lx on the LDR. Record resistance a
 
 At 6 V with 50 Ω in series, calculate the current in mA. Compare a 200 mA fuse with a 100 mA fuse. Read the voltage across each fuse and check the ammeter. Predict the effect of doubling the resistance while keeping the lower rating.
 
+In the browser, double the resistance after the 100 mA fuse opens. Read the current again. Then select the fuse and choose **Replace fuse**. What changed between those two readings?
+
 ## 23 · Bar magnet
 
 **How quickly does the field weaken with distance?**
@@ -181,6 +183,13 @@ With 5 A flowing out of the page, place the probe 16 cm to the right of the wire
 You can run each investigation below in **More labs** or [build it on the Mechanics canvas](docs/Manual.md#combine-equipment-on-the-mechanics-canvas). In **More labs**, choose **Add tool** for one instrument or **Add setup** for the guided experiment. In **Mechanics**, drag a tool from the shelf and press **Run**. A single pinned instrument can record data. Choose **Properties → Instrument → Release** if you want it to move during the trial.
 
 To plot a trial, select a piece and open **Live data → Customize**. To vary one input in a guided calculation, choose **Graph** in **More labs** or **Model graph** in **Mechanics** when the model has the inputs it needs. Write down the units and describe the pattern before checking the model. Some animations run in slow motion. Use the measured values for calculations.
+
+### Free builds in the browser
+
+- **Weigh a falling object.** Drop a small mass onto a balance. Compare the peak pan force with the settled reading. Reset, reduce gravity and repeat. Predict how much the mass and the indicated load will each change.
+- **Pour between beakers.** Add a hot and a cool beaker. On the hot one, choose **Instrument → Pour into…** and select the cool beaker. Record the receiver’s initial and final liquid mass and temperature. Use the mass actually transferred to predict the mixed temperature. Repeat with a plate over the opening.
+- **Test the light path.** Shine a polarizer lamp onto the front of a light sensor. Insert a filter, turn it and add a second filter. Block the path with a wall. Which changes make the measured irradiance fall to zero?
+- **Compare motion and spin.** Start a wheel and a hoop on the same incline. Graph **Translational energy** and **Rotational energy** for each. What fraction of the energy of each body is associated with rotation?
 
 ### Mechanics & fluids
 

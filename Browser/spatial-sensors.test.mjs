@@ -6,6 +6,7 @@ import {toolPoints} from './tool-points.js';
 import {allTools,groupOf,toolPlan} from './tools.js';
 import {sensorReading} from './spatial-sensors.js';
 import {waterSpec} from './water.js';
+import {loadedMass} from './liquid-load.js';
 import {clearPlacement} from './placement-assist.js';
 
 const {point}=toolPoints({all:allTools});
@@ -27,7 +28,8 @@ test('A thermometer follows its tip between unrelated vessels, respecting temper
   assert.equal(read().value,cool.params.coldTemp);
   probe.z+=.08;
   assert.equal(read(),null);
-  assert.equal(sensorReading(parts,cool),null)
+  assert.equal(sensorReading(parts,cool).value,cool.params.coldTemp);
+  assert.equal(sensorReading(parts,make('Puck',4)),null)
 });
 
 test('Stretched, rotated vessels and sensors use their physical tip and the live free surface',()=>{
@@ -109,7 +111,7 @@ test('Balance weighs the actual mass of released tools and spinning spheres',()=
   const ball=Object.assign(make('Ball',3),{lift:.05,tilt:130});
   near(sensorReading(layout([pan,cold]),pan).value,0);
   cold.locked=false;
-  near(sensorReading(layout([pan,cold]),pan).value,460);
+  near(sensorReading(layout([pan,cold]),pan).value,1000*loadedMass(cold));
   near(sensorReading(layout([pan,ball]),pan).value,200)
 });
 
@@ -150,4 +152,28 @@ test('A loose force gauge samples the closest two charge centres including charg
   near(moved.value,8.9875517923e-3*25/.75**2);
   c.lift=1;
   assert.deepEqual(read(parts).ids,[2,1])
+});
+
+test('An immersion block moved clear of the vessel cannot keep the water level raised',()=>{
+  const [beaker,block]=toolPlan([],{id:'buoyancy',center:{x:2,z:0}},make);
+  const probe=Object.assign(make('ThermalProbe',3,beaker.x+.063),{lift:.132});
+  const parts=layout([beaker,block,probe]);
+  assert.equal(sensorReading(parts,probe).value,20);
+  block.x+=1;layout(parts);
+  assert.equal(sensorReading(parts,probe),null);
+  block.x-=1;block.station=5;layout(parts);
+  assert.equal(sensorReading(parts,probe).value,20)
+});
+
+test('A thermometer and beaker display both read the actual result after pouring between independent vessels',()=>{
+  const hot=Object.assign(make('HotBeaker',1,.18),{lift:.3,tilt:75});
+  const cool=make('CoolBeaker',2),thermometer=Object.assign(make('ThermalProbe',3,-.03),{lift:.035});
+  const parts=layout([hot,cool,thermometer]),settings=environment(4);
+  const before=sensorReading(parts,thermometer).value;
+  for(let i=0;i<120;i++)tick(parts,1/240,settings);
+  const after=sensorReading(parts,thermometer).value;
+  assert.ok(after>before&&after<hot.params.hotTemp);
+  near(after,sensorReading(parts,cool).value);
+  near(after,cool.water.temperature);
+  near(cool.params.coldTemp,before)
 });

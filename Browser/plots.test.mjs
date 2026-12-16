@@ -1,3 +1,4 @@
+import {sampleLength} from './measurements.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {alignTraces, compatibleAxes, makeTrace, nearestSample, pinTrial, plotBounds, plotDefaults, plotRows, timeTicks} from './plots.js';
@@ -45,7 +46,7 @@ test('Comparison instruments must support both chosen axes',()=>{
 
 test('A stationary gate records zero crossings before the first speed reading',()=>{
   const gate={kind:'Gate',id:1,label:'Gate 01',gateCount:0};
-  const sample=t=>({t,data:{1:appendInstrument(Array(27).fill(0),[gate],gate)}});
+  const sample=t=>({t,data:{1:appendInstrument(Array(sampleLength).fill(0),[gate],gate)}});
   const samples=[sample(0)];
   Object.assign(gate,{gateCount:1,gateSpeed:2.5,gateTime:.4});
   samples.push(sample(.4));
@@ -57,7 +58,7 @@ test('Pinned optical graphs retain zero angles and leave gaps at a missed or tot
   const ray={kind:'RayBox',id:2,label:'Ray box 02',locked:true};
   const sample=(t,refraction)=>{
     const light={sourceId:2,a:[0,1,0],b:[0,0,0],refraction};
-    return {t,data:{2:appendInstrument(Array(27).fill(0),[ray],ray,[light])}};
+    return {t,data:{2:appendInstrument(Array(sampleLength).fill(0),[ray],ray,[light])}};
   };
   const state={runId:14,samples:[
     sample(0),sample(1,{incident:0,transmitted:0}),sample(2,{incident:35,transmitted:23}),

@@ -1,3 +1,6 @@
+import {pourPose} from './pour-placement.js';
+import {loadedMass} from './liquid-load.js';
+import {kineticEnergy,previewEnergy} from './kinetic.js';
 import {pointRayAt,guidedRay} from './ray-aim.js';
 import {potentialPair,planWaterPose} from './beam-placement.js';
 import {spatialLight} from './spatial-optics.js';
@@ -19,7 +22,7 @@ import {equipmentShelf,toolImage} from './tool-shelf.js';
 import {isTool,toolByKind,toolGroups,groupOf,toolPlan,findStation,nextStation,readingId,readingTools,setRigValues,inferMoved,hasMeasurements,realign} from './tools.js';
 import {labById,labTitle} from './lab-objects.js';
 import {enableInstall} from './install.js';
-import {sampleBody,sampleColumns,derivedColumns,sampleCsv,sampleLength} from './measurements.js';
+import {sampleBody,sampleColumns,derivedColumns,sampleCsv,sampleLength,measuredMass} from './measurements.js';
 import {teachingLab,graphLab} from './investigations-ui.js';
 import {magnetLab} from './magnet-ui.js';
 import {encodeField} from './field-design.js';
@@ -285,7 +288,7 @@ $('#guides').onclick=()=>{
 };
 try{
   view=new View($('#world'),{
-    editable:()=>electrical||edit(),
+    editable:()=>electrical||edit(),trialTime:()=>edit()?null:frame/240,
     placing:()=>placement?.ready()&&!special&&!electrical&&edit(),
     hidePlacement:()=>placement?.hide(),
     followPlacement:e=>placement.follow(e),
@@ -580,6 +583,14 @@ function canAim(p){
 function beamBoundary(p){
   return view?.toolLines?.rays?.find(r=>!r.branch&&r.sourceId===p.id&&r.refraction)?.refraction
 }
+function pourControl(p){
+  if(!p.locked)return '';
+  const receivers=parts.filter(q=>q!==p&&isVessel(q));
+  if(!receivers.length)return '';
+  return '<div class="beamControls pourControls"><select id="pourTarget" aria-label="Pour into another vessel">'+
+    '<option value="">Pour into…</option>'+receivers.map(q=>'<option value="'+q.id+'">'+title(q)+'</option>').join('')+
+    '</select></div>'
+}
 function beamControls(p){
   const aim=canAim(p)?mini('aimWater','Aim at water',true,'Focus'):'';
   const targets=p.kind==='RayBox'?parts.filter(q=>q!==p&&!link(q)):[];
@@ -742,9 +753,11 @@ function bindIncidence(p){
 }
 function bindTool(p){
   const g=groupOf(parts,p),values={...g.values},d=toolByKind(p.kind);
-  const controls=g.lab.controls.filter(([k])=>
+  const modelMass=k=>g.id==='calorimetry'&&(k==='hotMass'||k==='coldMass');
+  const controls=g.lab.controls.filter(([k])=> (!modelMass(k)||referenceBench(g))&&
     !(g.id==='refraction'&&k==='angle'&&!guidedRay(g.parts))&&g.parts.some(q=>q&&Object.hasOwn(q.params,k)))
-    .sort(([a],[b])=>Number(d.keys.includes(b))-Number(d.keys.includes(a)));
+    .sort(([a],[b])=>Number(d.keys.includes(b))-Number(d.keys.includes(a)))
+    .map(([k,label,...rest])=>[k,modelMass(k)?label+' (model)':label,...rest]);
   if(p.kind==='RayBox')bindIncidence(p);
   const uid=readingId(p.station);
   const refresh=labControls($('#labInputs'),{controls},values,{
@@ -834,7 +847,7 @@ function render(){
   if(mode==='pause'&&(ended||frame>=7200))$('#run').innerHTML=icon('RotateCcw')+'Restart';
   const model=apparatus.current(),picked=get(selected),rig=groupOf(parts,picked);
   const onlyLabs=edit()&&!observables().length&&apparatus.items().length>0;
-  view?.playTools(edit()||running());
+  view?.playTools(edit());
   if(rig){
     const ready=referenceBench(rig),pair=picked.kind==='RayBox'&&potentialPair(parts,picked);
     $('#experimentTitle').textContent=ready?rig.lab.title:name(picked.kind);
@@ -957,7 +970,7 @@ function inspector(){
     const s=tracked();
     const q=p&&(link(p)||p.kind==='Gate'||isTool(p))?p:s;
     box.innerHTML=head('Trial '+String(runId).padStart(2,'0'),'<span class="small">'+(running()?'Running':'Paused')+'</span>')+
-      '<div class="product">'+pic(q.kind)+'<div><b>'+title(q)+'</b><span>'+(live(q)?fmt(q.mass+q.payload)+' kg total mass':'Instrument')+'</span></div><button id="pick" class="small" title="Select piece">'+icon('ChevronDown')+'</button></div><div id="spatial" hidden></div><div class="metrics" id="measurements"></div><div class="row actions"><button id="back" class="soft">'+icon('RotateCcw')+'Reset to edit</button></div>';
+      '<div class="product">'+pic(q.kind)+'<div><b>'+title(q)+'</b><span>'+(live(q)?isVessel(q)?'Moving vessel':fmt(q.mass+q.payload)+' kg total mass':'Instrument')+'</span></div><button id="pick" class="small" title="Select piece">'+icon('ChevronDown')+'</button></div><div id="spatial" hidden></div><div class="metrics" id="measurements"></div><div class="row actions"><button id="back" class="soft">'+icon('RotateCcw')+'Reset to edit</button></div>';
     $('#back').onclick=reset;$('#pick').onclick=()=>picker(false);updateSpatial();
     return
   }
@@ -999,9 +1012,9 @@ function inspector(){
         if(isTool(p)){
           content+='<div class="bodyState"><span>'+(p.locked?'Pinned · active':'Free in trials')+'</span>'+
             mini('releaseTool',p.locked?'Release':'Pin',p.locked,p.locked?'LockOpen':'Lock')+'</div>'+
-            (['GraduatedBeaker','RippleTank'].includes(p.kind)?controls(p,[ctrl('waterFill','Water fill','%',0,100,.1)]):'')+
-            (isVessel(p)?mini('waterDrop','Add ball above water',true,'ArrowDownToLine'):'')+
-            (!p.locked?controls(p,[ctrl('mass','Body mass','kg',.01,10)])+
+            (isVessel(p)?controls(p,[ctrl('waterFill','Water fill','%',0,100,.1)]):'')+
+            (isVessel(p)?pourControl(p)+mini('waterDrop','Add ball above water',true,'ArrowDownToLine'):'')+
+            (!p.locked?controls(p,[ctrl('mass',isVessel(p)?'Empty mass':'Body mass','kg',.01,10)])+
               '<p class="info">Body mass affects motion and collisions.</p>':'')+toolDetails(p);
           break
         }
@@ -1109,6 +1122,16 @@ function inspector(){
   binding('inherit',()=>change(()=>p.bounce=-1));
   binding('pin',togglePin);
   binding('waterDrop',()=>prepareDrop(p));
+  const pour=$('#pourTarget');
+  if(pour)pour.onchange=()=>{
+    const q=get(+pour.value);pour.value='';
+    if(!q)return;
+    try{
+      const patch=pourPose(parts,p,q,settings);
+      undoPoint();Object.assign(p,patch);layout(parts);
+      select(q.id);view?.focus([p.id,q.id]);notify('Press Run to pour. Try 0.25× to watch the stream.')
+    }catch(e){notify(e.message)}
+  };
   binding('clearSpace',()=>{
     const before=snapshot(),result=clearPlacement(parts,p.id);
     if(!result.moved)return notify('Try lifting this piece or making it smaller.');
@@ -1164,8 +1187,8 @@ function readings(root,labels,...values){
 }
 let plotBodies=[], instruments=[], activeTools=[];
 function refreshPlotBodies(){
-  activeTools=toolGroups(parts).filter(g=>!g.parts.some(p=>p&&!p.locked));
-  plotBodies=observables().map(b=>({id:b.id,kind:b.kind,locked:b.locked,label:title(b),mass:b.mass+b.payload,
+  activeTools=toolGroups(parts).filter(g=>g.id==='faraday'||!g.parts.some(p=>p&&!p.locked));
+  plotBodies=observables().map(b=>({id:b.id,kind:b.kind,locked:b.locked,label:title(b),mass:loadedMass(b,view?.wet),
     freeBeam:b.kind==='RayBox'&&!beamBoundary(b),
     gravity:settings.gravity*b.gravityScale,gravityX:settings.gravityX*b.gravityScale,gravityZ:settings.gravityZ*b.gravityScale}));
   instruments=parts.filter(t=>t.kind==='Gate')
@@ -1182,15 +1205,23 @@ function updateSpatial(){
   const add=(label,value,unit)=>rows.push([label,typeof value==='string'?value:
     Number.isFinite(value)?+value.toPrecision(4)+' '+unit:'—']);
   const reading=sensorReading(parts,item,view?.wet);
-  if(reading)add(reading.label,reading.value,reading.unit);
+  if(reading){
+    add(reading.label,reading.value,reading.unit);
+    if(item.kind==='LabBalance')add('Pan force',reading.force,'N')
+  }
   else if(p.kind==='CoulombGauge')add('Nearest pair','Needs two charges');
   else if(p.kind==='GasThermometer'&&readInstrument(item)[0]?.value!=null)
     add('Gas temperature',readInstrument(item)[0].value,'K');
   else if(p.kind==='ThermalProbe'||p.kind==='GasThermometer')add('Probe tip','Outside water');
   if(p.water){
     add('Water depth',Math.max(0,p.water.level-p.water.bottom)*100,'cm');
-    add('Displaced',p.water.displaced*1e6,'mL');
-    if(p.water.spilled)add('Spilled',p.water.spilled*1e6,'mL')
+    add('Liquid volume',p.water.volume*1e6,'mL');
+    if(p.water.volume)add('Liquid mass',p.water.volume*p.water.density*1000,'g');
+    add('Total mass',loadedMass(item,view?.wet),'kg');
+    if(!reading&&p.water.volume>0&&Number.isFinite(p.water.temperature))add('Temperature',p.water.temperature,'°C');
+    if(p.water.received)add('Received',p.water.received*1e6,'mL');
+    if(p.water.displaced||p.kind==='GraduatedBeaker')add('Displaced',p.water.displaced*1e6,'mL');
+    if(p.water.spilled)add(edit()?'Will spill':'Spilled',p.water.spilled*1e6,'mL')
   }
   if(item.fieldForce){
     const charge=p.kind.startsWith('Charge');
@@ -1227,7 +1258,6 @@ function updateData(){
   updateSpatial();
   setReading($('#clock'),fmt(clock()));
   const p=tracked(),v=p?(edit()?designSpeed(p):p.velocity):0;
-  const mass=p?.mass?p.mass+p.payload:0;
   let observed=isTool(p)||p?.kind==='Gate'?readInstrument(p):[];
   const freeBeam=p?.kind==='RayBox'&&observed[0]?.value==null;
   if(freeBeam)observed=observed.slice(3).reverse();
@@ -1236,7 +1266,11 @@ function updateData(){
     const key=freeBeam?'freeBeam':p.kind;
     if(!instrumentLabels.has(key))instrumentLabels.set(key,observed.map(r=>[r.label,r.unit]));
     readings($('#sensor .metrics'),instrumentLabels.get(key),...observed.map(r=>r.value==null?'—':String(+r.value.toPrecision(5))))
-  }else readings($('#sensor .metrics'),metrics.live,fmt(v),fmt(p?.distance||0),fmt(.5*mass*v*v));
+  }else{
+    const energy=edit()?previewEnergy(parts,p,view?.wet):p?kineticEnergy(p):0;
+    readings($('#sensor .metrics'),metrics.live,fmt(v),fmt(p?.distance||0),
+      energy>0&&energy<.01?String(+energy.toPrecision(3)):energy.toFixed(3))
+  }
   const q=get(selected), gates=$('#gates');
   let visible=0;
   if(!edit())for(const g of instruments){
@@ -1346,7 +1380,7 @@ $('#experiments').onclick=()=>{
 };
 function picker(track){
   const list=track?observables():[...parts,...(edit()?apparatus.items():[])];
-  dialog(track?'Track an object':'Select equipment',list.length?'<div class="presets">'+list.map(p=>p.uid?option(preview(labById(p.id)),labTitle(p),"Lab equipment"):option(pic(p.kind),title(p),moving(p)?fmt(p.mass+p.payload)+' kg':link(p)?title(get(p.a))+' / '+title(get(p.b)):fmt(p.length*p.scale)+' m')).join('')+'</div>':'<p>Add equipment to the table first.</p>',list.length>5?'wide':'');
+  dialog(track?'Track an object':'Select equipment',list.length?'<div class="presets">'+list.map(p=>p.uid?option(preview(labById(p.id)),labTitle(p),"Lab equipment"):option(pic(p.kind),title(p),moving(p)?fmt(loadedMass(p,view?.wet))+' kg':link(p)?title(get(p.a))+' / '+title(get(p.b)):fmt(p.length*p.scale)+' m')).join('')+'</div>':'<p>Add equipment to the table first.</p>',list.length>5?'wide':'');
   $$('.option').forEach((b,i)=>b.onclick=e=>{close();if(list[i].uid){apparatus.select(list[i],e.shiftKey||additive);apparatus.focus();panel('inspect');return}select(list[i].id,e.shiftKey||additive);panel(track?'sensor':'inspect');view?.focus([list[i].id])})
 }
 $('#track').onclick=()=>picker(true);
@@ -1356,7 +1390,7 @@ $('#record').onclick=()=>{
   const p=tracked();if(!p||edit())return;
   const note=readInstrument(p).filter(r=>r.value!=null)
     .map(r=>r.label+' '+Number(r.value.toPrecision(5))+' '+r.unit).join(' · ');
-  records.unshift([runId,title(p),fmt(p.mass+p.payload),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0),note]);
+  records.unshift([runId,title(p),fmt(loadedMass(p)),fmt(clock()),fmt(p.distance),fmt(peaks[p.id]||0),note]);
   $('#count').hidden=false;$('#count').textContent=records.length;notify('Reading saved in the notebook.')
 };
 function download(rows,filename){
@@ -1366,7 +1400,10 @@ function download(rows,filename){
 $('#csv').onclick=()=>{
   const rows=[['trial','time_s','id','kind','mass_kg',...sampleColumns,...derivedColumns,...instrumentColumns]];
   const measured=observables();
-  for(const s of samples)for(const p of measured)rows.push([runId,s.t.toFixed(5),p.id,p.kind,p.mass+p.payload,...sampleCsv(s.data[p.id].slice(0,sampleLength),p.mass+p.payload),...instrumentCsv(s.data[p.id],p)]);
+  for(const s of samples)for(const p of measured){
+    const row=s.data[p.id],mass=measuredMass(row,p.mass+p.payload);
+    rows.push([runId,s.t.toFixed(5),p.id,p.kind,mass,...sampleCsv(row,mass),...instrumentCsv(row,p)])
+  }
   download(rows,'Fieldlab-trial-'+runId+'.csv')
 };
 $('#book').onclick=()=>{
@@ -1381,7 +1418,7 @@ $('#help').onclick=()=>electrical?dc.help():dialog('Using Fieldlab',
   '<p><b>Build copies.</b> Turn on Place repeatedly, choose equipment, then click to stamp copies. R rotates and Esc finishes. Save a selection in Blueprints to reuse it in other builds.</p>'+
   '<p><b>Resize.</b> Drag a blue corner to stretch length and width independently. Press S or open Properties → Size to adjust height, enter exact dimensions or turn on Keep proportions. Round pieces use a diameter. On a ramp, rise controls the angle. Resizing leaves mass unchanged.</p>'+
   '<p><b>Place.</b> Drag horizontally or hold Alt and drag vertically. In Pose, enter exact coordinates and angles. Switch off Snap to supports to set the bottom height directly. Auto-adjust lines up nearby edges and centers, then clears overlaps on drop. Hold X to bypass it. Grid and snapping controls auto-adjust, guides, grid style and snap distance. Select a friction mat and use Surface to choose ice or sand.</p>'+
-  '<p><b>Water.</b> Ask Pip for a splash, or drag a ball into an open vessel from the shelf. Press Run. Try a different body mass, water fill or drop height. In Live data, choose Customize and look under Water and fields.</p>'+
+  '<p><b>Water.</b> Ask Pip for a splash, or drag a ball into an open vessel from the shelf. Press Run. Try a different body mass, water fill or drop height. To transfer water, select a pinned vessel and choose Pour into… in Instrument. In Live data, compare received volume and temperature.</p>'+
   '<p><b>Instruments.</b> Lower a thermometer into a beaker, put a free object on a balance or bring a probe near a charge. Their displays follow nearby pieces. Release a magnet and turn a second magnet around to reverse the interaction.</p>'+
   '<p><b>Motion.</b> Set speed, force and spin on three axes. Amber arrows show applied force in newtons. Toggle them in Grid and snapping. A dot points toward you and a cross points away. X and Z follow the body and Y points up for speed and force. Spin starts in local coordinates. In Body, pin the whole piece or lock any movement or rotation axis.</p>'+
   '<p><b>Connect.</b> Add two pieces first, then choose a connector and two endpoints. Try an anchor and a ball joined by a rod. Place a photogate across a path to measure crossings.</p>'+

@@ -38,13 +38,13 @@ function cuts(shape,a,v){
   }
   return true
 }
-function interrupted(g,b,f,y,z){
+function interrupted(g,b,f,y,z,x=0){
   const {p,q}=g,{beams,axis,post}=gateFrame(p);
   const half=(axis-post/2)*p.scale;
-  const inverse=q.mult(b.previousQuaternion.slerp(b.quaternion,f)).conjugate();
+  const inverse=q.mult(f===1?b.quaternion:b.previousQuaternion.slerp(b.quaternion,f)).conjugate();
   const path=inverse.vmult(new Vec3(0,0,2*half));
   for(const beam of beams){
-    const start=inverse.vmult(new Vec3(0,beam*p.scale-y,-half-z));
+    const start=inverse.vmult(new Vec3(-x,beam*p.scale-y,-half-z));
     for(let i=0;i<b.shapes.length;i++){
       const toShape=b.shapeOrientations[i].conjugate();
       if(cuts(b.shapes[i],toShape.vmult(start.vsub(b.shapeOffsets[i])),toShape.vmult(path)))return true
@@ -59,10 +59,26 @@ export function gateReading(g,b,t,h){
   const normal=g.normal??=g.q.conjugate().vmult(new Vec3(1,0,0));
   const origin=normal.dot(g.origin);
   const prev=normal.dot(b.previousPosition)-origin,now=normal.dot(b.position)-origin;
+  // A rocking load can cross the plane many times without ever clearing
+  // the light path. Re-arm only when the actual silhouette clears all
+  // five beams. Track each body separately, including simultaneous passes.
+  function stillBlocking(){
+    if(Math.abs(now)>b.boundingRadius)return false;
+    const {x,y,z}=g.q.vmult(b.position.vsub(g.origin));
+    return interrupted(g,b,1,y,z,x)
+  }
+  if(g.obscured?.has(b)){
+    if(!stillBlocking())g.obscured.delete(b);
+    return
+  }
   if(!(prev<0&&now>=0||prev>0&&now<=0))return;
   const f=prev/(prev-now),point=new Vec3(),p=g.p;
   b.previousPosition.lerp(b.position,f,point);
   const {y,z}=g.q.vmult(point.vsub(g.origin));
   if(!interrupted(g,b,f,y,z))return;
-  p.gateCount++;p.gateTime=t+f*h;p.gateSpeed=b.velocity.length()
+  const time=t+f*h;
+  // Body iteration order need not match the crossing times in a substep.
+  if(!p.gateCount||time>=p.gateTime){p.gateTime=time;p.gateSpeed=b.velocity.length()}
+  p.gateCount++;
+  if(stillBlocking())(g.obscured??=new WeakSet()).add(b)
 }

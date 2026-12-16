@@ -1,10 +1,12 @@
-import {spatialLight} from './spatial-optics.js';
+import {rippleLines,dipper} from './ripple-contact.js';
+import {spatialLight,emitsLight} from './spatial-optics.js';
 // Rays, tubes and cords are scene geometry, not handles. Both renderers
 // depth-test the same meshes; picking remains on each independent instrument.
 import {Group,Mesh,CylinderGeometry,MeshBasicMaterial,Vector3,Box3,PerspectiveCamera} from 'three';
 import {drawMechanics} from './mechanics-draw.js';
 
 const up=new Vector3(0,1,0);
+const traced=new Set(['ripple','refraction','grating','interference','polarizers']);
 export class ToolLines extends Group {
   constructor(){
     super();
@@ -15,12 +17,13 @@ export class ToolLines extends Group {
   }
   setGroups(groups,parts,wet){
     this.rays=[];
-    this.rigs=groups.filter(g=>g.rig?.lines&&(!parts||g.id!=='refraction'));
+    this.rigs=groups.filter(g=>g.rig?.lines&&(!parts||!traced.has(g.id)));
     // Reuse the same segment pool for freely placed light sources. Rays
     // change on motion or adjustment, not on the diagram animation clock.
     if(parts){
+      if(parts.some(dipper))this.rigs.push({rig:{animated:true,lines:(_,__,t)=>rippleLines(parts,wet,t)}});
       const rays=this.rays=spatialLight(parts,groups,wet);
-      if(rays.length)this.rigs.push({rig:{lines:()=>rays}})
+      if(rays.length||parts.some(emitsLight))this.rigs.push({rig:{lines:()=>rays}})
     }
     this.redraw();
     this.animated=this.visible&&this.rigs.some(g=>g.rig.animated);
@@ -30,6 +33,12 @@ export class ToolLines extends Group {
     if(this.enabled!==enabled||reset)this.last=null;
     this.enabled=enabled;
     if(reset){this.time=0;this.redraw()}
+  }
+  // During a trial, redraw even a stationary apparatus on a single step.
+  // Only the design preview advances on the display's wall clock.
+  sample(time){
+    if(!this.animated||time==null||this.time===time)return false;
+    this.time=time;this.redraw();return true
   }
   tick(now){
     if(!this.animated||!this.enabled)return false;

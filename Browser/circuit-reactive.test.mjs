@@ -90,7 +90,7 @@ test('Temperature and light alter divider readings, including a thermistor at 0 
   }
 });
 
-test('A fuse opens at overload, protects a direct short and resets on rewiring',()=>{
+test('A fuse opens at overload, protects a direct short and can be replaced at a higher rating',()=>{
   const c=preset(10),f=c.parts[5];
   assert.equal(c.status,'Fuse tripped');assert.ok(f.tripped);near(f.voltage,6);near(f.current,0);
   f.value=120;solve(c);assert.equal(f.tripped,false);near(f.current,.12);near(f.voltage,0);

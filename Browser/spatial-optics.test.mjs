@@ -1,3 +1,4 @@
+import {ToolLines} from './tool-render.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {make,layout,tick} from './model.js';
@@ -6,21 +7,22 @@ import {waterPreview} from './water-drop.js';
 import {waterSpec} from './water.js';
 import {environment} from './lessons.js';
 import {Vector3} from 'three';
-import {toolPlan,allTools} from './tools.js';
+import {toolPlan,allTools,toolGroups} from './tools.js';
 import {toolPoints} from './tool-points.js';
-import {spatialLight} from './spatial-optics.js';
+import {spatialLight,sensorIrradiance} from './spatial-optics.js';
 
 const {point}=toolPoints({all:allTools});
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' vs '+y);
 const at=(p,x,y,z)=>Object.assign(p,{x,lift:y,z,free:true});
 const rayHeight=([x,y,z],[u,v,w],pos)=>[y+(pos-x)*(v-y)/(u-x),z+(pos-x)*(w-z)/(u-x)];
 
-test('All three standalone sources emit from their own apertures and leave guided setups alone',()=>{
+test('Guided and standalone sources trace from the same aperture and illuminate real targets',()=>{
   for(const id of ['grating','interference','polarizers']){
     const parts=layout(toolPlan([],{id,center:{x:1,z:0}},make));
-    assert.deepEqual(spatialLight(parts),[]);
-    assert.deepEqual(spatialLight(parts,[{uid:parts[0].station}]),[]);
-    assert.ok(spatialLight(parts,[]).length>=3);
+    const paths=spatialLight(parts);
+    assert.ok(paths.some(r=>r.hitId===parts.at(-1).id&&r.activeHit));
+    assert.deepEqual(spatialLight(parts,toolGroups(parts)),paths);
+    assert.deepEqual(spatialLight(parts,[]),paths);
     const source=parts[0];
     const rays=spatialLight([source]);
     assert.equal(rays.length,3);
@@ -218,5 +220,81 @@ test('The optical block and the original aligned refraction experiment use the s
     const ratio=values.n1*Math.sin(values.angle*rad)/values.n2;
     if(ratio>1)assert.equal(seam.refraction.transmitted,null);
     else near(seam.refraction.transmitted,Math.asin(ratio)/rad)
+  }
+});
+
+test('Neither guided nor mixed lamps auto-steer, bypass a blocker, or leave stale screen marks',()=>{
+  for(const id of ['interference','grating','polarizers']){
+    const parts=toolPlan([],{id,center:{x:0,z:0}},make);
+    const lamp=parts[0],screen=parts.at(-1),lines=new ToolLines();
+    const sample=()=>{
+      layout(parts);
+      lines.setGroups(toolGroups(parts),parts);
+      // No duplicate ideal paths drawn on top of measured ones.
+      assert.equal(lines.children.filter(m=>m.visible).length,lines.rays.length);
+      return lines.rays
+    };
+    const detected=()=>sample().some(r=>r.hitId===screen.id&&r.activeHit);
+    assert.ok(detected());
+    const wall=Object.assign(make('Wall',40,lamp.x+.101),{height:.4,yaw:90,length:.42,width:.02});
+    parts.push(wall);
+    assert.ok(!detected());
+    assert.equal(sample().length,3);
+    for(const ray of sample())near(ray.b[0],wall.x-wall.width/2);
+    // Even a completely covered aperture must start tracing again
+    // when a moving obstruction uncovers it during the same trial.
+    wall.x=lamp.x+.071;
+    assert.equal(sample().length,0);
+    assert.ok(lines.rigs.length);
+    parts.pop();lamp.yaw=180;
+    assert.ok(!detected());
+    for(const ray of sample())assert.ok(ray.b[0]<lamp.x);
+    lamp.yaw=0;screen.z=1.8;
+    assert.ok(!detected());
+    screen.z=0;
+    for(const p of parts)p.station=p.id;
+    assert.ok(detected());
+    parts.shift();
+    assert.equal(sample().length,0)
+  }
+});
+
+test('A photometer follows actual polarization, occlusion and orientation and counts one lamp once',()=>{
+  const parts=toolPlan([],{id:'polarizers',center:{x:0,z:0}},make);
+  const [lamp,a,b,c,sensor]=parts;
+  const read=()=>sensorIrradiance(spatialLight(layout(parts)),sensor);
+  near(read(),12.5);
+  b.z=.3;near(read(),0);
+  c.z=.3;near(read(),50);
+  a.z=.3;near(read(),100);
+  lamp.params.input=350;near(read(),350);
+  sensor.yaw=180;near(read(),0);
+  assert.ok(spatialLight(parts).some(r=>r.hitId===sensor.id&&!r.activeHit));
+  sensor.yaw=0;sensor.lift=.10;near(read(),0);
+  sensor.lift=0;parts.push(make('Ball',6,.3));parts.at(-1).scale=2;
+  near(read(),0);
+  parts.pop();lamp.kind='SlitSource';lamp.params={wavelength:520};
+  assert.equal(read(),null)
+});
+
+test('Diffraction maxima land where the beam reaches the screen, not on a stored position',()=>{
+  for(const id of ['interference','grating']){
+    const parts=toolPlan([],{id,center:{x:0,z:0}},make);
+    const [lamp,plate,screen]=parts;
+    const sample=()=>spatialLight(layout(parts)).find(r=>r.order===1&&r.screen);
+    const ratio=id==='grating'?lamp.params.wavelength*plate.params.density*1e-6:
+      lamp.params.wavelength*1e-6/plate.params.separation;
+    const initial=sample();
+    near(direction(initial).z,ratio);
+    near(initial.screen.z,(screen.x-plate.x-.0095)*ratio/Math.sqrt(1-ratio**2));
+    screen.x=(screen.x+plate.x)/2;
+    near(sample().screen.z,(screen.x-plate.x-.0095)*ratio/Math.sqrt(1-ratio**2));
+    plate.z=.28;
+    assert.equal(sample(),undefined);
+    assert.ok(spatialLight(parts).some(r=>r.screen&&r.order==null));
+    if(id==='grating'){
+      plate.z=0;plate.params.density=1600;lamp.params.wavelength=750;
+      assert.deepEqual(spatialLight(parts).filter(r=>r.order!=null).map(r=>r.order),[0])
+    }
   }
 });

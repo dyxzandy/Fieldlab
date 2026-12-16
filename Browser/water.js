@@ -1,3 +1,4 @@
+import {releaseWater,advancePours} from './water-pour.js';
 // Open vessels use SI geometry in their own bottom-centred frame. The
 // guided investigations have independently calibrated diagram scales.
 import {Vec3,Box,Cylinder,Sphere} from 'cannon-es';
@@ -17,7 +18,7 @@ export function waterSpec(p,values=p.params){
   const area=(tank?4:PI)*halfX*halfZ;
   const bottom=sy*(tank?.016:.006),rim=sy*(tank?.057:large?.19:.162);
   const hot=kind==='HotBeaker',grams=hot?values.hotMass:values.coldMass;
-  const level=(tank||large)&&p.waterFill!=null?bottom+(rim-bottom)*p.waterFill/100:
+  const level=p.waterFill!=null?bottom+(rim-bottom)*p.waterFill/100:
     bottom+sy*(tank?.016:large?.12:.00046*grams);
   let density=large?values.density:1000;
   if(!large&&!tank){
@@ -26,6 +27,9 @@ export function waterSpec(p,values=p.params){
     density*=1-((t+288.9414)/(508929.2*(t+68.12963)))*(t-3.9863)**2
   }
   return {bottom,rim,halfX,halfZ,area,round:!tank,density,level,slopeX:0,slopeZ:0,
+    temperature:hot?values.hotTemp:kind==='CoolBeaker'?values.coldTemp:20,
+    warmDye:hot?1:0,received:0,
+    incomingMass:0,incomingImpulse:[0,0,0],
     volume:area*(level-bottom),displaced:0,spilled:0,time:0,events:[],gravity:9.81}
 }
 
@@ -192,13 +196,14 @@ function fill(v,near,normal,initial){
   // lip leaves the system and is never silently restored as a body exits.
   let upper=upright?remaining(right):-w.volume;
   if(upper<0){
-    const loss=min(w.volume,-upper);
+    let loss=min(w.volume,-upper);
     w.volume-=loss;w.spilled+=loss;
-    if(w.volume<tolerance){w.spilled+=w.volume;w.volume=0;w.displaced=0;w.level=w.bottom}
+    if(w.volume<tolerance){loss+=w.volume;w.spilled+=w.volume;w.volume=0;w.displaced=0;w.level=w.bottom}
+    const sx=Math.sign(w.slopeX),sz=Math.sign(w.slopeZ);
+    const u=span&&w.round?a/span:1,t=span&&w.round?b/span:1;
+    const spot=normal.y<-.999?vec(0,w.rim):vec((sx||(!sz?1:0))*w.halfX*u,w.rim,sz*w.halfZ*t);
+    releaseWater(v,spot,loss);
     if(w.time-v.lastSpill>.04){
-      const sx=Math.sign(w.slopeX),sz=Math.sign(w.slopeZ);
-      const u=span&&w.round?a/span:1,t=span&&w.round?b/span:1;
-      const spot=vec((sx||(!sz?1:0))*w.halfX*u,w.rim,sz*w.halfZ*t);
       splash(v,'spill',spot,min(.03,Math.cbrt(loss)),sqrt(2*w.gravity*loss/w.area));
       v.lastSpill=w.time
     }
@@ -225,13 +230,13 @@ export function startWater(all,values,gravity){
   for(const b of bodies){
     const p=b._p,params=values.get(p.station),w=waterSpec(p,params);
     if(!w)continue;
-    w.gravity=g;live(p,'water',w);
+    w.gravity=g;w.gravityVector=gravity.toArray();w.pours=[];live(p,'water',w);
     const base=vec(0,-p.height*p.scale/2);
     if(b._anchor)base.vadd(b._anchor,base);
     const calibration=p.kind==='GraduatedBeaker'&&p.waterFill==null?
       params.volume*params.submerged/375000*p.scale*p.height/.19:0;
     if(b.mass)b.updateAABB();
-    vessels.push({b,w,base,calibration,lastSpill:-1,lastJolt:-1,wet:new Map(),origin:vec(),
+    vessels.push({b,w,base,calibration,lastPour:-1,lastSpill:-1,lastJolt:-1,wet:new Map(),origin:vec(),
       lastVelocity:b.velocity.clone(),support:b.mass&&b.aabb.lowerBound.y>.0001?0:1})
   }
   if(!vessels.length)return null;
@@ -239,7 +244,8 @@ export function startWater(all,values,gravity){
     live(b._p,'buoyancy',0);live(b._p,'displaced',0);
     live(b._p,'immersed',0);live(b._p,'waterForce',vec())
   }
-  const state={vessels,bodies,up,contacts:[]};
+  for(const v of vessels)v.budget=clamp(Math.floor(192/vessels.length),1,24);
+  const state={vessels,bodies,up,gravity,contacts:[]};
   sampleWater(state,0,0);
   return state
 }
@@ -287,9 +293,20 @@ export function sampleWater(state,time,h){
     const {b,w,base,origin}=v;
     b.quaternion.vmult(base,origin);origin.vadd(b.position,origin);
     w.time=time;w.quat=b.quaternion.toArray();w.pos=origin.toArray();
+    w.incomingMass=0;w.incomingImpulse.fill(0);
     while(w.events.length&&time-w.events[0].time>2)w.events.shift();
+  }
+  // Resolve arriving liquid before displacement. All current vessel transforms
+  // must be available, independent of the order the tools were placed in.
+  advancePours(state,time,h);
+  for(const v of state.vessels){
+    const {b,w,origin}=v;
     if(!w.volume)continue;
-    const inverse=b.quaternion.conjugate(),normal=inverse.vmult(state.up);
+    const inverse=b.quaternion.conjugate();
+    // Without gravity there is no low lip. Hold the original surface in
+    // the vessel frame as a simple approximation of a clinging liquid.
+    const up=w.gravity?state.up:b.quaternion.vmult(vec(0,1));
+    const normal=inverse.vmult(up);
     w.slopeX=-normal.x/max(.0001,normal.y);
     w.slopeZ=-normal.z/max(.0001,normal.y);
     const change=b.velocity.vsub(v.lastVelocity);
@@ -301,9 +318,15 @@ export function sampleWater(state,time,h){
     const near=[];
     for(const other of state.bodies){
       if(b===other||other.position.distanceSquared(b.position)>(b.boundingRadius+other.boundingRadius)**2)continue;
-      near.push(candidate(other,origin,inverse,state.up))
+      near.push(candidate(other,origin,inverse,up))
     }
     fill(v,near,normal,!time);
+    if(v.impact){
+      const {spot,speed,radius}=v.impact;
+      spot.y=w.level+w.slopeX*spot.x+w.slopeZ*spot.z;
+      if(w.volume)splash(v,'pour',spot,radius,speed);
+      v.impact=null
+    }
     if(w.volume){
       // On landing, the contents retain their incoming velocity for an
       // instant. Locate the disturbance on the side opposite the impulse.
